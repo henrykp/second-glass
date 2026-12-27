@@ -5,7 +5,7 @@
   const KEY = 'padel.v1', G = 9.81;
   const cfg = { hand: 'left', side: 'right', foeL: 'right', foeR: 'right', spin: 'mix', level: 'easy', place: 'club', night: false, sound: true, mode: 'pause', drill: 'serve', variant: { serve: 'mix', double: 'mix' }, stats: {}, slot: 0, days: {}, sets: {}, view: 'home' };
   try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) { Object.assign(cfg, o); if (o.ui !== 2) cfg.view = 'home'; } } catch (e) { /* хранилище может быть закрыто */ }
-  cfg.ui = 2; delete cfg.hint; const SET = 10;
+  cfg.gfx = Gfx.read(cfg.gfx); cfg.ui = 2; delete cfg.hint; const SET = 10;
   // Лёгкий уровень показывает траекторию мяча, тяжёлый нет. Подходы двух уровней сравниваются отдельно; прежние подходы сыграны без траектории.
   // Уровень можно менять посреди подхода: подход считается лёгким, если траектория была видна хоть раз.
   const easy = () => cfg.level !== 'hard';
@@ -34,6 +34,7 @@
     fig.pa = new Figure(world.scene, { shirt: '#8fc3f2', shorts: '#2b3a4a', skin: '#d7a17c', hair: '#3a2a20', cap: '#8fc3f2', racket: '#dfe3e6', trim: '#0d2f55', hs: 1 });
     fig.me = new Figure(world.scene, { shirt: '#ffffff', shorts: '#22303f', skin: '#dba783', hair: '#4a3323', racket: '#ffffff', trim: '#1c62a8', hs });
     fp = new Hand(world.scene, '#dba783', '#ffffff', '#1c62a8'); fp.hs = hs;
+    if (world.gfx) world.gfx.onPeople();
   }
 
   /* ---------- Предыстория мяча до удара соперника ---------- */
@@ -128,7 +129,7 @@
   function people(t, review) {
     const b = ballAt(t) || S.r.from, serving = S.r.serve && t < -S.pre.T + 0.35;
     for (const k of ['o1', 'o2', 'pa', 'me']) {
-      const on = k !== 'me' || review || cfg.eye === 'back'; fig[k].show(on); if (!on) continue; if (k === 'me') fig.me.g.ghost(!review && spotsOn()); const tr = track(k); let sw = null; for (const w of tr.swings) if (!sw || t >= w.start) sw = w; if (k === 'me' && !sw && !over()) sw = S.guess;
+      const on = k !== 'me' || review || cfg.eye === 'back', mir = !on && !!world.gfx && world.gfx.set.reflect; fig[k].show(on); if (k === 'me') world.self = mir ? fig.me.g.m : null; if (!on && !mir) continue; if (k === 'me' && on) fig.me.g.ghost(!review && spotsOn()); const tr = track(k); let sw = null; for (const w of tr.swings) if (!sw || t >= w.start) sw = w; if (k === 'me' && !sw && !over()) sw = S.guess;
       let hold = null; if (k === 'o1' && serving) { const q = S.pre.at(Math.min(t, -S.pre.T)); hold = q && { p: V(q.x, q.y - 0.03, q.z), k: 1 - ease(cl((t + S.pre.T) / 0.3)) }; }
       const p = pose(k, t); if (k === 'me' && S.whiffT && !S.committed && !over()) { const hs = S.r.handSide * S.whiff.s; sw = { t: S.whiffT + 0.12, start: S.whiffT, u0: S.whiff.u0, contact: { x: p[0] + hs * 0.6, y: 0.95, z: p[1] - 0.45 }, aim: UPF, s: hs }; }
       fig[k].update(p, t, sw, b, hold);
@@ -457,13 +458,24 @@
   addEventListener('keydown', e => { if (e.code === 'Escape' && $('settings').open) { e.preventDefault(); e.stopImmediatePropagation(); closeSettings(); } }, true);
   function openSettings(key) {
     byKey = key;
-    const f = $('settings').querySelector('form'); f.hand.value = cfg.hand; f.side.value = cfg.side; f.foeL.value = cfg.foeL; f.foeR.value = cfg.foeR; f.level.value = cfg.level; f.place.value = cfg.place; f.time.value = cfg.night ? 'night' : 'day'; $('set-sound').checked = cfg.sound; f.theme.value = cfg.theme || 'auto'; looks();
+    const f = $('settings').querySelector('form'); f.hand.value = cfg.hand; f.side.value = cfg.side; f.foeL.value = cfg.foeL; f.foeR.value = cfg.foeR; f.level.value = cfg.level; f.place.value = cfg.place; f.time.value = cfg.night ? 'night' : 'day'; $('set-sound').checked = cfg.sound; f.theme.value = cfg.theme || 'auto'; looks(); gfxShow();
     // Обычное окно вместо showModal: в Safari модальный слой поверх корта не всегда перерисовывался после щелчка. Остальную страницу выключает inert.
     $('scrim').hidden = false; $('settings').show(); $('rail').inert = $('main').inert = true; $('settings').scrollTop = 0;
   }
   // Тема меняется сразу, под открытым окном: видно, что выбираешь.
   function looks() { const l = Look.of(cfg), t = Look.theme(cfg) === 'dark' ? $t('Для тёмной темы') : $t('Для светлой темы'); $('set-more').checked = l.more; $('set-calm').checked = l.calm; document.querySelectorAll('.for').forEach(e => { e.textContent = t; }); }
   $('settings').addEventListener('change', e => { const n = e.target; if (n.name === 'theme') { cfg.theme = n.value; Look.apply(cfg); } else if (n.id === 'set-more') Look.set(cfg, 'more', n.checked); else if (n.id === 'set-calm') Look.set(cfg, 'calm', n.checked); else return; save(); looks(); });
+  /* Графика меняется сразу, под открытым окном и посреди розыгрыша. В окне видно и выбор, и то, что с ним стало: пауза или отказ видеокарты. */
+  const GFX = { textures: 'Рельеф поверхностей', reflect: 'Отражения', bloom: 'Свечение', light: 'Лучи света', grade: 'Цветокоррекция' };
+  function gfxShow() {
+    const f = $('settings').querySelector('form'), g = world && world.gfx, want = Gfx.effects(cfg.gfx), off = { ...(g && g.paused) }, no = { ...(g && g.broken) }, names = o => Gfx.KEYS.filter(k => o[k] && want[k]).map(k => $t(GFX[k])).join(', ').toLowerCase(), wait = names(off), bad = names(no);
+    f.gfx.value = cfg.gfx.level; if (cfg.gfx.level === 'own') $('gfx-more').open = true;
+    for (const k of Gfx.KEYS) { const c = $('gfx-' + k); c.checked = want[k] && !no[k]; c.disabled = !!no[k]; c.parentNode.querySelector('.why').textContent = no[k] ? $t('Не работает на этой видеокарте') : off[k] && want[k] ? $t('На паузе: компьютер не успевает') : ''; }
+    $('gfx-note').hidden = !wait && !bad; $('gfx-again').hidden = !wait; $('gfx-note').querySelector('p').textContent = [wait && $t('Компьютер не успевает. На паузе: {x}.', { x: wait }), bad && $t('Эта видеокарта не показывает: {x}.', { x: bad })].filter(Boolean).join(' ');
+  }
+  function gfxUse() { save(); if (world && world.gfx) world.gfx.use(Gfx.effects(cfg.gfx)); gfxShow(); dirty = performance.now() + 900; }
+  $('settings').addEventListener('change', e => { const n = e.target; if (n.name === 'gfx') cfg.gfx = Gfx.choose(cfg.gfx, n.value); else if (/^gfx-/.test(n.id)) cfg.gfx = Gfx.flip(cfg.gfx, n.id.slice(4), n.checked); else return; gfxUse(); });
+  $('gfx-again').addEventListener('click', () => { gfxUse(); $('settings').querySelector('[name=gfx]:checked').focus(); });
   // внутри артефакта отправка форм запрещена, поэтому окно закрывает скрипт, а не method=dialog
   $('settings').addEventListener('click', e => { if (e.target.closest('.main')) closeSettings(); });
   $('settings').addEventListener('submit', e => { e.preventDefault(); closeSettings(); });
@@ -501,7 +513,7 @@
     m.addEventListener('toggle', e => { const on = e.newState === 'open'; $('place').setAttribute('aria-expanded', on); if (on) { mouse = false; m.querySelector('[aria-checked=true]').focus(); } else if (mouse) I.blur($('place')); });
     addEventListener('pointerdown', () => { mouse = true; }, true); addEventListener('keydown', () => { mouse = false; }, true);      // после мыши пробел снова управляет розыгрышем
     m.addEventListener('keydown', e => { const a = all(), i = a.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d) { e.preventDefault(); a[(i + d + a.length) % a.length].focus(); } e.stopPropagation(); }); }
-  function words() { I18n.page(); showLevel(); showPlace(); setEye(cfg.eye === 'back' ? 'back' : 'pano'); titles(); if ($('settings').open) looks(); $('lang').querySelector('span').textContent = I18n.LANGS[I18n.lang]; document.querySelectorAll('#langs button').forEach(b => b.setAttribute('aria-checked', b.lang === I18n.lang)); }
+  function words() { I18n.page(); showLevel(); showPlace(); setEye(cfg.eye === 'back' ? 'back' : 'pano'); titles(); if ($('settings').open) { looks(); gfxShow(); } $('lang').querySelector('span').textContent = I18n.LANGS[I18n.lang]; document.querySelectorAll('#langs button').forEach(b => b.setAttribute('aria-checked', b.lang === I18n.lang)); }
   const langs = $('langs'); langs.innerHTML = Object.entries(I18n.LANGS).map(([k, n]) => `<button role="menuitemradio" lang="${k}">${n}${I.ok}</button>`).join('');
   langs.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setLang(b.lang); langs.hidePopover(); if (e.detail) I.blur($('lang')); });
   langs.addEventListener('toggle', e => { const on = e.newState === 'open'; $('lang').setAttribute('aria-expanded', on); if (on) langs.querySelector('[aria-checked=true]').focus(); });
@@ -525,8 +537,10 @@
     try { world = new World($('view'), cfg.place, cfg.night); } catch (e) { console.warn('Нет WebGL:', e.message); }
     if (!world) return fail($t('Корт не открылся'), $t('Браузер не дал доступ к трёхмерной графике. Включи аппаратное ускорение в его настройках или открой тренажёр в другом браузере. Теория и карта навыков работают и так.'));
     new ResizeObserver(fit).observe($('stage')); fit();
-    buildPeople(); newRally(); fig.me.g.ghost(true); world.r.compile(world.scene, world.cam); fig.me.g.ghost(false);      // оба вида готовятся заранее, чтобы первая пауза не дёрнулась
-    if (tab !== 'play') world.r.compile(world.scene, world.cam); raf = requestAnimationFrame(frame); const l = $('load'); l.classList.add('off'); setTimeout(() => { if (l.className === 'off') l.hidden = true; }, 450);
+    buildPeople(); newRally();
+    if (world.gfx) { world.gfx.onChange = () => { wake(); if ($('settings').open) { gfxShow(); say($('gfx-note').querySelector('p').textContent); } }; world.gfx.use(Gfx.effects(cfg.gfx)); if ($('settings').open) gfxShow(); }
+    fig.me.g.ghost(true); world.compile(); fig.me.g.ghost(false);      // оба вида готовятся заранее, чтобы первая пауза не дёрнулась
+    if (tab !== 'play') world.compile(); raf = requestAnimationFrame(frame); const l = $('load'); l.classList.add('off'); setTimeout(() => { if (l.className === 'off') l.hidden = true; }, 450);
     document.fonts.load('800 84px "Sofia Sans Extra Condensed"', '123').then(() => { world.refont(); wake(); }, () => { /* подставится системный */ });
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); fail($t('Видеокарта отключилась'), $t('Прогресс сохранён. Обнови страницу, и корт вернётся.'), true); });
   };

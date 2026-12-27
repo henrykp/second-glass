@@ -8,11 +8,15 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 - Open-source documents: license, contribution rules, code of conduct, security rules and templates.
 - A pipeline with code checks, tests in two browser engines, releases and automated code review.
 - A public site on GitHub Pages: https://henrykp.github.io/second-glass/
+- Graphics settings with three quality levels and a switch for each effect.
+- Graphics effects: artificial grass, PBR surfaces, mirror images in the glass, bloom, visible light and color correction.
 
 ### Changed
 - All documents are in English and use Simplified Technical English.
 
 ### Fixed
+- The floodlight panels point at the court. In the replay from above, they do not hide the court.
+- The ground is level at the edge of the court.
 - Backhand after a bounce: the racket goes forward and up, and the free arm stays low behind the body.
 - All backhands: the elbows stay below the shoulders, also when the arms go back to the ready position.
 - In a backhand, the racket arm goes in front of the body. Before this change, it went through the shirt.

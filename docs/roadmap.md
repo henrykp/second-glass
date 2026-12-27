@@ -5,7 +5,7 @@ All four stages are complete. The trainer is in an [artifact](https://claude.ai/
 
 ## Not verified
 - The artifact in the account of the owner. We compared file checksums and did tests in a similar sandbox.
-- The frame rate on the computer of the owner.
+- The frame rate on the computer of the owner, also with the graphics effects.
 - The sounds, by ear.
 - The translations. A native speaker did not read them.
 

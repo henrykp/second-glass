@@ -120,6 +120,18 @@ const err = [];
     const r = await p.evaluate(() => { const W = __padel.world; return Places.LIST.flatMap(l => [false, true].map(n => { W.setPlace(l, n); W.render(); return W.suns.filter(s => s.visible).length; })); });
     assert.deepEqual(r, [1, 2, 1, 2, 1, 2, 1, 2]);
   });
+  await step('keeps the ground level at the court edge and hides the floodlights from above', async () => {
+    const r = await p.evaluate(() => {
+      const W = __padel.world, ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), y = W.cam.position.y; let low = 0; const seen = [];
+      for (const l of Places.LIST) {
+        W.setPlace(l, true); W.around.updateMatrixWorld(true); const g = []; W.around.traverse(o => { if (o.isMesh && o.visible && o.receiveShadow) g.push(o); });
+        for (let i = 0; i <= 40; i++) for (const [a, b] of [[5.36, -10.36 + i * 0.518], [-5.36, -10.36 + i * 0.518], [-5.36 + i * 0.268, 10.36], [-5.36 + i * 0.268, -10.36]]) { ray.set(new THREE.Vector3(a, 1, b), down); const h = ray.intersectObjects(g)[0]; low = Math.min(low, h ? h.point.y : -9); }
+        for (const h of [13.5, 1.7]) { W.cam.position.y = h; W.render(); seen.push(W.mast.visible && W.placed.flood.every(o => o.visible)); }
+      }
+      W.cam.position.y = y; return { low, seen };
+    });
+    assert.ok(r.low > -0.04, `the ground goes down to ${r.low}`); assert.deepEqual(r.seen, [false, true, false, true, false, true, false, true]);
+  });
   for (const lang of ['ru', 'es', 'en']) await step(`shows all theory in ${lang}`, async () => {
     await p.click('#lang'); await p.click(`#langs [lang=${lang}]`);
     const r = await p.evaluate(() => {
