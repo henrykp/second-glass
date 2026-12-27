@@ -15,8 +15,10 @@
   /* ---------- Рисунки рельефа ---------- */
   const LAYERS = ['turf', 'stone', 'wood', 'board', 'tile', 'sand', 'leaf', 'cloth', 'water', 'slab', 'rock'], L = Object.fromEntries(LAYERS.map((k, i) => [k, i]));
   // Слой: r, g — наклон, b — оттенок (0,5 — без изменений), a — шероховатость. Все рисунки бесшовные.
-  let saved = null;        // рисунки считаются четверть секунды, поэтому один раз на страницу
-  function draw() {
+  // Рисунки считаются четверть секунды, поэтому один раз на страницу и, если есть время, по частям. Кому нужно сразу, тот досчитает остаток.
+  const once = f => { const o = { g: null, v: null, next() { if (o.v) return true; const s = (o.g = o.g || f()).next(); if (s.done) o.v = s.value; return !!o.v; }, get all() { while (!o.next()); return o.v; } }; return o; };
+  const saved = once(() => draw()), grass = once(() => blades());
+  function* draw() {
     let sd = 11; const rnd = (a, b) => { sd = (sd * 16807) % 2147483647; return a + (b - a) * (sd / 2147483647); }, M = N - 1, out = new Uint8Array(N * N * 4 * LAYERS.length), F = f => { const a = new Float32Array(N * N); for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++) a[i++] = f(x / N, y / N, x, y); return a; };
     // плавный шум с целым числом клеток по сторонам
     const noise = (nx, ny) => { const g = Float32Array.from({ length: nx * ny }, () => rnd(-1, 1)), s = u => u * u * (3 - 2 * u); return F((u, v) => { const x = u * nx, y = v * ny, i = Math.floor(x), j = Math.floor(y), a = s(x - i), b = s(y - j), i1 = (i + 1) % nx, j1 = (j + 1) % ny * nx, j0 = j * nx, p = g[j0 + i], q = g[j1 + i]; return (p + (g[j0 + i1] - p) * a) * (1 - b) + (q + (g[j1 + i1] - q) * a) * b; }); };
@@ -27,25 +29,26 @@
     const put = (name, h, rms, tone, kt, gloss, kg) => { const o = L[name] * N * N * 4, d = (x, y) => h[(y & M) * N + (x & M)]; let e = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) e += (d(x + 1, y) - d(x - 1, y)) ** 2 + (d(x, y + 1) - d(x, y - 1)) ** 2; const k = rms / Math.sqrt(e / N / N / 2 + 1e-9), b = v => Math.max(0, Math.min(255, Math.round(127.5 + 127.5 * v)));
       let mt = 0; for (let i = 0; i < N * N; i++) mt += tone[i]; mt /= N * N; for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const q = o + i * 4; out[q] = b((d(x + 1, y) - d(x - 1, y)) * k); out[q + 1] = b((d(x, y + 1) - d(x, y - 1)) * k); out[q + 2] = b((tone[i] - mt) * kt); out[q + 3] = b((gloss || tone)[i] * (kg || 0)); } };
 
-    { const b = strokes(7000, [8, 16], 1.3, () => rnd(0, PI * 2), 0.5), low = fbm(3, 3, 3); put('turf', b.h, 0.3, sum([b.h, 0.85], [b.t, 0.35]), 0.3, low, 0.6); }
-    { const f = fbm(6, 6, 5), fine = noise(128, 128), pit = noise(40, 40), h = sum([f, 0.5], [fine, 0.35]); for (let i = 0; i < h.length; i++) h[i] -= Math.max(0, pit[i] - 0.55) * 2.4; put('stone', h, 0.2, sum([f, 0.7], [fine, 0.3]), 0.16, f, 0.4); }
-    { const warp = noise(3, 5), g1 = noise(3, 30), g2 = noise(6, 84), h = F((u, v, x, y) => { const i = y * N + x; return 0.5 * Math.sin((v * 9 + warp[i] * 0.8) * 2 * PI) * 0.5 + g1[i] * 0.6 + g2[i] * 0.6; }); put('wood', h, 0.2, h, 0.26, g1, 0.4);
+    yield; { const b = strokes(7000, [8, 16], 1.3, () => rnd(0, PI * 2), 0.5), low = fbm(3, 3, 3); put('turf', b.h, 0.3, sum([b.h, 0.85], [b.t, 0.35]), 0.3, low, 0.6); }
+    yield; { const f = fbm(6, 6, 5), fine = noise(128, 128), pit = noise(40, 40), h = sum([f, 0.5], [fine, 0.35]); for (let i = 0; i < h.length; i++) h[i] -= Math.max(0, pit[i] - 0.55) * 2.4; put('stone', h, 0.2, sum([f, 0.7], [fine, 0.3]), 0.16, f, 0.4); }
+    yield; { const warp = noise(3, 5), g1 = noise(3, 30), g2 = noise(6, 84), h = F((u, v, x, y) => { const i = y * N + x; return 0.5 * Math.sin((v * 9 + warp[i] * 0.8) * 2 * PI) * 0.5 + g1[i] * 0.6 + g2[i] * 0.6; }); put('wood', h, 0.2, h, 0.26, g1, 0.4);
       const n = 6, off = Array.from({ length: n }, () => rnd(-0.6, 0.6)), gap = F((u, v) => { const q = v * n % 1; return -Math.exp(-((Math.min(q, 1 - q) / 0.05) ** 2)); }), t = F((u, v, x, y) => off[Math.floor(v * n)] + h[y * N + x] * 0.6 + gap[y * N + x] * 1.6); put('board', sum([h, 0.35], [gap, 2.6]), 0.24, t, 0.24, g1, 0.4); }
-    { const R = 6, C = 8, id = Float32Array.from({ length: R * C }, () => rnd(-1, 1)), f = noise(24, 24), cell = (u, v) => Math.floor(v * R) * C + Math.floor(u * C), h = F((u, v, x, y) => { const q = v * R % 1, p = u * C % 1; return 1.5 * Math.abs(Math.sin(PI * p)) ** 0.7 + 1.3 * (1 - q) + f[y * N + x] * 0.12; }); put('tile', h, 0.36, F((u, v) => { const q = v * R % 1, p = u * C % 1; return id[cell(u, v)] * 0.45 - 1.5 * Math.exp(-(((1 - q) / 0.1) ** 2)) - 0.7 * Math.exp(-((Math.min(p, 1 - p) / 0.09) ** 2)); }), 0.3, f, 0.3); }
-    { const g = noise(110, 110), m = fbm(9, 9, 3), h = sum([g, 0.55], [noise(56, 56), 0.5], [m, 0.8]); put('sand', h, 0.2, sum([g, 0.6], [m, 0.5]), 0.15, m, 0.3); }
-    { const b = strokes(1500, [14, 26], 5, () => rnd(0, PI * 2), 0.2); put('leaf', b.h, 0.42, sum([b.h, 1.1], [b.t, 0.4]), 0.42, b.t, 0.4); }
-    { const w = noise(4, 4), r = noise(3, 5), h = F((u, v, x, y) => { const i = y * N + x; return Math.sin((u * 2 + v + w[i] * 0.55) * 2 * PI) * (0.5 + 0.5 * r[i]) + 0.7 * r[i]; }), weave = F((u, v, x, y) => (x + y & 2 ? 1 : -1) * 0.02); put('cloth', sum([h, 1], [weave, 1]), 0.2, h, 0.05, weave, 0); }
-    { const W = []; for (let i = 0; i < 26; i++) { const k = 2 + Math.floor(rnd(0, 1) ** 1.7 * 15), a = rnd(-0.95, 0.95) + PI / 2, p = Math.round(Math.cos(a) * k), q = Math.round(Math.sin(a) * k); W.push([p, q, rnd(0, 7), 1 / Math.hypot(p, q, 0.6) ** 1.15]); } const h = F((u, v) => { let s = 0; for (const [p, q, f, a] of W) s += a * Math.sin((p * u + q * v) * 2 * PI + f); return s; }); put('water', h, 0.24, h, 0.05, h, 0.2); }
-    { const f = fbm(6, 6, 5), id = [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)], gap = F((u, v) => { const p = u * 2 % 1, q = v * 2 % 1, d = Math.min(p, 1 - p, q, 1 - q); return -Math.exp(-((d / 0.012) ** 2)); }); put('slab', sum([f, 0.16], [noise(128, 128), 0.12], [gap, 1.6]), 0.15, F((u, v, x, y) => id[Math.floor(u * 2) + 2 * Math.floor(v * 2)] * 0.4 + f[y * N + x] * 0.6), 0.14, f, 0.4); }
-    { const a = fbm(4, 4, 6), h = a.map(v => -Math.abs(v) * 1.6); put('rock', sum([h, 1], [noise(64, 64), 0.12]), 0.4, h, 0.3, h, 0.3); }
+    yield; { const R = 6, C = 8, id = Float32Array.from({ length: R * C }, () => rnd(-1, 1)), f = noise(24, 24), cell = (u, v) => Math.floor(v * R) * C + Math.floor(u * C), h = F((u, v, x, y) => { const q = v * R % 1, p = u * C % 1; return 1.5 * Math.abs(Math.sin(PI * p)) ** 0.7 + 1.3 * (1 - q) + f[y * N + x] * 0.12; }); put('tile', h, 0.36, F((u, v) => { const q = v * R % 1, p = u * C % 1; return id[cell(u, v)] * 0.45 - 1.5 * Math.exp(-(((1 - q) / 0.1) ** 2)) - 0.7 * Math.exp(-((Math.min(p, 1 - p) / 0.09) ** 2)); }), 0.3, f, 0.3); }
+    yield; { const g = noise(110, 110), m = fbm(9, 9, 3), h = sum([g, 0.55], [noise(56, 56), 0.5], [m, 0.8]); put('sand', h, 0.2, sum([g, 0.6], [m, 0.5]), 0.15, m, 0.3); }
+    yield; { const b = strokes(1500, [14, 26], 5, () => rnd(0, PI * 2), 0.2); put('leaf', b.h, 0.42, sum([b.h, 1.1], [b.t, 0.4]), 0.42, b.t, 0.4); }
+    yield; { const w = noise(4, 4), r = noise(3, 5), h = F((u, v, x, y) => { const i = y * N + x; return Math.sin((u * 2 + v + w[i] * 0.55) * 2 * PI) * (0.5 + 0.5 * r[i]) + 0.7 * r[i]; }), weave = F((u, v, x, y) => (x + y & 2 ? 1 : -1) * 0.02); put('cloth', sum([h, 1], [weave, 1]), 0.2, h, 0.05, weave, 0); }
+    yield; { const W = []; for (let i = 0; i < 26; i++) { const k = 2 + Math.floor(rnd(0, 1) ** 1.7 * 15), a = rnd(-0.95, 0.95) + PI / 2, p = Math.round(Math.cos(a) * k), q = Math.round(Math.sin(a) * k); W.push([p, q, rnd(0, 7), 1 / Math.hypot(p, q, 0.6) ** 1.15]); } const h = F((u, v) => { let s = 0; for (const [p, q, f, a] of W) s += a * Math.sin((p * u + q * v) * 2 * PI + f); return s; }); put('water', h, 0.24, h, 0.05, h, 0.2); }
+    yield; { const f = fbm(6, 6, 5), id = [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)], gap = F((u, v) => { const p = u * 2 % 1, q = v * 2 % 1, d = Math.min(p, 1 - p, q, 1 - q); return -Math.exp(-((d / 0.012) ** 2)); }); put('slab', sum([f, 0.16], [noise(128, 128), 0.12], [gap, 1.6]), 0.15, F((u, v, x, y) => id[Math.floor(u * 2) + 2 * Math.floor(v * 2)] * 0.4 + f[y * N + x] * 0.6), 0.14, f, 0.4); }
+    yield; { const a = fbm(4, 4, 6), h = a.map(v => -Math.abs(v) * 1.6); put('rock', sum([h, 1], [noise(64, 64), 0.12]), 0.4, h, 0.3, h, 0.3); }
     return out;
   }
   /* Газон: метр покрытия, точка — миллиметр. Ворс — короткие плоские нити: корень тёмный, кончик светлее, наклон в одну сторону с разбросом, пучки стоят рядами, как их прошивают.
      r, g — наклон, b — оттенок нити, a — высота. */
-  const K = 1024; let grass = null;
-  function blades() {
+  const K = 1024;
+  function* blades() {
     let sd = 5; const rnd = (a, b) => { sd = (sd * 16807) % 2147483647; return a + (b - a) * (sd / 2147483647); }, M = K - 1, h = new Float32Array(K * K), t = new Float32Array(K * K), out = new Uint8Array(K * K * 4);
     for (let i = 0; i < 90000; i++) {
+      if (i % 5000 === 0) yield;
       const row = Math.floor(rnd(0, 128)) * 8, x = row + rnd(-3.2, 3.2), y = rnd(0, K), a = PI / 2 + rnd(-1, 1) * rnd(0.2, 1.7), l = rnd(7, 17), c = Math.cos(a), s = Math.sin(a), bow = rnd(-0.35, 0.35), top = rnd(0.55, 1), q = rnd(-1, 1), w = rnd(0.8, 1.35);
       for (let u = 0; u <= l; u += 0.7) { const k = u / l, b = bow * u * k, r = w * (1 - k * k * 0.6); for (let v = -r; v <= r; v += 0.7) { const at = (Math.round(y + u * s + (v + b) * c) & M) * K + (Math.round(x + u * c - (v + b) * s) & M), z = top * (0.25 + 0.75 * k) - Math.abs(v) / r * 0.06; if (z > h[at]) { h[at] = z; t[at] = q * 0.75 + (k - 0.5) * 0.5; } } }
     }
@@ -53,9 +56,9 @@
     for (let y = 0, i = 0; y < K; y++) for (let x = 0; x < K; x++, i++) { out[i * 4] = b((d(x + 1, y) - d(x - 1, y)) * 0.9); out[i * 4 + 1] = b((d(x, y + 1) - d(x, y - 1)) * 0.9); out[i * 4 + 2] = b(t[i] - mean); out[i * 4 + 3] = Math.round(h[i] * 255); }
     return out;
   }
-  function lawn() { const t = new T.DataTexture(grass = grass || blades(), K, K, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }
+  function lawn() { const t = new T.DataTexture(grass.all, K, K, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }
   function detail() {
-    const t = new T.DataArrayTexture(saved = saved || draw(), N, N, LAYERS.length); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+    const t = new T.DataArrayTexture(saved.all, N, N, LAYERS.length); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   }
 
   /* ---------- Виды поверхностей ---------- */
@@ -64,7 +67,7 @@
     steel: ['stone', 0.5, 0.4, 0.17, 0.12], metal: ['stone', 0.6, 0.5, 0.18, 0.15], glass: ['stone', 2, 0.12, 0.3, 0.03], gloss: ['stone', 1, 0.3, 0.24, 0.05],
     concrete: ['stone', 0.7, 0.9, 0.14, 0.9], plaster: ['stone', 1.7, 0.92, 0.12, 0.8], wood: ['wood', 0.55, 0.62, 0.18, 0.8], board: ['board', 1.5, 0.7, 0.16, 0.9], bark: ['tile', 0.9, 0.9, 0.1, 0.8], tile: ['tile', 2, 0.72, 0.18, 0.9],
     rock: ['rock', 1.6, 0.9, 0.14, 0.9], leaf: ['leaf', 1.1, 0.6, 0.18, 0.9], palm: ['wood', 0.42, 0.5, 0.22, 0.7], canvas: ['cloth', 1.2, 0.85, 0.12, 0.5], tape: ['cloth', 0.6, 0.8, 0.12, 0.4], water: ['water', 7, 0.2, 0.1, 0.8],
-    skin: ['stone', 0.4, 0.5, 0.17, 0.06], shirt: ['cloth', 0.42, 0.8, 0.14, 0.75], shorts: ['cloth', 0.36, 0.7, 0.16, 0.75], sock: ['cloth', 0.2, 0.9, 0.1, 0.35], hair: ['wood', 0.12, 0.5, 0.2, 0.6], racket: ['stone', 0.3, 0.6, 0.14, 0.04], grip: ['stone', 0.1, 0.8, 0.14, 0.5],
+    skin: ['stone', 0.4, 0.5, 0.17, 0.06], shirt: ['cloth', 0.42, 0.8, 0.14, 0.75], shorts: ['cloth', 0.36, 0.7, 0.16, 0.75], sock: ['cloth', 0.2, 0.9, 0.1, 0.35], hair: ['wood', 0.12, 0.5, 0.2, 0.6], racket: ['stone', 0.3, 0.6, 0.14, 0.04], grip: ['stone', 0.1, 0.8, 0.14, 0.5], inox: ['stone', 0.3, 0.3, 0.7, 0.06], rubber: ['stone', 0.3, 0.85, 0.12, 0.2],
   };
   const LAND = { club: ['sand', 1.15, 0.95, 0.1, 0.8], sea: ['sand', 1.6, 0.95, 0.1, 1], roof: ['slab', 2.4, 0.82, 0.16, 0.9], peaks: ['turf', 1.3, 0.9, 0.12, 0.9] };       // размер плиты на крыше совпадает с рисунком places.js
   const C = new T.Color(), H = {};
@@ -77,7 +80,7 @@
     if (hue > 8 && hue < 45 && s > 0.16 && l < 0.53) return hex === '8b6a4c' ? 'bark' : t === 'BoxGeometry' && size(p)[1] > 3 ? 'board' : 'wood';
     if (l < 0.42) return 'metal'; if (t === 'SphereGeometry') return 'gloss'; if (t === 'PlaneGeometry' || s < 0.06) return 'gloss'; return 'plaster';
   }
-  const COURT = { '26313b': 'steel', 'dcd6c9': 'concrete', 'dfe5e6': 'gloss', 'fbfbf8': 'tape' };
+  const COURT = { '26313b': 'steel', 'dcd6c9': 'concrete', 'dfe5e6': 'gloss', 'fbfbf8': 'tape', 'b9bec2': 'inox', '14181c': 'rubber' };
   // У игрока первая деталь — майка, вторая — шорты, четвёртая — шея; у руки от первого лица первая — кожа.
   function bodyOf(parts) {
     const c = i => parts[i] && parts[i].color, man = parts.length > 10, skin = man ? c(3) : c(0), shirt = man && c(0), shorts = man && c(1), hair = man && c(6);
@@ -114,6 +117,9 @@
   const PARS = `
     uniform highp sampler2DArray uDetail; uniform sampler2D uGrass; uniform vec3 uSky[4]; uniform float uEnv; uniform vec4 uLand; uniform float uTile;
     float mRough, mF0;
+    #if MK == 2 && defined(STANDARD)
+      uniform sampler2D uTurf; vec3 turfAt; vec2 turfPx; ${root.GfxCourt.GRID} ${root.GfxCourt.LIGHT} ${root.GfxCourt.SHADE}
+    #endif
     #if MK < 2
       varying vec2 vSuv; varying vec4 vSurf;
     #endif
@@ -123,6 +129,7 @@
     float mFar(vec2 uv) { vec2 a = dFdx(uv), b = dFdy(uv); return clamp(.1 * log2(max(max(dot(a, a), dot(b, b)) * ${N * N}., 1.)), 0., 1.); }
     // Небо в блике: земля, горизонт, середина, зенит.
     vec3 mAir(float t, float r) { float w = .06 + r * .6; return mix(uSky[3], mix(uSky[2], mix(uSky[1], uSky[0], smoothstep(.35, 1., t)), smoothstep(0., .4 + r * .4, t)), smoothstep(-w, w, t)); }
+    #ifndef STANDARD
     void RE_Direct_Surface(const in IncidentLight l, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in LambertMaterial m, inout ReflectedLight o) {
       float nl = saturate(dot(n, l.direction)); vec3 e = nl * l.color; o.directDiffuse += e * BRDF_Lambert(m.diffuseColor);
       vec3 h = normalize(l.direction + v); float nh = saturate(dot(n, h)), lh = saturate(dot(l.direction, h)), a = mRough * mRough, a2 = a * a, d = nh * nh * (a2 - 1.) + 1.0001;
@@ -130,6 +137,7 @@
     }
     #undef RE_Direct
     #define RE_Direct RE_Direct_Surface
+    #endif
 `;
   const SURFACE = `
     {
@@ -137,6 +145,25 @@
       float ml = floor(vSurf.x * 255. + .5); vec4 md = texture(uDetail, vec3(vSuv, ml)), mb = texture(uDetail, vec3(vSuv * .27 + .37, ml)); float mk = vSurf.w;
       normal = mBend(normal, -vViewPosition, vSuv, ((md.xy * 2. - 1.) * .8 + (mb.xy * 2. - 1.) * .4) * mk);
       diffuseColor.rgb *= 1. + ((md.z * 2. - 1.) + (mb.z * 2. - 1.) * .5) * mk; mRough = clamp(vSurf.y * (1. + (md.w - .5) * .6 * mk) + mFar(vSuv) * mk * .45, .08, 1.); mF0 = vSurf.z * .2;
+    #elif MK == 2 && defined(STANDARD)
+      /* Трава при физическом свете: снимок короткого витого ворса (court-maps.js), покрашенный в синий. Плитка снимка — 67 см, нить около 20 мм.
+         Каждый кусок корта берёт свой участок снимка. Между нитями лежит песок: у стенок и в углах его больше, где бегают — меньше, и ворс там примят. */
+      vec2 mu = vMapUv * vec2(10., 20.), gx = dFdx(mu) * 1.5, gy = dFdy(mu) * 1.5, id, ho, off = vec2(0.), at = vec2(mu.x - 5., 10. - mu.y); vec3 e = (vec4(normalize(vViewPosition), 0.) * viewMatrix).xyz; vec4 mc = texture(uDetail, vec3(mu * .21, 1.)), mw = texture(uDetail, vec3(mu * .043 + .3, 1.));
+      id = floor((mu + (mc.zw - .5) * .5) / .47); ho = fract(sin(vec2(dot(id, vec2(12.99, 78.23)), dot(id, vec2(39.35, 11.14)))) * 4375.85) + mu * 1.5;
+      float px = max(length(gx), length(gy)) / 1.5, close = 1. - smoothstep(.004, .014, px);
+      if (close > 0.) { vec2 d = vec2(e.x, -e.z) / max(e.y, .32) * .009 * 1.5 * close; float z0 = 0., z1 = 1.; for (int i = 1; i <= 7; i++) { float z = float(i) / 7.; if (textureGrad(uTurf, ho - d * z, gx, gy).a >= .75 - z * .7) { z1 = z; break; } z0 = z; } for (int i = 0; i < 4; i++) { float z = (z0 + z1) * .5; if (textureGrad(uTurf, ho - d * z, gx, gy).a >= .75 - z * .7) z1 = z; else z0 = z; } off = -d * z1; }       // шаги находят слой, деление пополам — точное место: без него видны полосы
+      vec4 md = textureGrad(uTurf, ho + off, gx, gy); float tone = md.z * 2. - 1., far = clamp(px * 90., 0., 1.), tall = md.w * 2. - 1.;
+      vec2 t2 = off / 1.5 / vec2(10., 20.); float white = smoothstep(.3, .6, textureGrad(map, vMapUv + t2 + tone * close * .0045 / vec2(10., 20.), dFdx(vMapUv), dFdy(vMapUv)).r + tall * .08 * close);
+      // Где бегают: у задней линии и у сетки по обе стороны центра.
+      vec2 a = abs(at); float worn = exp(-dot((a - vec2(2.5, 7.7)) / vec2(1.5, 1.), (a - vec2(2.5, 7.7)) / vec2(1.5, 1.))) + .8 * exp(-dot((a - vec2(2.4, 2.9)) / vec2(1.6, 1.), (a - vec2(2.4, 2.9)) / vec2(1.6, 1.))), wall = max(smoothstep(.9, 0., 5. - a.x), smoothstep(1.1, 0., 10. - a.y)), drift = smoothstep(.38, .7, mc.z * .4 + mw.z * .62);
+      float sandy = clamp(.3 + .75 * drift + .55 * wall * (.4 + mc.w) - .22 * worn, 0., 1.), deep = clamp((.62 - md.w) * 2.2, 0., 1.), sand = sandy * mix(.09, deep * .42, close);
+      normal = mBend(normal, -vViewPosition, mu, (md.xy * 2. - 1.) * mix(1.15, .7, white) * (1. - .3 * worn));
+      // Ворс уложен щёткой полосами: вдоль и против взгляда он чуть разной яркости. Рулоны стыкуются почти невидимым швом.
+      float lay = sin(mu.x * 3.14159 / 1.67 + mw.w * .8), sheen = 1. + .055 * smoothstep(-.35, .35, lay * 1.5) * dot(normalize(e.xz + 1e-4), vec2(0., 1.)) * (1. - e.y) - .03 * smoothstep(-.35, .35, -lay * 1.5) * (1. - e.y), seam = 1. - .13 * exp(-pow((fract(mu.y / 4. + .5) - .5) * 4. / .006, 2.)) * min(1., .012 / px);
+      vec3 paint = mix(vec3(.0145, .104, .335), vec3(.74, .76, .75), white); paint *= max(.12, 1. + tone * mix(.8, .2, white) + tall * mix(1., .3, white)) * sheen * mix(seam, 1., white) * (1. + (mw.z - .5) * .22 + (mc.z - .5) * .1) * (1. - .06 * white * (drift + worn));
+      paint = mix(paint, paint * 1.1 + .012, worn * .5);
+      diffuseColor.rgb = vColor * mix(paint, vec3(.27, .36, .36) * (.85 + .3 * mc.w), sand * mix(1., .55, white)); mRough = .82 + .14 * far - .08 * worn; mF0 = .022 * (1. - .4 * white);
+      turfAt = vec3(at.x, 0., at.y); turfPx = vec2(px);
     #elif MK == 2
       /* Искусственная трава. Вблизи луч идёт вглубь ворса на 13 мм и останавливается на первой нити: видны бока травинок и тень у корней.
          Каждый кусок корта берёт свой участок рисунка, поэтому повторения не видно, а стык кусков теряется среди нитей. */
@@ -163,21 +190,32 @@
   const AIR = `
     { vec3 r = reflect(-geometryViewDir, geometryNormal); float nv = saturate(dot(geometryNormal, geometryViewDir)), f = mF0 + (max(1. - mRough, mF0) - mF0) * pow(1. - nv, 5.); reflectedLight.indirectSpecular += mAir(dot(r, viewMatrix[1].xyz), mRough) * f * uEnv * (MK == 2 ? .5 : 1.); }
 `;
+  // Физический материал three.js берёт у поверхности шероховатость и долю прямого отражения, остальное считает сам (gfx-real.js).
+  // Ворс газона вскользь почти не блестит: нити закрывают друг друга.
+  const PHYSICAL = `
+    { float r = clamp(mRough, .06, 1.); material.roughness = min(1., max(r, .0525) + geometryRoughness); material.specularColor = vec3(mF0); material.specularF90 = MK == 2 ? .12 : MK == 3 ? .35 : clamp(1.15 - r, .15, 1.); }
+`;
+  // Тень проволоки и полотна сетки. Карта теней их не видит: они тоньше её точки. Доля берётся по лампам с весом их света.
+  const WEAVE = `
+    { vec3 l; float r, s = 0., w = 0.; for (int i = 0; i < 4; i++) { float e = beam(i, turfAt, l, r); if (e <= 0.) continue; e *= max(l.y, 0.); w += e; s += e * fence(turfAt, l, r, uLamp[i].w > .5, turfPx); } if (w > 0.) { s /= w; reflectedLight.directDiffuse *= s; reflectedLight.directSpecular *= s; } }
+`;
   const swap = (s, a, b) => { if (!s.includes(a)) console.warn('gfx-materials: нет места', a); return s.replace(a, () => b); };
 
   root.GfxMaterials = {
+    async early(step) { for (const o of [saved, grass]) while (!o.next()) await step(); },
     KIND, LAND,
     create(world) {
-      const ok = world.r.capabilities.isWebGL2, sky = [0, 1, 2, 3].map(() => new T.Color('#88a')), U = { uDetail: { value: null }, uGrass: { value: null }, uSky: { value: sky }, uEnv: { value: 0.45 }, uLand: { value: new T.Vector4() }, uTile: { value: 1 } };
+      const kit = world.court0 || null;
+      const ok = world.r.capabilities.isWebGL2, sky = [0, 1, 2, 3].map(() => new T.Color('#88a')), U = { uDetail: { value: null }, uGrass: { value: null }, uSky: { value: sky }, uEnv: { value: 0.45 }, uLand: { value: new T.Vector4() }, uTile: { value: 1 }, ...(kit && kit.U) };
       let on = false; const mine = new WeakSet(), kinds = new WeakMap();
 
       // Надстройка ставится на материал один раз и сама смотрит, включён ли эффект: порядок включения соседних эффектов тогда не важен.
       function fit(m, kind) {
         if (mine.has(m)) return; mine.add(m); kinds.set(m, kind); const was = m.onBeforeCompile, key = m.customProgramCacheKey;
         m.onBeforeCompile = function (s, r) {
-          was.call(this, s, r); if (!on) return; Object.assign(s.uniforms, U); const def = `#define MK ${kind}\n`;
+          was.call(this, s, r); if (!on) return; Object.assign(s.uniforms, U); const std = m.isMeshStandardMaterial, def = `#define MK ${kind}\n${std ? '#define STANDARD\n' : ''}`, name = std ? 'physical' : 'lambert';
           if (kind < 2) { s.vertexShader = swap(swap(def + s.vertexShader, '#include <common>', '#include <common>\nattribute vec2 suv; attribute vec4 surf; varying vec2 vSuv; varying vec4 vSurf;'), '#include <begin_vertex>', '#include <begin_vertex>\nvSuv = suv; vSurf = surf;'); }
-          let f = swap(def + s.fragmentShader, '#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>' + PARS); f = swap(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + SURFACE); f = swap(f, '#include <lights_fragment_end>', '#include <lights_fragment_end>' + AIR);
+          let f = swap(def + s.fragmentShader, `#include <lights_${name}_pars_fragment>`, `#include <lights_${name}_pars_fragment>` + PARS); f = swap(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + SURFACE); if (std) { s.fragmentShader = swap(f, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + PHYSICAL); if (kind === 2) s.fragmentShader = swap(s.fragmentShader, '#include <lights_fragment_end>', '#include <lights_fragment_end>' + WEAVE); return; } f = swap(f, '#include <lights_fragment_end>', '#include <lights_fragment_end>' + AIR);
           s.fragmentShader = swap(f, 'vec3 outgoingLight = reflectedLight.directDiffuse', 'vec3 outgoingLight = reflectedLight.directSpecular + reflectedLight.indirectSpecular + reflectedLight.directDiffuse');
         };
         m.customProgramCacheKey = function () { return key.call(this) + (on ? 'surface' + kind : ''); };
@@ -185,7 +223,7 @@
       }
       // Сетка → вид шейдера: 0 склеенное, 1 игроки, 2 газон, 3 земля, 4 дома с окнами.
       function treat(o) {
-        const m = o.material; if (!m || !m.isMeshLambertMaterial) return; if (o === world.turf) return fit(m, 2); if (o === world.ball) return;
+        const m = o.material; if (o.userData.land || !m || !m.isMeshLambertMaterial && !m.isMeshStandardMaterial) return; if (o === world.turf) return fit(m, 2); if (o === world.ball) return;
         const rec = seen.get(o.geometry.attributes.position); if (!rec) { if (m.map && m.vertexColors) fit(m, 3); return; }
         if (!o.isSkinnedMesh && m.map) return fit(m, 4); if (dress(o.geometry, world.solids.includes(o))) fit(m, o.isSkinnedMesh ? 1 : 0);
       }

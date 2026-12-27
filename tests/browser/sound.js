@@ -6,7 +6,7 @@ const RUNS = [['serve', 'wall', 'pause'], ['double', 'backSide', 'pause'], ['net
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] }); let bad = 0;
   const one = async ([d, v, mode]) => {
     const p = await b.newPage({ viewport: { width: 640, height: 400 } }), err = []; p.on('pageerror', e => err.push(e.message));
-    await p.goto(process.env.U || 'http://127.0.0.1:8123/'); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world);
+    await p.goto(process.env.U || 'http://127.0.0.1:8123/'); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy));
     const r = await p.evaluate(async ([d, v, mode]) => {
       const A = __padel, tick = () => new Promise(f => setTimeout(f, 12)); A.stop(); A.setView('play'); A.stop(); A.world.render = () => {}; Sound.boot(); for (let i = 0; i < 1200 && (Sound.ready().length < 12 || Sound.ctx.state !== 'running'); i++) await tick();
       const c = Sound.ctx, rec = c.createScriptProcessor(1024, 2, 2), R = []; rec.onaudioprocess = e => R.push([e.inputBuffer.getChannelData(0).slice(), e.inputBuffer.getChannelData(1).slice()]); Sound.mixer.out.connect(rec); rec.connect(c.destination);

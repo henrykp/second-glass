@@ -74,7 +74,7 @@
   function load() {
     const next = [['SAMPLES', 'samples'], ['SAMPLES_MOVE', 'samples-move'], ...(want && want.on ? [['SAMPLES_AROUND', 'samples-around']] : [])].find(q => !root[q[0]]); if (!next || load.on) return; load.on = true; const s = document.createElement('script'); s.src = (root.SAMPLES_AT || '') + `js/${next[1]}.js`;
     s.onload = () => { load.on = false; decode(); if (root[next[0]]) load(); }; s.onerror = () => { load.on = false; s.remove(); }; document.head.append(s);
-  } setTimeout(() => idle(load), 300);
+  }
   const wakeUp = () => { if (ctx && ctx.resume && ctx.state !== 'running') { const q = ctx.resume(); if (q && q.catch) q.catch(() => {}); } };      // в Safari бывает ещё «interrupted»
   // given — готовый контекст для проверок, обычно OfflineAudioContext
   function boot(given) {
@@ -153,7 +153,7 @@
     if (walk.rally !== o.rally) gate = new V.Gate(); ear = o.ear; if (o.head) listen(o.head); lag.read(cl(ctx.outputLatency || ctx.baseLatency || 0, 0, 0.25)); const real = performance.now() / 1000, now = clock.now(ctx.currentTime, real), all = { ...o, now, base: now - Math.max(0, Math.min(0.2, real - (o.frame || 1e9) / 1000)), ahead: delay() }; plan.sync(all); if (o.moves) walk.sync({ ...all, events: o.moves });
   }
   root.Sound = {
-    boot, set(v) { on = v; if (mix) mix.set(v); scene(); }, play, around(o) { want = o; scene(); if (ctx && want.on) load(); }, sync, ready: () => takes ? Object.keys(takes.ready) : [], tuned: () => hrtf.done,
+    boot, load: () => idle(load), set(v) { on = v; if (mix) mix.set(v); scene(); }, play, around(o) { want = o; scene(); if (ctx && want.on) load(); }, sync, ready: () => takes ? Object.keys(takes.ready) : [], tuned: () => hrtf.done,
     listen, hush(L) { for (const o of L) if (voices.includes(o)) hush(o); }, mode(v) { tune = v; if (mix) mix.tune(v); }, out(v) { phones = v !== 'speakers'; },
     volumes(o) { vol = M.read(o); if (mix) { mix.vol = { ...vol }; mix.refresh(); } scene(); return { ...vol }; },
     // для проверок и отладки

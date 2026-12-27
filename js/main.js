@@ -23,17 +23,18 @@
 
   let world = null, dirty = 0;             // dirty: до какого времени кадр надо перерисовывать, даже если розыгрыш стоит
   let S = null, time = 0, raf = 0, tab = 'play';
+  const head = new Head.Head(), calm = matchMedia('(prefers-reduced-motion: reduce)'), still = () => { head.k = calm.matches ? 0 : 1; }; still(); calm.addEventListener('change', still);
   const cam = { yaw: Math.PI, pitch: 0, ox: 0, oy: 0, orbit: 0, lift: 0 };
   const fig = {}; let fp = null;
 
   function buildPeople() {
     for (const k in fig) fig[k].remove(); if (fp) fp.remove();
     const hs = cfg.hand === 'left' ? -1 : 1;
-    fig.o1 = new Figure(world.scene, { shirt: '#e8803f', shorts: '#1f2a36', skin: '#c98f6b', hair: '#2b1d16', cap: '#f4f4ee', racket: '#f0f2f0', trim: '#1f2a36', hs: 1 });
-    fig.o2 = new Figure(world.scene, { shirt: '#e8803f', shorts: '#1f2a36', skin: '#e3b08d', hair: '#7a4a25', racket: '#dfe3e6', trim: '#1f2a36', hs: 1 });
-    fig.pa = new Figure(world.scene, { shirt: '#8fc3f2', shorts: '#2b3a4a', skin: '#d7a17c', hair: '#3a2a20', cap: '#8fc3f2', racket: '#dfe3e6', trim: '#0d2f55', hs: 1 });
-    fig.me = new Figure(world.scene, { shirt: '#ffffff', shorts: '#22303f', skin: '#dba783', hair: '#4a3323', racket: '#ffffff', trim: '#1c62a8', hs });
-    fp = new Hand(world.scene, '#dba783', '#ffffff', '#1c62a8'); fp.hs = hs;
+    fig.o1 = new Figure(world.scene, { shirt: '#e8803f', shorts: '#1f2a36', skin: '#c98f6b', hair: '#2b1d16', cap: '#f4f4ee', racket: '#f0f2f0', trim: '#1f2a36', hs: 1, human: 'm03', far: true });
+    fig.o2 = new Figure(world.scene, { shirt: '#e8803f', shorts: '#1f2a36', skin: '#e3b08d', hair: '#7a4a25', racket: '#dfe3e6', trim: '#1f2a36', hs: 1, human: 'a01', far: true });
+    fig.pa = new Figure(world.scene, { shirt: '#8fc3f2', shorts: '#2b3a4a', skin: '#d7a17c', hair: '#3a2a20', cap: '#8fc3f2', racket: '#dfe3e6', trim: '#0d2f55', hs: 1, human: 'm04' });
+    fig.me = new Figure(world.scene, { shirt: '#ffffff', shorts: '#22303f', skin: '#dba783', hair: '#4a3323', racket: '#ffffff', trim: '#1c62a8', hs, human: 'm02' });
+    fp = new Hand(world.scene, '#dba783', '#ffffff', '#1c62a8', { shirt: '#ffffff', shorts: '#22303f', racket: '#ffffff', trim: '#1c62a8', hs, human: 'm02' }); fp.hs = hs;
     if (world.gfx) world.gfx.onPeople();
   }
 
@@ -63,7 +64,7 @@
     S = { r, long, pre, st: 'ready', t: -pre.T - pre.lead, segs: [{ from: r.home, to: r.home, t0: -9, end: -9, at: () => ({ x: r.home.x, z: r.home.z, v: 0, dx: 0, dz: 0 }) }], stand: { ...r.home }, spots: got.spots, tracks: {}, spot: null, target: { x: -2.4 * r.sx, z: -8.3 }, slot: cfg.slot || 0, by: null, paSegs: [], phase: null, contact: null, our: null, sounded: -9, swings: [], hits: [] };
     fig.o1.hs = r.foes[0]; fig.o2.hs = r.foes[1];
     S.first = r.tr.events[0].t; S.miss = r.tr.dur; prepare();
-    cam.yaw = Math.PI; cam.pitch = -0.27; $('stage').dataset.side = cfg.side; cam.ox = cam.oy = 0;
+    cam.yaw = Math.PI; cam.pitch = -0.27; $('stage').dataset.side = cfg.side; cam.ox = cam.oy = 0; head.reset();
     panel();
   }
   const meAt = t => { let s = S.segs[0]; for (const q of S.segs) if (q.t0 <= t) s = q; const p = s.at(t); p.run = Math.hypot(p.x - s.from.x, p.z - s.from.z); return p; };
@@ -125,11 +126,11 @@
     for (let i = 0; i < Motion.CH; i++) { let d = o[i] - p[i]; if (i === 6 || i === 7 || i === 14 || i === 19) d -= Math.round(d / 2 / Math.PI) * 2 * Math.PI; p[i] += d * w; } return p;
   }
   const pose = (k, t) => { const tr = track(k); return tr.old ? flow(tr, t) : Motion.sample(tr, t); };
-  const here = (k, t) => { const p = pose(k, t); return { x: p[0], z: p[1], v: Math.hypot(p[2], p[3]), bob: p[8] }; };
+  const here = (k, t) => { const p = pose(k, t); return { x: p[0], z: p[1], v: Math.hypot(p[2], p[3]), bob: p[8], ax: p[4], az: p[5], lift: p[12] - p[17] }; };
   function people(t, review) {
     const b = ballAt(t) || S.r.from, serving = S.r.serve && t < -S.pre.T + 0.35;
     for (const k of ['o1', 'o2', 'pa', 'me']) {
-      const on = k !== 'me' || review || cfg.eye === 'back', mir = !on && !!world.gfx && world.gfx.set.reflect; fig[k].show(on); if (k === 'me') world.self = mir ? fig.me.g.m : null; if (!on && !mir) continue; if (k === 'me' && on) fig.me.g.ghost(!review && spotsOn()); const tr = track(k); let sw = null; for (const w of tr.swings) if (!sw || t >= w.start) sw = w; if (k === 'me' && !sw && !over()) sw = S.guess;
+      const on = k !== 'me' || review || cfg.eye === 'back', mir = !on && !!world.gfx && world.gfx.set.reflect; fig[k].show(on); if (k === 'me') world.self = mir ? fig.me.bodies : null; if (!on && !mir) continue; if (k === 'me' && on) fig.me.ghost(!review && spotsOn()); const tr = track(k); let sw = null; for (const w of tr.swings) if (!sw || t >= w.start) sw = w; if (k === 'me' && !sw && !over()) sw = S.guess;
       let hold = null; if (k === 'o1' && serving) { const q = S.pre.at(Math.min(t, -S.pre.T)); hold = q && { p: V(q.x, q.y - 0.03, q.z), k: 1 - ease(cl((t + S.pre.T) / 0.3)) }; }
       const p = pose(k, t); if (k === 'me' && S.whiffT && !S.committed && !over()) { const hs = S.r.handSide * S.whiff.s; sw = { t: S.whiffT + 0.12, start: S.whiffT, u0: S.whiff.u0, contact: { x: p[0] + hs * 0.6, y: 0.95, z: p[1] - 0.45 }, aim: UPF, s: hs }; }
       fig[k].update(p, t, sw, b, hold);
@@ -280,16 +281,16 @@
       const k = 1 - Math.exp(-dt * MODES[cfg.mode].rate * 8), lim = 7 * dt * MODES[cfg.mode].rate, d = wrap(ty - cam.yaw) * k; cam.yaw += Math.max(-lim, Math.min(lim, d)); cam.pitch += (Math.max(-0.85, Math.min(back ? 0.35 : 1.2, tp)) - cam.pitch) * k;
       if (live || S.st === 'ready') { cam.ox *= 0.9; cam.oy *= 0.9; if (Math.abs(cam.ox) + Math.abs(cam.oy) < 1e-3) cam.ox = cam.oy = 0; }
     }
-    const y = cam.yaw + cam.ox, q = Math.max(-1.3, Math.min(1.3, cam.pitch + cam.oy)); if (back) { p.x -= Math.sin(y) * 2.9; p.z -= Math.cos(y) * 2.9; p.y = 2.35; }
-    c.position.copy(p); c.lookAt(p.x + Math.sin(y) * Math.cos(q), p.y + Math.sin(q), p.z + Math.cos(y) * Math.cos(q)); c.fov = 78; c.clearViewOffset(); c.updateProjectionMatrix();
+    const y = cam.yaw + cam.ox, q = Math.max(-1.3, Math.min(1.3, cam.pitch + cam.oy)); if (back) head.reset(); else { const o = head.move(dt, m, cam.yaw, cam.pitch, S.t); p.x += o.x; p.y += o.y; p.z += o.z; } if (back) { p.x -= Math.sin(y) * 2.9; p.z -= Math.cos(y) * 2.9; p.y = 2.35; }
+    c.position.copy(p); c.lookAt(p.x + Math.sin(y) * Math.cos(q), p.y + Math.sin(q), p.z + Math.cos(y) * Math.cos(q)); if (head.roll) c.rotateZ(head.roll); c.fov = 78; c.clearViewOffset(); c.updateProjectionMatrix();
     world.wide = true; back ? world.pano.set(c.aspect, 0.74, 1, 1.4) : world.pano.set(c.aspect, 0.8, 1.1, 1.24);   // из глаз примерно 125°
   }
   const FPT = [[-2.8, 1.6], [-1.7, -0.2], [-2, -2.9]];       // средний остаток поворота ракетки: форхенд, бэкхенд, над головой
   function firstPerson() {
     const on = !over() && cfg.eye !== 'back'; fp.show(on); if (!on) return;
     const c = world.cam; c.updateMatrixWorld(); const e = c.matrixWorld.elements, R = V(e[0], e[1], e[2]), U = V(e[4], e[5], e[6]), F = V(-e[8], -e[9], -e[10]), hs = fp.hs, at = (r, u, f) => c.position.clone().addScaledVector(R, r).addScaledVector(U, u).addScaledVector(F, f), d = (r, u, f) => V(0, 0, 0).addScaledVector(R, r).addScaledVector(U, u).addScaledVector(F, f);
-    const bob = Math.sin(S.t * 2.4) * 0.006, wide = Math.tan(c.fov * Math.PI / 360) / 0.754, ready = { hand: at(hs * 0.72 * Math.min(1.1, c.aspect / 1.25), -0.64 + bob, 0.84 / wide), dir: d(-hs * 0.5, 0.72, 0.42), normal: d(hs * 0.75, 0.1, -0.7) };
-    let ps = ready; const k = mine() || (S.committed || cfg.mode === 'pause' ? S.plan : null) || (S.whiffT ? { t: S.whiffT + 0.12, ghost: true } : S.guess);
+    const bob = Math.sin(S.t * 2.4) * 0.006 + Math.abs(head.step) * 0.5 + head.ly, sway = head.lx + head.step, wide = Math.tan(c.fov * Math.PI / 360) / 0.754, ready = { hand: at(hs * 0.72 * Math.min(1.1, c.aspect / 1.25) + sway, -0.64 + bob, 0.84 / wide), dir: d(-hs * 0.5, 0.72, 0.42), normal: d(hs * 0.75, 0.1, -0.7) };
+    let ps = ready, fr = null; const k = mine() || (S.committed || cfg.mode === 'pause' ? S.plan : null) || (S.whiffT ? { t: S.whiffT + 0.12, ghost: true } : S.guess);
     if (k) {
       const SHOT = mine() ? S.shot : k.ghost ? 'low' : Drills.SETS[Drills.setFor(k)][S.slot], sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, aim = V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
       const up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : SHOT === 'smash' ? -0.35 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
@@ -297,17 +298,21 @@
       // ракетка идёт по дуге: назад, вниз за мяч, через точку удара и дальше в сторону цели
       const K = (u, p) => ({ u, ...p }), far = aim.clone().multiplyScalar(up ? 0.22 : 0.26), drop = up ? { hand: at(hs * 0.4, 0.16, 0.36), dir: d(hs * 0.2, -0.2, -0.9), normal: nrm } : { hand: at(s * 0.56, Math.min(-0.3, ball.y - c.position.y - 0.12), 0.4), dir: d(s * 0.75, 0.05, -0.4), normal: nrm }, ext = { hand: hit.hand.clone().add(far).add(V(0, up ? -0.12 : 0.08, 0)), dir: dir.clone().add(d(0, 0, 0.7)), normal: nrm };
       const keys = [K(-0.62, ready), K(-0.34, back), K(-0.15, drop), K(0, hit), K(0.09, ext), K(0.27, fol), K(0.8, ready)]; keys.twist = FPT[up ? 2 : s === hs ? 0 : 1].map(a => a * hs); ps = swingAt(keys, u);
+      const to = ball.clone().sub(c.position); fr = Head.free(u, up ? 'over' : s === hs ? 'fh' : 'bh', -hs, { r: to.dot(R), u: to.dot(U), f: to.dot(F) });
     }
     // то же ограничение, что у игроков: если план поменялся на ходу, рука переходит быстро, но без скачка. Считаем относительно взгляда.
     if (!ps.q) ps = { hand: ps.hand, q: Figures.turnOf(ps.dir, ps.normal) }; const m = fp.mem, dt = m ? Math.abs(S.t - m.t) : 9, st = Math.max(dt, 1 / 120), inv = c.quaternion.clone().invert(); let h = ps.hand.clone().applyMatrix4(c.matrixWorldInverse), q = inv.multiply(ps.q);
-    if (dt < 0.07) { const l = h.distanceTo(m.h); if (l > 22 * st) h.lerpVectors(m.h, h.clone(), 22 * st / l); q = m.q.clone().rotateTowards(q, 45 * st); } fp.mem = { t: S.t, h, q }; ps = { hand: h.clone().applyMatrix4(c.matrixWorld), q: c.quaternion.clone().multiply(q) };
-    fp.set(ps, at(hs * 0.62, -0.95, 0.16));
+    if (dt < 0.07) { const l = h.distanceTo(m.h); if (l > 22 * st) h.lerpVectors(m.h, h.clone(), 22 * st / l); q = m.q.clone().rotateTowards(q, 45 * st); }
+    // Свободная рука: та же мера, только медленнее — ею не бьют.
+    fr = fr || { ...Head.REST, r: -hs * Head.REST.r }; if (dt < 0.07 && m.fr) { const a = m.fr, l = Math.hypot(fr.r - a.r, fr.u - a.u, fr.f - a.f), j = Math.min(1, 7 * st / (l || 1)), n = fr.near - a.near; fr = { r: a.r + (fr.r - a.r) * j, u: a.u + (fr.u - a.u) * j, f: a.f + (fr.f - a.f) * j, near: a.near + Math.max(-9 * st, Math.min(9 * st, n)) }; }
+    fp.mem = { t: S.t, h, q, fr }; ps = { hand: h.clone().applyMatrix4(c.matrixWorld), q: c.quaternion.clone().multiply(q) };
+    const up = cl((h.y + 0.5) / 0.45); fp.set(ps, at(hs * 0.62, -0.95, 0.16), S.t, at(hs * (0.62 - 0.3 * up), -0.95 + 0.35 * up, 0.16 - 0.04 * up), d(hs * 0.8, -0.6, -0.1), { at: at(fr.r, fr.u, fr.f), near: fr.near, sh: at(-hs * Head.SHOULDER.r, Head.SHOULDER.u - 0.1, Head.SHOULDER.f), out: d(-hs * 0.75, -0.65, 0), look: c.quaternion });
   }
 
   /* ---------- Кадр ---------- */
   let hover = null;
   function frame(now) {
-    raf = requestAnimationFrame(frame); const was = time, dt = Math.min(0.05, (now - time) / 1000 || 0); time = now; if (!S || tab !== 'play') return;
+    raf = requestAnimationFrame(frame); const was = time, dt = Math.min(0.05, (now - time) / 1000 || 0); time = now; if (!S || tab !== 'play' || world.warm.busy) return;
     const t = S.t, st = S.st; step(dt, now); if (S.t !== t || S.st !== st) dirty = now + 250;
     if (now > dirty && !settle(dt)) { idle = true; return; }        // ничего не движется: видеокарта отдыхает
     if (!idle) world.adapt((now - was) / 1000); idle = false; frames++; draw(dt);
@@ -322,11 +327,18 @@
     world.drawBall(ballAt, t, allEvents(), rev ? 0.02 : 0.011);
     const choose = S.st === 'freezeA' || cfg.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre'), aim = S.st === 'freezeB' || choose && cfg.mode !== 'pause', tgt = aim || rev && S.contact ? S.target : null, hov = hover && hover.z < 0 && aim ? hover : null, me = here('me', t);
     world.put(world.stand, rev ? S.stand : null); world.showSpots(spotsOn() ? S.spots : rev ? S.spots.map((p, i) => i === S.spot ? null : p) : null, S.spot); world.put(world.ideal, rev ? S.rev.ideal : null);
-    world.put(world.target, tgt); world.put(world.targetIn, tgt); world.put(world.reach, rev || S.st === 'out' ? null : me); world.put(world.hover, hov);
+    world.put(world.target, tgt); world.put(world.reach, rev || S.st === 'out' ? null : me); world.put(world.hover, hov);
     const hint = easy() && !rev && t >= 0 && S.st !== 'out'; if (hint) S.eased = true; const pk = `${rev}${hint}${!!S.our}`;
-    if (S.pathKey !== pk) { S.pathKey = pk; world.setPath(world.path1, rev || hint ? S.long : null, 0, rev ? (S.contact ? S.contact.t : S.miss) : S.miss); world.setPath(world.path2, rev && S.our ? S.our.tr : null, 0, S.our ? (S.our.result.hit ? S.our.result.hit.t : S.end - S.contact.t) : 0); mapLines(rev, hint); }
+    if (S.pathKey !== pk) { S.pathKey = pk; world.setPath(world.path1, rev || hint ? S.long : null, 0, rev ? (S.contact ? S.contact.t : S.miss) : S.miss); world.setPath(world.path2, rev && S.our ? S.our.tr : null, 0, S.our ? (S.our.result.hit ? S.our.result.hit.t : S.end - S.contact.t) : 0); mapLines(rev, hint); world.setBounces(touches(rev, hint)); } world.passed(world.path1, t); if (S.our) world.passed(world.path2, t - S.contact.t);
     map.draw({ me, partner: here('pa', t), opps: [here('o1', t), here('o2', t)], spots: spotsOn() || rev ? S.spots : null, spot: S.spot, ideal: rev ? S.rev.ideal : null, target: tgt, hover: hov, lines: S.lines, dots: rev ? [S.contact && S.contact.ball].filter(Boolean) : [], ball: rev ? ball : null });
     const pickable = aim || spotsOn(), zk = `${S.st === 'freezeA'}${aim && cfg.mode === 'pause'}${pickable}`; if (S.zoneKey !== zk) { S.zoneKey = zk; map.zones(S.st === 'freezeA', aim && cfg.mode === 'pause'); $('map').classList.toggle('idle', !pickable); view.classList.toggle('aim', pickable); } world.render();
+  }
+  // Места касаний на показанных линиях: жёлтые у мяча соперника, белые у нашего удара.
+  function touches(rev, hint) {
+    const own = getComputedStyle(document.documentElement), ball = own.getPropertyValue('--ball').trim() || '#e4f03c', at = (list, end, color, from) => list.filter(e => e.t < end && (e.type === 'floor' || e.type === 'side' || e.type === 'back')).map(e => ({ type: e.type, t: from + e.t, x: e.x, y: e.y, z: e.z, color })), L = [];
+    if (rev || hint) L.push(...at(S.long.events, rev && S.contact ? S.contact.t : S.miss, ball, 0));
+    if (rev && S.contact) L.push({ type: 'hit', t: S.contact.t, ...S.contact.ball, color: '#ffffff' }); if (rev && S.our) L.push(...at(S.our.tr.events, S.our.result.hit ? S.our.result.hit.t : S.end - S.contact.t, '#ffffff', S.contact.t));
+    return L;
   }
   function mapLines(rev, hint) {
     S.lines = []; if (rev || hint) S.lines.push({ pts: CourtMap.line(S.long, 0, rev && S.contact ? S.contact.t : S.miss), color: 'var(--ball)' });
@@ -487,14 +499,15 @@
   function looks() { const l = Look.of(cfg), t = Look.theme(cfg) === 'dark' ? $t('Для тёмной темы') : $t('Для светлой темы'); $('set-more').checked = l.more; $('set-calm').checked = l.calm; document.querySelectorAll('.for').forEach(e => { e.textContent = t; }); }
   $('settings').addEventListener('change', e => { const n = e.target; if (n.name === 'theme') { cfg.theme = n.value; Look.apply(cfg); } else if (n.id === 'set-more') Look.set(cfg, 'more', n.checked); else if (n.id === 'set-calm') Look.set(cfg, 'calm', n.checked); else return; save(); looks(); });
   /* Графика меняется сразу, под открытым окном и посреди розыгрыша. В окне видно и выбор, и то, что с ним стало: пауза или отказ видеокарты. */
-  const GFX = { textures: 'Рельеф поверхностей', reflect: 'Отражения', bloom: 'Свечение', light: 'Лучи света', grade: 'Цветокоррекция' };
+  const GFX = { real: 'Настоящий свет', soft: 'Мягкие тени', ao: 'Тени в углах', textures: 'Рельеф поверхностей', reflect: 'Отражения', bloom: 'Свечение', light: 'Лучи света', grade: 'Цветокоррекция', fine: 'Повышенная чёткость' };
   function gfxShow() {
     const f = $('settings').querySelector('form'), g = world && world.gfx, want = Gfx.effects(cfg.gfx), off = { ...(g && g.paused) }, no = { ...(g && g.broken) }, names = o => Gfx.KEYS.filter(k => o[k] && want[k]).map(k => $t(GFX[k])).join(', ').toLowerCase(), wait = names(off), bad = names(no);
     f.gfx.value = cfg.gfx.level; if (cfg.gfx.level === 'own') $('gfx-more').open = true;
-    for (const k of Gfx.KEYS) { const c = $('gfx-' + k); c.checked = want[k] && !no[k]; c.disabled = !!no[k]; c.parentNode.querySelector('.why').textContent = no[k] ? $t('Не работает на этой видеокарте') : off[k] && want[k] ? $t('На паузе: компьютер не успевает') : ''; }
+    for (const k of Gfx.KEYS) { const c = $('gfx-' + k); c.checked = want[k] && !no[k]; c.disabled = !!no[k] || k === 'soft' && (!want.real || !!no.real); c.parentNode.querySelector('.why').textContent = no[k] ? $t('Не работает на этой видеокарте') : off[k] && want[k] ? $t('На паузе: компьютер не успевает') : ''; }
     $('gfx-note').hidden = !wait && !bad; $('gfx-again').hidden = !wait; $('gfx-note').querySelector('p').textContent = [wait && $t('Компьютер не успевает. На паузе: {x}.', { x: wait }), bad && $t('Эта видеокарта не показывает: {x}.', { x: bad })].filter(Boolean).join(' ');
   }
-  function gfxUse() { save(); if (world && world.gfx) world.gfx.use(Gfx.effects(cfg.gfx)); gfxShow(); dirty = performance.now() + 900; }
+  const plan = () => ({ ...Gfx.effects(cfg.gfx), place: cfg.place, night: cfg.night });      // что готовить к перемене картинки, см. warm.js
+  function gfxUse() { save(); if (world && world.gfx) world.warm.change(() => { world.gfx.use(Gfx.effects(cfg.gfx)); if ($('settings').open) gfxShow(); }, plan()); gfxShow(); }
   $('settings').addEventListener('change', e => { const n = e.target; if (n.name === 'gfx') cfg.gfx = Gfx.choose(cfg.gfx, n.value); else if (/^gfx-/.test(n.id)) cfg.gfx = Gfx.flip(cfg.gfx, n.id.slice(4), n.checked); else return; gfxUse(); });
   $('gfx-again').addEventListener('click', () => { gfxUse(); $('settings').querySelector('[name=gfx]:checked').focus(); });
   /* Звук и громкость меняются сразу. Отпустил ползунок — слышен пример. */
@@ -537,7 +550,7 @@
   // окружение слышно только на корте, а не в теории, и не в скрытой вкладке
   function around() { Sound.around({ on: cfg.view === 'play' && !document.hidden, place: cfg.place, night: cfg.night, courts: cfg.courts }); }
   document.addEventListener('visibilitychange', around);
-  function setPlace(p, night) { if (p === cfg.place && night === cfg.night) return; cfg.place = p; cfg.night = night; save(); showPlace(); around(); if (world) { world.setPlace(p, night); dirty = performance.now() + 900; } }
+  function setPlace(p, night) { if (p === cfg.place && night === cfg.night) return; cfg.place = p; cfg.night = night; save(); showPlace(); around(); if (world) world.warm.change(() => world.setPlace(p, night), plan()); }
   function flipNight() { setPlace(cfg.place, !cfg.night); say(placeName() + ', ' + timeName().toLowerCase()); }
   { let mouse = false; const m = $('places'), all = () => [...m.querySelectorAll('button')];
     m.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPlace(b.dataset.place || cfg.place, b.dataset.time ? b.dataset.time === 'night' : cfg.night); });      // меню не закрывается: место и время выбирают подряд и сразу видят корт
@@ -565,14 +578,17 @@
   if (!PLACE[cfg.place]) cfg.place = 'club'; cfg.night = !!cfg.night; cfg.variant = { ...cfg.variant }; cfg.days = { ...cfg.days }; cfg.sets = { ...cfg.sets }; Sound.set(cfg.sound); cfg.vol = Sound.volumes(cfg.vol); if (cfg.out !== 'speakers') cfg.out = 'phones'; Sound.out(cfg.out); if (cfg.hear !== 'focus') cfg.hear = 'court'; Sound.mode(cfg.hear); cfg.ears = Object.fromEntries(EarsCore.ORDER.filter(k => cfg.ears && Number.isInteger(cfg.ears[k])).map(k => [k, cfg.ears[k]])); if (cfg.view === 'ears') cfg.view = 'home'; I18n.use(cfg.lang = I18n.first()); words();
   setView(['home', 'theory', 'play'].includes(cfg.view) ? cfg.view : 'home');
   // Сначала показываем страницу, потом строим корт: на карте навыков и в теории его ждать не нужно.
-  const open = () => {
+  let slow = 0; const open = () => {
     try { world = new World($('view'), cfg.place, cfg.night); } catch (e) { console.warn('Нет WebGL:', e.message); }
     if (!world) return fail($t('Корт не открылся'), $t('Браузер не дал доступ к трёхмерной графике. Включи аппаратное ускорение в его настройках или открой тренажёр в другом браузере. Теория и карта навыков работают и так.'));
     new ResizeObserver(fit).observe($('stage')); fit();
     buildPeople(); newRally();
-    if (world.gfx) { world.gfx.onChange = () => { wake(); if ($('settings').open) { gfxShow(); say($('gfx-note').querySelector('p').textContent); } }; world.gfx.use(Gfx.effects(cfg.gfx)); if ($('settings').open) gfxShow(); }
-    fig.me.g.ghost(true); world.compile(); fig.me.g.ghost(false);      // оба вида готовятся заранее, чтобы первая пауза не дёрнулась
-    if (tab !== 'play') world.compile(); raf = requestAnimationFrame(frame); const l = $('load'); l.classList.add('off'); setTimeout(() => { if (l.className === 'off') l.hidden = true; }, 450);
+    if (world.gfx) { world.gfx.onChange = () => { wake(); if ($('settings').open) { gfxShow(); say($('gfx-note').querySelector('p').textContent); } }; world.onReady = wake; Humans.onReady = () => world.gfx.onPeople(); Humans.onShow = wake; Humans.warm = L => world.warm.programs(L).then(() => world.warm.textures(L)); }
+    let ghost = false; world.warm.poses = [[() => { ghost = fig.me.clear; fig.me.ghost(true); }, () => fig.me.ghost(ghost)]];      // оба вида игрока готовятся заранее, чтобы первая пауза не дёрнулась
+    world.warm.onBusy = on => { clearTimeout(slow); if (on) slow = setTimeout(() => $('stage').setAttribute('aria-busy', 'true'), 350); else $('stage').removeAttribute('aria-busy'); };
+    world.warm.change(() => { if (world.gfx) world.gfx.use(Gfx.effects(cfg.gfx)); if ($('settings').open) gfxShow(); }, plan()).then(() => {
+      world.render(); raf = requestAnimationFrame(frame); const l = $('load'); l.classList.add('off'); setTimeout(() => { if (l.className === 'off') l.hidden = true; }, 450); world.ready().then(Sound.load);      // звуки ждут, пока загрузится картинка
+    });
     document.fonts.load('800 84px "Sofia Sans Extra Condensed"', '123').then(() => { world.refont(); wake(); }, () => { /* подставится системный */ });
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); fail($t('Видеокарта отключилась'), $t('Прогресс сохранён. Обнови страницу, и корт вернётся.'), true); });
   };

@@ -20,6 +20,9 @@
     peaks: { day: { lift: [-0.01, -0.006, 0], gamma: [1, 1.005, 1.01], gain: [1, 0.998, 0.99], con: 0.17, sat: 0.12, vig: 0.05 }, night: { lift: [-0.016, 0, 0.006], gamma: [0.98, 0.985, 0.985], gain: [1, 0.993, 0.98], con: 0.13, sat: 0.12, vig: 0.08 } },
   };
 
+  // При физическом свете цвет уже дали кривая и настоящий свет: остаётся лёгкая правка.
+  const REAL = { day: { lift: [0, 0, 0.002], gamma: [1, 1, 1], gain: [1, 1, 0.995], con: 0.06, sat: 0.05, vig: 0.02 }, night: { lift: [-0.004, 0, 0.004], gamma: [1, 1, 1], gain: [1, 0.998, 0.99], con: 0.07, sat: 0.05, vig: 0.04 } };
+
   // Вершины источников идут через те же куски шейдера, что и сцена: в панораме маска ложится точно на картинку.
   const EV = 'varying vec3 vC; varying vec2 vU; varying float vF, vW, vB; uniform float mode; uniform vec4 K; uniform vec3 fog; void main() {\n#include <begin_vertex>\n#include <project_vertex>\n' +
     `vU = uv; vW = gl_Position.w; vF = 1.; vC = vec3(0.); vB = 0.;
@@ -56,14 +59,17 @@
   const UP = `varying vec2 u; uniform highp sampler2D map; uniform vec2 px; uniform vec4 k;
     vec4 t(float x, float y) { return texture2D(map, u + px * vec2(x, y)); }
     void main() { gl_FragColor = k * (t(0., 0.) * 4. + (t(1., 0.) + t(-1., 0.) + t(0., 1.) + t(0., -1.)) * 2. + t(1., 1.) + t(-1., 1.) + t(1., -1.) + t(-1., -1.)) / 16.; }`;
-  const MIX = `varying vec2 u; uniform highp sampler2D map, rays, glow; uniform vec4 gk; uniform vec3 ball, lift, gam, gain; uniform vec4 look; uniform float aspect;
+  const MIX = `varying vec2 u; uniform highp sampler2D map, rays, glow, shade; uniform vec4 gk; uniform vec3 ball, lift, gam, gain; uniform vec4 look; uniform float aspect;
     vec3 enc(vec3 c) { return mix(pow(max(c, vec3(0.)), vec3(.41666)) * 1.055 - .055, c * 12.92, vec3(lessThanEqual(c, vec3(.0031308)))); }
     vec3 dec(vec3 c) { return mix(pow(max(c, vec3(0.)) * .9478672986 + .0521327014, vec3(2.4)), c * .0773993808, vec3(lessThanEqual(c, vec3(.04045)))); }
     void main() {
       vec3 c = texture2D(map, u).rgb;
-      #if defined(BLOOM) || defined(RAYS)
+      #if defined(BLOOM) || defined(RAYS) || defined(AO)
         #ifdef ENCODED
           c = dec(c);
+        #endif
+        #ifdef AO
+          { float k = texture2D(shade, u).r, y = dot(c, vec3(.2126, .7152, .0722)); c *= mix(k, 1., smoothstep(.25, .9, y) * .7); }      // ярко освещённое прямым светом темнеет меньше
         #endif
         vec3 a = vec3(0.);
         #ifdef BLOOM
@@ -94,7 +100,7 @@
       this.w = world; this.on = { bloom: false, grade: false }; this.where = null; this.mix = {}; this.sources = []; this.levels = [];
       this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.scene = new T.Scene(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
       this.tri = new T.Mesh(g, null); this.tri.frustumCulled = false; this.scene.add(this.tri); this.scene.matrixWorldAutoUpdate = false;
-      const v = () => ({ value: null }); this.u = { map: v(), rays: v(), glow: v(), gk: { value: new T.Vector4() }, ball: { value: BALL }, lift: { value: new T.Vector3() }, gam: { value: new T.Vector3() }, gain: { value: new T.Vector3() }, look: { value: new T.Vector4() }, aspect: { value: 1 } };
+      const v = () => ({ value: null }); this.u = { map: v(), rays: v(), glow: v(), shade: v(), gk: { value: new T.Vector4() }, ball: { value: BALL }, lift: { value: new T.Vector3() }, gam: { value: new T.Vector3() }, gain: { value: new T.Vector3() }, look: { value: new T.Vector4() }, aspect: { value: 1 } };
     }
     pass(fragmentShader, uniforms, more) { return new T.ShaderMaterial({ vertexShader: FS, fragmentShader, uniforms, depthTest: false, depthWrite: false, ...more }); }
     setOn(o) {
@@ -103,7 +109,7 @@
       if (n.bloom && !was) this.start(); else if (!n.bloom && was) this.stop();
     }
     onPlace(place, night) {
-      this.where = { place, night }; const L = (LOOKS[place] || LOOKS.club)[night ? 'night' : 'day'], u = this.u;
+      this.where = { place, night }; const real = this.w.gfx && this.w.gfx.set.real, L = (real ? REAL : LOOKS[place] || LOOKS.club)[night ? 'night' : 'day'], u = this.u;
       u.lift.value.fromArray(L.lift); u.gam.value.set(1 / L.gamma[0], 1 / L.gamma[1], 1 / L.gamma[2]); u.gain.value.fromArray(L.gain); u.look.value.set(L.con, 0.46, L.sat, L.vig);
       if (this.on.bloom) { this.gather(); this.W = 0; }
     }
@@ -124,7 +130,7 @@
         const m = new T.ShaderMaterial({ vertexShader: EV, fragmentShader: EF, uniforms: { ...this.shared, mode: { value: mode }, power: { value: power }, K: { value: new T.Vector4(EMIT.flood, EMIT.lamp, EMIT.pane, EMIT.glitter) }, map: { value: null } }, side: T.DoubleSide, depthTest: false, depthWrite: false, vertexColors: mode === 0 }), o = new T.Mesh(src.geometry, m);
         o.frustumCulled = false; o.matrixAutoUpdate = false; o.matrixWorld = src.matrixWorld; this.em.add(o); this.sources.push({ o, src, mode });
       };
-      w.around.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.emissiveMap) add(o, 1, EMIT.city); else if (m.isMeshBasicMaterial && m.map && !m.fog) add(o, 2, night ? EMIT.moon : EMIT.sun); else if (m.isMeshBasicMaterial && m.vertexColors && m.fog) add(o, 0, 1); });
+      for (const g of [w.around, w.land]) if (g) g.traverse(o => { if (!o.isMesh || o.userData.gone) return; const m = o.material; if (m.emissiveMap) add(o, 1, EMIT.city); else if (m.isMeshBasicMaterial && m.map && !m.fog) add(o, 2, night ? EMIT.moon : EMIT.sun); else if (m.isMeshBasicMaterial && m.vertexColors && m.fog) add(o, 0, 1); });
       add(w.ball, 3, 1);
     }
     share(b, s) { return b.near * Math.exp(-s / (b.size * 0.15)) + b.wide * Math.exp(-s / b.size); }
@@ -140,7 +146,7 @@
     bloom(R, rt) {
       const w = this.w, P = w.cam.projectionMatrix.elements, L = this.levels, n = L.length, alpha = R.getClearAlpha(), f = w.scene.fog;
       this.px.value.set(1 / rt.width, 1 / rt.height); this.depth.value = rt.depthTexture; this.lens.value.set(Math.abs(P[10]), P[14]); this.fog.value.set(f.near, f.far, 0);
-      for (const s of this.sources) { const m = s.src.material; s.o.visible = s.src.visible; if (s.mode === 1) s.o.material.uniforms.map.value = m.emissiveMap; else if (s.mode === 2) s.o.material.uniforms.map.value = m.map; }
+      for (const s of this.sources) { const m = s.src.material; s.o.visible = s.src.visible; s.o.geometry = s.src.geometry; if (s.mode === 1) s.o.material.uniforms.map.value = m.emissiveMap; else if (s.mode === 2) s.o.material.uniforms.map.value = m.map; }
       R.setClearAlpha(0); R.setRenderTarget(this.mask); R.render(this.em, w.cam); R.setClearAlpha(alpha);
       R.autoClear = false; let src = this.mask;
       for (let i = 0; i < n; i++) { const m = i ? this.down : this.first; m.uniforms.map.value = src.texture; m.uniforms.px.value.set(1 / src.width, 1 / src.height); this.draw(R, m, L[i]); src = L[i]; }
@@ -148,12 +154,16 @@
       R.autoClear = true; this.u.glow.value = L[0].texture;
     }
 
+    // Программа вывода: биты key — свечение, цвет, лучи, цвета экрана, тени в углах.
+    blend(key) { const defines = {}; ['BLOOM', 'GRADE', 'RAYS', 'ENCODED', 'AO'].forEach((k, i) => { if (key & 1 << i) defines[k] = 1; }); return this.mix[key] = this.mix[key] || this.pass(MIX, this.u, { defines }); }
+    // Чем рисуются проходы: для подготовки программ заранее. Лучей в кадре может и не быть, поэтому вывод нужен в двух видах.
+    passes(s) { const L = [], put = (m, screen) => L.push({ screen, mesh: new T.Mesh(this.tri.geometry, m) }); if (this.on.bloom) { for (const m of [this.first, this.down, this.up]) put(m); for (const x of this.sources) L.push({ mesh: x.o }); } const k = (this.on.bloom ? 1 : 0) + (this.on.grade ? 2 : 0) + 8 + (s.ao ? 16 : 0); put(this.blend(k), true); if (s.light) put(this.blend(k + 4), true); return L; }
     // rays — добавочный свет в линейных значениях или null
-    render(R, rt, rays) {
-      const { bloom, grade } = this.on, enc = rt.texture.colorSpace === T.SRGBColorSpace, key = (bloom ? 1 : 0) + (grade ? 2 : 0) + (rays ? 4 : 0) + (enc ? 8 : 0), u = this.u; let m = this.mix[key];
-      if (!m) { const defines = {}; if (bloom) defines.BLOOM = 1; if (grade) defines.GRADE = 1; if (rays) defines.RAYS = 1; if (enc) defines.ENCODED = 1; m = this.mix[key] = this.pass(MIX, u, { defines }); }
+    render(R, rt, rays, shade) {
+      const { bloom, grade } = this.on, enc = rt.texture.colorSpace === T.SRGBColorSpace, key = (bloom ? 1 : 0) + (grade ? 2 : 0) + (rays ? 4 : 0) + (enc ? 8 : 0) + (shade ? 16 : 0), u = this.u; let m = this.mix[key];
+      if (!m) m = this.blend(key);
       if (bloom) { this.fit(rt.width, rt.height); this.bloom(R, rt); }
-      u.map.value = rt.texture; u.rays.value = rays || null; u.aspect.value = rt.width / rt.height; this.draw(R, m, null);
+      u.map.value = rt.texture; u.rays.value = rays || null; u.shade.value = shade || null; u.aspect.value = rt.width / rt.height; this.draw(R, m, null);
     }
   }
   root.GfxPost = { create: w => new Post(w), EMIT, BLUR, LOOKS };

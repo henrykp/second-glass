@@ -8,6 +8,7 @@
   const T = root.THREE, STEP = 4;
   const NIGHT = {
     gain: 0.3,       // сила дымки
+    real: 0.3,       // её доля при физическом свете: воздух над кортом чистый
     knee: 0.035,     // слабый свет гасится: чёрное остаётся чёрным
     top: 0.26,       // предел яркости у самой лампы
     half: 37,        // половина угла конуса, градусы
@@ -89,19 +90,19 @@
       const cones = { apex: { value: four() }, axis: { value: four() }, tint: { value: four() }, q: { value: new T.Vector4() }, edge: { value: V3() }, low: { value: null }, ball: { value: new T.Vector4() }, tail: { value: new T.Vector4() }, keep: { value: new T.Vector4() } }, day = { sun: { value: V3() }, col: { value: new T.Color() }, q: { value: V3() } };
       const pass = (u, body) => new T.ShaderMaterial({ uniforms: { ...share, ...u }, depthTest: false, depthWrite: false, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: HEAD + body });
       const low = pass(cones, CONES + LOW), up = pass(cones, CONES + UP), one = pass(day, SUN + ONE), mesh = new T.Mesh(tri, one), fwd = V3(); mesh.frustumCulled = false; scene.add(mesh);
-      let on = false, night = false, small = null, big = null;
+      let on = false, night = false, small = null, big = null, was = null;
       const free = () => { for (const t of [small, big]) if (t) t.dispose(); small = big = null; share.depth.value = cones.low.value = null; };
       const fit = (t, w, h) => { if (!t) return new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }); if (t.width !== w || t.height !== h) t.setSize(w, h); return t; };
       const draw = (R, m, t) => { mesh.material = m; R.setRenderTarget(t); R.render(scene, cam); };
       const veil = world.trail.material.opacity, dense = () => { world.trail.material.opacity = on && night ? veil * NIGHT.trail : veil; };
       const follow = () => {
         const b = world.ball, t = world.trail, k = cones.keep.value; if (!b.visible) { k.set(0, 1, 0, 0); return; }
-        const p = b.position, e = t.instanceMatrix.array; k.set(NIGHT.clear, NIGHT.room, NIGHT.ball, 0); cones.ball.value.set(p.x, p.y, p.z, b.geometry.parameters.radius * b.scale.x * 1.25); cones.tail.value.copy(cones.ball.value);
-        if (t.visible) for (let i = world.trailN - 1; i >= 0; i--) if (e[i * 16] > 0) { cones.tail.value.set(e[i * 16 + 12], e[i * 16 + 13], e[i * 16 + 14], 0); break; }
+        const p = b.position; k.set(NIGHT.clear, NIGHT.room, NIGHT.ball, 0); cones.ball.value.set(p.x, p.y, p.z, b.geometry.parameters.radius * b.scale.x * 1.25); cones.tail.value.copy(cones.ball.value);
+        if (t.visible) cones.tail.value.set(world.tail.x, world.tail.y, world.tail.z, 0);
       };
       const aim = place => {
         if (night) {
-          const n = NIGHT, L = root.Places.POLES; cones.q.value.set(n.gain, n.knee, n.top, L[0].y); cones.edge.value.set(Math.cos(n.half * Math.PI / 180), n.back, 0.02);
+          const n = NIGHT, L = root.Places.POLES; cones.q.value.set(n.gain * (world.gfx && world.gfx.set.real ? n.real : 1), n.knee, n.top, L[0].y); cones.edge.value.set(Math.cos(n.half * Math.PI / 180), n.back, 0.02);
           L.forEach((p, i) => { const a = cones.axis.value[i].set(-p.s * Math.sin(n.aim[0]), -Math.cos(n.aim[0]), -Math.sign(p.z) * n.aim[1]).normalize(), c = new T.Color(p.s < 0 ? '#ffedcf' : '#e6eeff'); cones.apex.value[i].set(p.x - p.s * 0.52, p.y, p.z).addScaledVector(a, -n.back); cones.tint.value[i].set(c.r, c.g, c.b); });
         } else {
           const s = DAY[place.place] || DAY.club, d = place.disc || s[4], a = d[0] * Math.PI / 180, e = d[1] * Math.PI / 180;
@@ -109,8 +110,9 @@
         }
       };
       return {
-        setOn(v) { on = !!v; dense(); if (!on) free(); },
-        onPlace(place, dark, P) { night = dark; aim({ place, disc: P.disc }); dense(); if (night !== !!small) free(); },
+        passes: () => on ? [low, up, one].map(m => ({ mesh: new T.Mesh(tri, m) })) : [],
+        setOn(v) { on = !!v; if (was) aim(was); dense(); if (!on) free(); },
+        onPlace(place, dark, P) { night = dark; const T0 = root.GfxReal && root.GfxReal.TURN[place]; aim(was = { place, disc: world.gfx && world.gfx.set.real && T0 ? [T0.day, root.SKIES.day.bright[1]] : P.disc }); dense(); if (night !== !!small) free(); },
         render(R, rt, c) {
           if (!on || !R.capabilities.isWebGL2 || !rt.depthTexture || night && world.above) return null;      // сверху лучи били бы навстречу взгляду и закрывали корт
           if (!night && fwd.set(0, 0, -1).transformDirection(c.matrixWorld).dot(day.sun.value) < -0.6) return null;   // солнце далеко за спиной

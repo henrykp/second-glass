@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const hand = process.argv[2] || 'left', full = +process.argv[3] || 6;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 600, height: 400 } }); p.on('pageerror', e => console.log('ERR', e.message));
-  await p.goto(process.env.U || 'http://127.0.0.1:8123/'); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world);
+  await p.goto(process.env.U || 'http://127.0.0.1:8123/'); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy));
   console.log(hand, await p.evaluate(([hand, full, SH]) => {
     const A = __padel, W = A.world; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'pause'; A.cfg.hand = hand; A.people && A.people(); const H = 1 / 120, top = {}, note = (k, v, s) => { (top[k] = top[k] || []).push([v, s]); }, V = (a, b) => a.distanceTo(b) / H; let flips = 0, inside = 0, n = 0;
     const LIM = { racketHand: 14, freeHand: 11, elbowR: 11, elbowF: 11, footL: 12, footR: 12, torso: 8, spin: 45 };

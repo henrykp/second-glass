@@ -161,7 +161,9 @@
         cyl(k + 'short', 0.094, 0.09, look.shorts); cyl(k + 'thigh', 0.062, 0.076, look.skin); cyl(k + 'shin', 0.042, 0.058, look.skin); ball(k + 'knee', 0.062, look.skin); cyl(k + 'sock', 0.045, 0.046, '#f4f4ee');
         B.add(new T.CapsuleGeometry(0.05, 0.15, 4, 10).rotateX(PI / 2).translate(0, 0, 0.055), '#f4f4ee', { bone: id(k + 'shoe') });
       }
-      addRacket(B, id('racket'), look.trim); this.g = new Rig(scene, B, names, racketTex(look.racket, look.trim), true); this.look = null; this.mem = [{}, {}]; this.mem.t = -99;
+      addRacket(B, id('racket'), look.trim); this.g = new Rig(scene, B, names, racketTex(look.racket, look.trim), true); this.look = null; this.mem = [{}, {}]; this.mem.t = -99; this.on = true;
+      // Живой игрок поверх манекена: human.js. Манекен тогда только считает позу.
+      if (look.human && root.Humans) { const h = this.h = new root.Humans.Human(scene, look); h.swap = () => this.show(this.on); }
     }
     /* p — образец дорожки motion.js, t — время, swing — замах, look — куда смотрит, hold — мяч в свободной руке (подача).
        О ходе замаха см. phaseOf. */
@@ -229,18 +231,21 @@
         seg(G[L + 'upper'], elb, sh); seg(G[L + 'fore'], hand, elb); G[L + 'elbow'].position.copy(elb); G[L + 'hand'].position.copy(hand); G[L + 'sh'].position.copy(sh); seg(G[L + 'sleeve'], lerp(sh, elb, 0.62), sh);
         if (e === hs) { const q = pose.q.clone(); if (soft && this.mem.q) q.copy(this.mem.q).rotateTowards(pose.q, 45 * step); this.mem.q = q; setRacket(G.racket, { hand, q }); }
       }
-      this.mem.t = t; G.done();
+      this.mem.t = t; G.done(); if (this.h) this.h.pose(G, hs, p, t);
     }
-    show(on) { this.g.m.visible = on; }
-    remove() { const m = this.g.m; m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); m.skeleton.dispose(); }
+    show(on) { this.on = on; const live = this.h && this.h.show(on); this.g.m.visible = on && !live; }
+    get bodies() { return this.h && this.h.live ? this.h.bodies : [this.g.m]; }
+    ghost(on) { this.g.ghost(on); if (this.h) this.h.ghost(on); }
+    remove() { if (this.h) this.h.remove(); const m = this.g.m; m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); m.skeleton.dispose(); }
   }
   const AX = V(1, 0, 0), QX = new T.Quaternion().setFromAxisAngle(AX, PI / 2), QH = new T.Quaternion();
 
   // Рука и ракетка от первого лица.
   class Hand {
-    constructor(scene, skin, color, dark) { const B = new Bake(); B.add(new T.CylinderGeometry(0.033, 0.045, 1, 16), skin, { bone: 0 }).add(new T.SphereGeometry(0.043, 16, 12), skin, { bone: 1 }).add(new T.CylinderGeometry(0.041, 0.042, 1, 16), '#f4f4ee', { bone: 2 }); addRacket(B, 3, dark); this.g = new Rig(scene, B, ['arm', 'hand', 'band', 'racket'], racketTex(color, dark), false); }
-    set(ps, el) { const G = this.g; setRacket(G.racket, ps); seg(G.arm, ps.hand, el); G.hand.position.copy(ps.hand); seg(G.band, lerp(ps.hand, el, 0.12), lerp(ps.hand, el, 0.24)); G.done(); }
-    show(on) { this.g.m.visible = on; }
+    constructor(scene, skin, color, dark, look) { const B = new Bake(); B.add(new T.CylinderGeometry(0.033, 0.045, 1, 16), skin, { bone: 0 }).add(new T.SphereGeometry(0.043, 16, 12), skin, { bone: 1 }).add(new T.CylinderGeometry(0.041, 0.042, 1, 16), '#f4f4ee', { bone: 2 }); addRacket(B, 3, dark); this.g = new Rig(scene, B, ['arm', 'hand', 'band', 'racket'], racketTex(color, dark), false); this.on = true; if (look && root.Humans) { const h = this.h = new root.Humans.Arm(scene, look); h.swap = () => this.show(this.on); } }
+    // free — свободная рука, она есть только у живой модели. el — локоть простой руки. Живой руке (human.js) нужны ещё время t, плечо far и сторона локтя out.
+    set(ps, el, t, far, out, free) { const G = this.g; setRacket(G.racket, ps); seg(G.arm, ps.hand, el); G.hand.position.copy(ps.hand); seg(G.band, lerp(ps.hand, el, 0.12), lerp(ps.hand, el, 0.24)); G.done(); if (this.h) this.h.hold({ hand: ps.hand, q: ps.q || turnOf(ps.dir, ps.normal) }, far || el, t || 0, out || V(0, -1, 0), free); }
+    show(on) { this.on = on; const live = this.h && this.h.show(on); this.g.m.visible = on && !live; }
     remove() { Figure.prototype.remove.call(this); }
   }
   root.Figures = { Figure, Hand, Bake, swingKeys, phaseOf, turnOf, orient, swingAt, blend, mat, V, ease, cl };
