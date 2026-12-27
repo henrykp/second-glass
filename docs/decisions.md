@@ -221,6 +221,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 ### Repository and open source
 - **The repository is public.** The owner decided this on 27 December 2026. The history shows the name `henrykp` and the no-reply address of GitHub, because the owner did not want to show their name and email. Use this address for new commits.
 - **GitHub Pages is the public site.** It shows only stable releases. The owner decided this on 27 December 2026. The pipeline puts the tested files of the newest release there.
+- **A release agent has the knowledge of the releases.** It uses Sonnet 5.6 with medium effort, because the work is a fixed procedure. The owner decided this on 27 December 2026.
+- **Release candidates are on Cloudflare Pages.** GitHub Pages has one domain for all projects of an account, and the browser keeps the progress for each domain. Thus a candidate on the same domain can damage the progress of a player.
 - **`drafts/` and the test screenshots are not in git.** They are local copies.
 - **The license is MIT.** It is short and compatible with three.js and the CC0 recordings. The developers selected it.
 - **npm installs only development tools.** The app has no build and no npm packages.

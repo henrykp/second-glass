@@ -4,6 +4,10 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ## [Unreleased]
 
+### Added
+- A public playground for release candidates, on a different domain than the public site.
+- A release agent for Claude Code.
+
 ## [1.0.0] - 2026-12-27
 
 The first full version.

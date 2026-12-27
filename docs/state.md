@@ -30,8 +30,9 @@ Date of last change: 27 December 2026.
 - **Safari.** The owner reported that one click did not operate the settings. We could not reproduce this problem in WebKit on Linux. We removed the possible causes. Wait for the owner to confirm the result.
 
 ## Locations of the project
-- **GitHub:** `henrykp/second-glass`, public, branch `main`. A rule protects `main`: each change must have a pull request and the status `Checks passed`. Refer to [ci.md](ci.md) for the pipeline and the releases. There is no release yet. Commit and push only when the owner asks.
+- **GitHub:** `henrykp/second-glass`, public, branch `main`. A rule protects `main`: each change must have a pull request and the status `Checks passed`. Refer to [ci.md](ci.md) for the pipeline and the releases. Version 1.0.0 is the first release. Commit and push only when the owner asks.
 - **Site:** https://henrykp.github.io/second-glass/. The pipeline updates it only when it publishes a release.
+- **Playground:** a Cloudflare Pages project with the release candidates. Refer to [ci.md](ci.md).
 - **Old repository:** `henrykp/second-glass-archive`, private. It has the first two pull requests and the commits with the personal email of the owner. Do not push its branches to the public repository.
 - **Artifact:** https://claude.ai/artifact/KoLV3chPX8v5dKCEWU1pHz (slug `983cb769-a169-4789-bba8-6860cc360805`). All persons with the link can open it. Version `1798235235-2661` is from 25 December 2026. It does not have the new arm movements.
 

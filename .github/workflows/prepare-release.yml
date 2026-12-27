@@ -81,6 +81,8 @@ jobs:
             echo
             echo "[Release checks]($REPO_URL/actions/workflows/release-checks.yml) does the checks and reports \`Checks passed\`. If GitHub shows \"Approve workflows to run\", you do not have to use it."
             echo
+            echo "To try this version, open the deployment \`playground\` that this pull request shows after the checks."
+            echo
             echo "To stop the release, close this pull request."
             echo
             echo "## Release notes"

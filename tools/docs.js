@@ -15,6 +15,8 @@ function check(file, text) {
   const out = [], say = (n, m) => out.push({ file, line: n + 1, m }), dir = path.dirname(file);
   let code = false, note = false, own = false, para = [], from = 0;
   const flush = () => { if (para.length) { const n = split(para.join(' ')).length; if (n > 6) say(from, `paragraph has ${n} sentences, the maximum is 6`); } para = []; };
+  // The settings at the start of an agent file are not text. Empty lines keep the line numbers correct.
+  text = text.replace(/^---\n[\s\S]*?\n---\n/, m => m.replace(/[^\n]/g, ''));
   text.split('\n').forEach((raw, n) => {
     if (/<!-- owner text: (start|end) -->/.test(raw)) { own = raw.includes('start'); flush(); return; } if (own) return;      // the words of the owner stay as they are
     if (/^\s*```/.test(raw)) { code = !code; flush(); return; } if (code) return;

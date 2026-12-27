@@ -15,7 +15,7 @@ Read these documents when your task is about their subject:
 - [docs/graphics.md](docs/graphics.md): light, court, players, surroundings and the limits of the picture.
 - [docs/audio.md](docs/audio.md) and [docs/sounds.md](docs/sounds.md): the sound, and the sources of the recordings.
 - [docs/footwork.md](docs/footwork.md): the rules for the steps and their sources.
-- [docs/ci.md](docs/ci.md): the pipeline, the releases and the site.
+- [docs/ci.md](docs/ci.md): the pipeline, the releases, the playground and the site.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): the licenses of pictures, models and recordings.
 
 ## Language
@@ -37,6 +37,16 @@ Read these documents when your task is about their subject:
 - Some files in `js/` are the output of a script in `tools/`. Their first line gives its name. Change the script, not the file.
 - Use plain scripts without a build and without modules. A double click on `index.html` must open the app.
 - After each stage, update `docs/state.md`, `docs/roadmap.md` and `CHANGELOG.md`. Add new decisions to `docs/decisions.md`.
+
+## Releases
+- Use the agent `release` ([.claude/agents/release.md](.claude/agents/release.md)) to examine, prepare and verify a release. It also helps with pipeline problems.
+- Prepare a release only when the owner asks. The owner approves it with the merge of the pull request "Release 1.2.3".
+- Do not push a tag, and do not write a version or a date in `CHANGELOG.md` by hand. `tools/release.js` does this.
+- Add each change that a user can see to the "Unreleased" part of `CHANGELOG.md`. The release notes come from it.
+- A merge into `main` does not change the public site. Only a release changes it.
+- To show a branch before its merge, put it on the playground: `gh workflow run release-checks.yml --ref <branch>`. The playground is public.
+- While a release pull request is open, tell the owner to merge it before other pull requests. If `main` changes, prepare the release again.
+- If you change the pipeline, change `docs/ci.md` and the release agent also.
 
 ## Visual Quality Standards
 <!-- owner text: start -->
@@ -66,5 +76,6 @@ Never claim photorealism without visual verification.
 - Start the server: `npm start`. Then open http://localhost:8123. If a different program uses the port, do not stop it. Use `python3 -m http.server 8124`.
 - Unit tests: `npm test`. Browser test: `npm run test:smoke`.
 - Code check: `npm run lint`. Document check: `npm run lint:docs`.
+- Release notes of the next version, no file changes: `npm run release -- prepare minor --dry-run`.
 - On the computer of the owner, Node.js is in `~/.nvm/versions/node/v24.14.1/bin/`.
 - More browser scripts: refer to "Tests" in [docs/state.md](docs/state.md).

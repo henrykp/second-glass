@@ -9,7 +9,7 @@ The workflows are in `.github/workflows/`.
 | `code-review.yml` | Each pull request that is ready for review | Claude reads the change and writes comments |
 | `security.yml` | Pull request, push to `main`, each Monday | CodeQL and dependency review |
 | `prepare-release.yml` | A person starts it | Changes the version and opens the release pull request |
-| `release-checks.yml` | `prepare-release.yml` starts it on the release branch | Does all checks and reports `Checks passed` |
+| `release-checks.yml` | `prepare-release.yml` starts it on the release branch | Does all checks, reports `Checks passed` and puts the candidate on the playground |
 | `release.yml` | The merge of a release pull request, or a tag such as `v1.0.0` | Does all checks, makes the tag, publishes the GitHub release and updates the site |
 
 Dependabot looks for new versions of the npm packages and the actions each month.
@@ -32,9 +32,10 @@ The review cannot approve, change or merge code. It is not part of `Checks passe
 
 The review must have a secret. Without the secret, the job shows a notice and stops without an error. To add the secret:
 
-1. If you have a Claude Pro or Max plan, run `claude setup-token` in a terminal. It gives you a token.
-2. If you do not have such a plan, make an API key in the [Claude Console](https://platform.claude.com/). Each review then has a cost.
-3. Add one secret with the applicable command. The command asks for the value.
+1. If you have a Claude Max plan, use an API key. The plan includes [monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans) for it. Connect the plan to an organization of the [Claude Console](https://platform.claude.com/) and make the key in that organization.
+2. If you have a Claude Pro plan, run `claude setup-token` in a terminal. It gives you a token that uses the limits of your plan.
+3. Without a plan, make an API key in the Claude Console. Each review then has a cost.
+4. Add one secret with the applicable command. The command asks for the value. Do not add the two secrets together.
 
 ```bash
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo henrykp/second-glass
@@ -52,7 +53,8 @@ You start the release and you merge one pull request. The pipeline does all othe
 1. Open [Prepare release](https://github.com/henrykp/second-glass/actions/workflows/prepare-release.yml) and click "Run workflow".
 2. Select `patch`, `minor` or `major`. For a specific version, select `exact` and write the version.
 3. Wait for the pull request "Release 1.2.3" and read the release notes in it.
-4. When `Checks passed` is green, merge the pull request.
+4. Try the version on the [playground](#the-playground).
+5. When `Checks passed` is green, merge the pull request.
 
 You can also start it from a terminal. For the first release, use the version 1.0.0:
 
@@ -61,6 +63,11 @@ gh workflow run prepare-release.yml --repo henrykp/second-glass -f change=exact 
 ```
 
 To stop a release, close its pull request. You can then prepare the release again.
+
+### The release agent
+Claude Code has a release agent in [.claude/agents/release.md](../.claude/agents/release.md). It examines if a release is ready, prepares it, verifies it and finds the cause of problems. It cannot merge for you. Example: "Use the release agent to examine if we can release".
+
+If you change the pipeline, change this file also.
 
 ### Prepare the repository one time
 GitHub does not let a workflow open a pull request until you change one setting:
@@ -119,6 +126,26 @@ A tag that you push starts the same workflow. The tag must agree with `package.j
 ```bash
 git fetch origin && git tag v1.2.3 <commit> && git push origin v1.2.3
 ```
+
+## The playground
+The playground is a public address on Cloudflare Pages for versions that are not released. All persons with the link can open it, and search engines do not show it.
+
+| Version | Address |
+|---|---|
+| Release candidate | `next.<project>.pages.dev`. Each new candidate replaces the previous one |
+| A different branch | The branch name, such as `my-branch.<project>.pages.dev` |
+
+The pull request shows the full address as the deployment `playground`. The pipeline puts a version there only after all checks pass. A failure of the playground does not stop a release.
+
+The playground is on its own domain. The browser keeps the progress of a player separately for each domain. Thus an error in a candidate cannot damage the progress on the public site.
+
+To try a different branch, start the same workflow on it:
+
+```bash
+gh workflow run release-checks.yml --repo henrykp/second-glass --ref my-branch
+```
+
+The workflow uses two secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The token must have only the permission "Account, Cloudflare Pages, Edit". If the token has an end date, make a new token before that date.
 
 ## Deploy the site
 The site is https://henrykp.github.io/second-glass/. All persons can open it.

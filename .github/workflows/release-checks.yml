@@ -1,5 +1,6 @@
-# Checks the release branch and reports the result to its pull request. prepare-release.yml starts it. Refer to docs/ci.md.
-# It runs on the release branch itself. Thus it needs no input, and its cache is separate from the cache of main.
+# Checks the release branch, reports the result to its pull request and puts the candidate on the playground.
+# prepare-release.yml starts it. A person can also start it on a different branch to try that branch. Refer to docs/ci.md.
+# It runs on the branch itself. Thus it needs no input, and its cache is separate from the cache of main.
 name: Release checks
 on:
   workflow_dispatch:
@@ -10,7 +11,7 @@ permissions:
 jobs:
   checks:
     name: Checks
-    if: startsWith(github.ref, 'refs/heads/release/v')
+    if: github.ref != 'refs/heads/main'
     uses: ./.github/workflows/checks.yml
 
   # GitHub does not start ci.yml for a pull request from GITHUB_TOKEN until a person approves it.
@@ -31,3 +32,79 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ needs.checks.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  # This job is quick and does not wait for the checks. Thus a problem with the secrets shows immediately.
+  cloudflare:
+    name: Cloudflare project
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    defaults:
+      run:
+        shell: bash
+    env:
+      PROJECT: second-glass
+    steps:
+      - name: Find or make the Cloudflare project
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error title=No Cloudflare secrets::Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN. Refer to docs/ci.md."; exit 1
+          fi
+          projects="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          call() { curl -sS -o "$RUNNER_TEMP/answer.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$@"; }
+          code=$(call "$projects/$PROJECT")
+          if [ "$code" = 404 ]; then
+            echo "The project $PROJECT does not exist. The workflow makes it."
+            code=$(call -X POST -H 'Content-Type: application/json' --data "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" "$projects")
+          fi
+          if [ "$code" != 200 ]; then
+            echo "::error title=Cloudflare refused the request::HTTP $code: $(jq -c '.errors' "$RUNNER_TEMP/answer.json" 2> /dev/null)"
+            # Find the cause. No message shows a secret.
+            api=https://api.cloudflare.com/client/v4
+            if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+              echo "::error title=Incorrect account ID::CLOUDFLARE_ACCOUNT_ID has ${#CLOUDFLARE_ACCOUNT_ID} characters. It must have 32 characters, 0-9 and a-f."
+            elif [ "$(call "$api/user/tokens/verify")" != 200 ] && [ "$(call "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")" != 200 ]; then
+              echo "::error title=Incorrect token::Cloudflare does not accept CLOUDFLARE_API_TOKEN. Make a new token and save it again."
+            elif [ "$(call "$api/accounts?per_page=50")" = 200 ] && jq -e '(.result | length > 0) and all(.result[]; .id != env.CLOUDFLARE_ACCOUNT_ID)' "$RUNNER_TEMP/answer.json" > /dev/null; then
+              echo "::error title=Different account::The token is correct, but it is for a different account than CLOUDFLARE_ACCOUNT_ID."
+            else
+              echo "::error title=No access::The token is correct, but it cannot use this account. Make sure that CLOUDFLARE_ACCOUNT_ID is the account ID, not a zone ID. The token must have the permission Account, Cloudflare Pages, Edit for this account."
+            fi
+            exit 1
+          fi
+
+  # The playground is on a different domain than the public site. Thus a candidate cannot damage the saved data of a player.
+  playground:
+    name: Deploy to the playground
+    needs: [checks, cloudflare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: playground-${{ github.ref }}
+    environment:
+      name: playground
+      url: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+    steps:
+      - name: Select the address
+        id: address
+        run: |
+          case "$GITHUB_REF_NAME" in
+            release/v*) name=next ;;
+            *) name=$(printf '%s' "$GITHUB_REF_NAME" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | sed 's/^-*//' | cut -c 1-28 | sed 's/-*$//') ;;
+          esac
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: site, path: _site }
+      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        id: deploy
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: 4.177.0
+          command: pages deploy _site --project-name=second-glass --branch=${{ steps.address.outputs.name }} --commit-hash=${{ github.sha }} --commit-dirty=true
+      - name: Show the address
+        run: echo "The playground is at $URL" | tee -a "$GITHUB_STEP_SUMMARY"
+        env: { URL: "${{ steps.deploy.outputs.pages-deployment-alias-url }}" }
