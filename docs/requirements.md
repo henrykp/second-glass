@@ -54,6 +54,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 42 | Levels that include the tempo: easy, medium, hard, extra hard and realistic. A custom level in the settings | complete, no feedback yet |
 | 43 | An interactive tour for new users that they can stop at any time | complete, no feedback yet |
 | 44 | A public playground for release candidates | complete. Refer to [ci.md](ci.md) |
+| 45 | In the tour, the screen is dark except for the control that the step names. Other controls do not operate | complete, no feedback yet |
 
 ## How to work with the owner
 - First make a plan and discuss it. Then do the work.
