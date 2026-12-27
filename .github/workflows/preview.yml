@@ -1,0 +1,57 @@
+# Puts each pull request on the playground, so that a person can try it before the merge. Refer to docs/ci.md.
+# It does not wait for the checks. It is not part of "Checks passed", thus a failure does not stop a merge.
+name: Preview
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Deploy the preview
+    # Pull requests from forks and from Dependabot do not get the secrets.
+    # release-checks.yml puts a release pull request on the playground.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' &&
+      !startsWith(github.head_ref, 'release/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # The default is the merge of the pull request into main. The preview must show the branch itself.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.pull_request.head.sha }}", persist-credentials: false }
+      - run: npm run site
+      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        id: deploy
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: 4.177.0
+          command: pages deploy _site --project-name=second-glass --branch=pr-${{ github.event.pull_request.number }} --commit-hash=${{ github.event.pull_request.head.sha }} --commit-dirty=true
+      # One comment for each pull request. A new commit changes it. The marker is necessary, because the code review uses the same account.
+      - name: Write the address in the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+        run: |
+          if [ -z "$URL" ]; then echo "::error title=No address::Cloudflare did not give an address."; exit 1; fi
+          marker='<!-- preview -->'
+          body=$(printf '%s\n**Preview:** %s\n\nIt shows commit %s. A new commit updates the same address.' "$marker" "$URL" "$SHA")
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" --silent -f body="$body"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent -f body="$body"
+          fi
+          echo "The preview is at $URL" >> "$GITHUB_STEP_SUMMARY"
