@@ -28,21 +28,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 1 }
 
-      - name: TEMPORARY test of the sign-in
-        run: |
-          JWT=$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value)
-          echo "::add-mask::$JWT"
-          jq -rR 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson | {iss,sub,aud,event_name,ref,repository,repository_owner}' <<< "$JWT"
-          jq -n --arg j "$JWT" '{grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:$j,federation_rule_id:"fdrl_01RogPEe9mHSnm9YjYZ86yq9",organization_id:"7f45ef2e-68b2-4308-ac65-319f1bd57c51",service_account_id:"svac_01P7jYnvCyLdqGRYp8qNDknG",workspace_id:"wrkspc_015cHveubnb4g3LP3VHvnLBe"}' > /tmp/body.json
-          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' https://api.anthropic.com/v1/oauth/token -H 'content-type: application/json' --data @/tmp/body.json)
-          T=$(jq -r '.access_token // empty' /tmp/out.json); if [ -n "$T" ]; then echo "::add-mask::$T"; fi
-          echo "exchange: HTTP $code"; jq -c 'del(.access_token)' /tmp/out.json
-          [ -n "$T" ] || exit 1
-          for m in claude-sonnet-5-6 claude-opus-5-5; do
-            code=$(curl -sS -o /tmp/msg.json -w '%{http_code}' https://api.anthropic.com/v1/messages -H "authorization: Bearer $T" -H 'anthropic-version: 2023-06-01' -H 'content-type: application/json' --data "{\"model\":\"$m\",\"max_tokens\":16,\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"}]}")
-            echo "$m: HTTP $code"; jq -c '{type,stop_reason,error,usage:.usage.output_tokens}' /tmp/msg.json
-          done
-
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           # These values are identifiers, not secrets. Do not add an API key: it would replace this sign-in.
