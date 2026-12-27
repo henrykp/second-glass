@@ -206,7 +206,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 
 ### Repository and open source
 - **The repository is public.** The owner decided this on 27 December 2026. The history shows the name `henrykp` and the no-reply address of GitHub, because the owner did not want to show their name and email. Use this address for new commits.
-- **GitHub Pages is the public site.** The pipeline puts the tested files there.
+- **GitHub Pages is the public site.** It shows only stable releases. The owner decided this on 27 December 2026. The pipeline puts the tested files of the newest release there.
 - **`drafts/` and the test screenshots are not in git.** They are local copies.
 - **The license is MIT.** It is short and compatible with three.js and the CC0 recordings. The developers selected it.
 - **npm installs only development tools.** The app has no build and no npm packages.

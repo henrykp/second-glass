@@ -4,12 +4,13 @@ The workflows are in `.github/workflows/`.
 
 | Workflow | Start | Function |
 |---|---|---|
-| `ci.yml` | Each pull request and each push to `main` | Does all checks. It can also deploy the site |
-| `checks.yml` | `ci.yml`, `prepare-release.yml` and `release.yml` call it | Contains the checks |
+| `ci.yml` | Each pull request and each push to `main` | Does all checks |
+| `checks.yml` | `ci.yml`, `release-checks.yml` and `release.yml` call it | Contains the checks |
 | `code-review.yml` | Each pull request that is ready for review | Claude reads the change and writes comments |
 | `security.yml` | Pull request, push to `main`, each Monday | CodeQL and dependency review |
 | `prepare-release.yml` | A person starts it | Changes the version and opens the release pull request |
-| `release.yml` | The merge of a release pull request, or a tag such as `v1.0.0` | Does all checks, makes the tag and publishes the GitHub release |
+| `release-checks.yml` | `prepare-release.yml` starts it on the release branch | Does all checks and reports `Checks passed` |
+| `release.yml` | The merge of a release pull request, or a tag such as `v1.0.0` | Does all checks, makes the tag, publishes the GitHub release and updates the site |
 
 Dependabot looks for new versions of the npm packages and the actions each month.
 
@@ -81,16 +82,19 @@ Without the setting, the workflow pushes the release branch and stops with an er
 ### What the pipeline does
 1. `tools/release.js` moves the "Unreleased" part of `CHANGELOG.md` to the new version and adds the date.
 2. The script writes the version in `package.json` and `package-lock.json`.
-3. The workflow pushes the branch `release/v1.2.3`, opens the pull request and does all checks.
+3. The workflow pushes the branch `release/v1.2.3`, starts `release-checks.yml` on it and opens the pull request.
 4. After the merge, `release.yml` finds the version that has a new date in `CHANGELOG.md`.
 5. It does all checks on the merged commit. Then it publishes the zip file, `SHA256SUMS` and the tag at the same time.
+6. It puts the same files on the site.
 
 The release notes are the part of `CHANGELOG.md` for that version. A commit that gives no version a date does not make a release.
 
 A version without a date in `CHANGELOG.md` is not released. Thus the first release can be 1.0.0, although `package.json` already has this version. The script then puts the "Unreleased" part and the 1.0.0 part together.
 
 ### The status of the release pull request
-GitHub does not start workflows for a pull request from a workflow until a person approves them. Thus `prepare-release.yml` does the checks itself. It writes the result as the commit status `Checks passed`, which the rule for `main` accepts.
+GitHub does not start workflows for a pull request from a workflow until a person approves them. Thus `prepare-release.yml` starts `release-checks.yml` on the release branch. That workflow writes the result as the commit status `Checks passed`, which the rule for `main` accepts.
+
+The checks run on the release branch, not on `main`. Thus they cannot change the cache that `main` uses.
 
 GitHub can also show "Approve workflows to run". You do not have to click it. If you click it, that result must also be green.
 
@@ -104,7 +108,7 @@ npm run release -- prepare 1.0.0 --dry-run
 ### If there is a problem
 | Problem | Solution |
 |---|---|
-| A check in "Prepare release" fails because of a temporary error | Open the run and click "Re-run failed jobs" |
+| A check in "Release checks" fails because of a temporary error | Open the run and click "Re-run failed jobs" |
 | The release pull request has a conflict, or its checks are more than seven days old | Close it and prepare the release again |
 | The release run fails after the merge | Open the run and click "Re-run failed jobs". A second run does not make a second release |
 | You cannot start the release run again | Push the tag yourself, as shown below |
@@ -125,7 +129,15 @@ The deployment operates only when the repository variable `DEPLOY_PAGES` is `tru
 gh variable set DEPLOY_PAGES --body false --repo henrykp/second-glass
 ```
 
-Each push to `main` that passes the checks updates the site. The Claude artifact is separate, and the pipeline does not update it.
+The site shows only the newest release. A merge into `main` without a release does not change the site. Versions such as `1.2.0-beta.1` are not possible, thus each release is a stable version.
+
+If you release an older version, the site does not change. The Claude artifact is separate, and the pipeline does not update it.
+
+The environment `github-pages` accepts deployments only from `main`. This is sufficient for the usual release. If you push a tag yourself, the pipeline publishes the release, but GitHub stops the deployment. To permit deployments from tags, do this command one time:
+
+```bash
+gh api -X POST repos/henrykp/second-glass/environments/github-pages/deployment-branch-policies -f name='v*' -f type=tag
+```
 
 ## Rules for workflow files
 - Use the full commit hash of each action, and write the version in a comment.

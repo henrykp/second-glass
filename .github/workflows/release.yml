@@ -1,4 +1,4 @@
-# Publishes a release after the merge of a release pull request, or for a tag that a person pushes. Refer to docs/ci.md.
+# Publishes a release and updates the site after the merge of a release pull request, or for a tag that a person pushes. Refer to docs/ci.md.
 name: Release
 on:
   push:
@@ -59,6 +59,8 @@ jobs:
     needs: [version, checks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      newest: ${{ steps.publish.outputs.newest }}
     # Two runs for one version, such as a merge and a tag, wait for each other.
     concurrency:
       group: release-${{ needs.version.outputs.version }}
@@ -70,6 +72,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: site, path: second-glass }
       - name: Make the archive, the tag and the release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
@@ -81,13 +84,46 @@ jobs:
             echo "::error title=Incorrect tag::The tag $tag is on the commit $tagged, not on $SHA."; exit 1
           fi
           draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null) || draft=none
-          if [ "$draft" = false ]; then
-            echo "::notice title=No new release::The release $tag already exists."; exit 0
-          elif [ "$draft" = true ]; then
+          if [ "$draft" = true ]; then
             echo "::error title=A draft exists::Delete the draft release $tag, then start the failed job again."; exit 1
+          elif [ "$draft" = false ]; then
+            echo "::notice title=No new release::The release $tag already exists."
+          else
+            zip -qr "second-glass-$tag.zip" second-glass
+            sha256sum "second-glass-$tag.zip" > SHA256SUMS
+            node tools/release.js notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+            # GitHub makes the tag when it publishes the release. Thus an error leaves no tag without a release.
+            gh release create "$tag" "second-glass-$tag.zip" SHA256SUMS --target "$SHA" --title "Second Glass $tag" --notes-file "$RUNNER_TEMP/notes.md"
           fi
-          zip -qr "second-glass-$tag.zip" second-glass
-          sha256sum "second-glass-$tag.zip" > SHA256SUMS
-          node tools/release.js notes "$VERSION" > "$RUNNER_TEMP/notes.md"
-          # GitHub makes the tag when it publishes the release. Thus an error leaves no tag without a release.
-          gh release create "$tag" "second-glass-$tag.zip" SHA256SUMS --target "$SHA" --title "Second Glass $tag" --notes-file "$RUNNER_TEMP/notes.md"
+          released=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')
+          newest=$(printf '%s\n' "$released" "$tag" | sort -V | tail -n 1)
+          if [ "$newest" = "$tag" ]; then
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=The site did not change::The newer release $newest exists."
+          fi
+
+  # The site shows the files of the newest release only.
+  pages:
+    name: Deploy to GitHub Pages
+    needs: release
+    # An older version that gets a release later does not replace the site.
+    if: needs.release.outputs.newest == 'true' && vars.DEPLOY_PAGES == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: site, path: _site }
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: _site }
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deploy

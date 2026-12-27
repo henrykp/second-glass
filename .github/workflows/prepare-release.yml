@@ -30,8 +30,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    outputs:
-      sha: ${{ steps.push.outputs.sha }}
+      actions: write # starts release-checks.yml
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -61,8 +60,7 @@ jobs:
           fi
           version=$(node tools/release.js prepare "$CHANGE")
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Push the release branch
-        id: push
+      - name: Push the release branch and start its checks
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -72,17 +70,16 @@ jobs:
           gh auth setup-git
           # A branch without an open pull request is from an earlier run that did not end.
           git push --force origin "HEAD:refs/heads/release/v$VERSION"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          gh workflow run release-checks.yml --ref "release/v$VERSION"
       - name: Open the pull request
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
           {
             echo "Merge this pull request to publish version $VERSION. The pipeline then makes the tag \`v$VERSION\` and the release."
             echo
-            echo "[This run]($RUN) does the checks and reports \`Checks passed\`. If GitHub shows \"Approve workflows to run\", you do not have to use it."
+            echo "[Release checks]($REPO_URL/actions/workflows/release-checks.yml) does the checks and reports \`Checks passed\`. If GitHub shows \"Approve workflows to run\", you do not have to use it."
             echo
             echo "To stop the release, close this pull request."
             echo
@@ -99,30 +96,3 @@ jobs:
             fi
             exit 1
           fi
-
-  checks:
-    name: Checks
-    needs: prepare
-    uses: ./.github/workflows/checks.yml
-    with:
-      ref: ${{ needs.prepare.outputs.sha }}
-
-  # GitHub does not start ci.yml for a pull request from GITHUB_TOKEN until a person approves it.
-  # The jobs of a workflow_dispatch run do not count for the branch rules, but a commit status does.
-  status:
-    name: Report the result
-    needs: [prepare, checks]
-    if: always() && needs.prepare.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      statuses: write
-    steps:
-      - run: |
-          if [ "$RESULT" = success ]; then state=success; else state=failure; fi
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" --silent -f state="$state" -f context='Checks passed' -f description="The checks of the release branch: $RESULT" -f target_url="$RUN"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RESULT: ${{ needs.checks.result }}
-          SHA: ${{ needs.prepare.outputs.sha }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
