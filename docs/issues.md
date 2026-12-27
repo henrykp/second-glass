@@ -77,11 +77,11 @@ gh issue create --repo henrykp/second-glass --title "Correct the glass bounce" -
 Change the status:
 
 ```bash
-gh issue edit 12 --repo henrykp/second-glass --remove-label "status: ready" --add-label "status: in progress"
+gh issue edit <number> --repo henrykp/second-glass --remove-label "status: ready" --add-label "status: in progress"
 ```
 
 Write a comment:
 
 ```bash
-gh issue comment 12 --repo henrykp/second-glass --body "Agent: the branch is glass-bounce. The physics is complete. The tests are not complete."
+gh issue comment <number> --repo henrykp/second-glass --body "Agent: the branch is glass-bounce. The physics is complete. The tests are not complete."
 ```

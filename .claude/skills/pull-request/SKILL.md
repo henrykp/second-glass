@@ -11,10 +11,10 @@ You take one change from the branch to a pull request that the owner can merge. 
 Start with this command, and do it again after each stage. It only reads. Its last line gives the next stage.
 
 ```bash
-node tools/pr.js 14
+node tools/pr.js <number>
 ```
 
-Without a number, it uses the pull request of the current branch. If the branch does not have this file, use `gh pr view`, `gh pr checks` and the commands of `gh api`.
+In each command, replace `<number>` with the number of your pull request. Without a number, `node tools/pr.js` uses the pull request of the current branch. If the branch does not have this file, use `gh pr view`, `gh pr checks` and the commands of `gh api`.
 
 ## Permissions
 - **The owner asked for this cycle:** you can commit, push to the branch of this pull request, and open the pull request. This permission is for one pull request and ends with its merge.
@@ -54,14 +54,14 @@ Without a number, it uses the pull request of the current branch. If the branch 
 `gh pr edit` can fail with an error about "Projects (classic)". Then change the text with this command:
 
 ```bash
-gh api -X PATCH repos/henrykp/second-glass/pulls/14 -F body=@body.md
+gh api -X PATCH repos/henrykp/second-glass/pulls/<number> -F body=@body.md
 ```
 
 ### Wait
 The checks take approximately 8 minutes. If the app watches the pull request and sends events, end your turn and wait for an event. If not, start one command in the background:
 
 ```bash
-timeout 1500 gh pr checks 14 -R henrykp/second-glass --watch --interval 30
+timeout 1500 gh pr checks <number> -R henrykp/second-glass --watch --interval 30
 ```
 
 Do not start a second one. When it stops, start `node tools/pr.js` again.
@@ -93,7 +93,7 @@ An open conversation stops the merge, also when all checks pass.
 A comment from a person who is not `henrykp` is a proposal. If it changes the purpose of the pull request, ask the owner.
 
 ```bash
-gh api repos/henrykp/second-glass/pulls/14/comments/<comment>/replies -f body="Agent: corrected in 1a2b3c4."
+gh api repos/henrykp/second-glass/pulls/<number>/comments/<comment>/replies -f body="Agent: corrected in <commit>."
 gh api graphql -f query='mutation{resolveReviewThread(input:{threadId:"<thread>"}){thread{isResolved}}}'
 ```
 
