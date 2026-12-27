@@ -62,7 +62,8 @@
 
   /* Полная траектория от удара до второго отскока от пола (или до maxT).
      Касание ищется внутри шага, поэтому мяч отскакивает точно от поверхности и не теряет ни времени, ни пути.
-     events: {t, type: floor|back|side|net|netcord|out, surf, x, y, z, w: вращение после касания}
+     events: {t, type: floor|back|side|net|netcord|out, surf, x, y, z, w: вращение после касания,
+              n: нормаль поверхности, v0 и v1: скорость до и после касания, w0: вращение до касания}
      tmp: точки лежат в общем буфере и живут до следующего вызова, так быстрее для пробных ударов. */
   let buf = new Float64Array(6 * 1500);
   const s = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
@@ -73,7 +74,8 @@
     s.wx = spin ? spin.x : 0; s.wy = spin ? spin.y : 0; s.wz = spin ? spin.z : 0;
     let floor = 0, i = 0, n = 0, outside = false, w = Math.sqrt(s.wx * s.wx + s.wy * s.wy + s.wz * s.wz), end = 0;
     const w0 = [s.wx, s.wy, s.wz], push = () => { if (n * 6 + 6 > buf.length) { const b = new Float64Array(buf.length * 2); b.set(buf); buf = b; } const k = n++ * 6; buf[k] = s.x; buf[k + 1] = s.y; buf[k + 2] = s.z; buf[k + 3] = s.vx; buf[k + 4] = s.vy; buf[k + 5] = s.vz; };
-    const ev = (t, type, surf) => { w = Math.sqrt(s.wx * s.wx + s.wy * s.wy + s.wz * s.wz); events.push({ t, type, surf, x: s.x, y: s.y, z: s.z, w: [s.wx, s.wy, s.wz] }); };
+    let v0 = null, w0i = null;
+    const ev = (t, type, surf, n) => { w = Math.sqrt(s.wx * s.wx + s.wy * s.wy + s.wz * s.wz); events.push({ t, type, surf, x: s.x, y: s.y, z: s.z, w: [s.wx, s.wy, s.wz], n, v0, v1: [s.vx, s.vy, s.vz], w0: w0i }); };
     push();
     while (i * DT < maxT) {
       let h = DT, done = false;
@@ -97,13 +99,14 @@
         s.x += (x - s.x) * f; s.y += (y - s.y) * f; s.z += (z - s.z) * f; s.vx += (vx - s.vx) * f; s.vy += (vy - s.vy) * f; s.vz += (vz - s.vz) * f;
         const t = i * DT + (DT - h) + h * f; h *= 1 - f;
         if (!hit) break;
-        if (hit === 1) { s.y = r; bounce(s, 0, 1, 0, 'floor'); ev(t, 'floor', 'floor'); if (++floor >= maxFloor) { done = true; end = t; break; } }
+        v0 = [s.vx, s.vy, s.vz]; w0i = [s.wx, s.wy, s.wz];
+        if (hit === 1) { s.y = r; bounce(s, 0, 1, 0, 'floor'); ev(t, 'floor', 'floor', [0, 1, 0]); if (++floor >= maxFloor) { done = true; end = t; break; } }
         else if (hit === 2 || hit === 3) {
           const sf = hit === 2 ? sideSurface(s.z, s.y) : backSurface(s.y), g = Math.sign(hit === 2 ? s.x : s.z);
           if (sf) { if (hit === 2) { s.x = g * X; bounce(s, -g, 0, 0, sf); } else { s.z = g * Z; bounce(s, 0, 0, -g, sf); } } else outside = true;
-          ev(t, sf ? hit === 2 ? 'side' : 'back' : 'out', sf);
-        } else if (s.y < netHeight(s.x) - r * 0.4) { s.z = side * (r + 0.01); bounce(s, 0, 0, side, 'net'); s.vx *= 0.3; s.vy *= 0.3; ev(t, 'net', 'net'); }
-        else { s.z = -side * 1e-6; s.vz *= 0.55; s.vx *= 0.7; s.vy = Math.abs(s.vy) * 0.25 + 0.9; ev(t, 'netcord', 'net'); }   // задел трос: теряет скорость и подскакивает
+          ev(t, sf ? hit === 2 ? 'side' : 'back' : 'out', sf, hit === 2 ? [-g, 0, 0] : [0, 0, -g]);
+        } else if (s.y < netHeight(s.x) - r * 0.4) { s.z = side * (r + 0.01); bounce(s, 0, 0, side, 'net'); s.vx *= 0.3; s.vy *= 0.3; ev(t, 'net', 'net', [0, 0, side]); }
+        else { s.z = -side * 1e-6; s.vz *= 0.55; s.vx *= 0.7; s.vy = Math.abs(s.vy) * 0.25 + 0.9; ev(t, 'netcord', 'net', [0, 1, 0]); }   // задел трос: теряет скорость и подскакивает
       }
       i++; push(); if (done) break;
     }

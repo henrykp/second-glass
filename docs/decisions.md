@@ -110,6 +110,33 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The glass sound is a mixture.** Refer to [sounds.md](sounds.md).
 - **The contact force changes the volume and the tone.** A distant hit is less clear and slightly late.
 
+- **The audio clock starts the sounds, not the frame.** The app knows the contacts before they occur. A pause or a new shot cancels the sounds that did not start.
+- **The replay sounds the same as the rally.** The rally number selects the recordings. Random numbers are only for the examples in the settings.
+- **The mixer keeps the volume of the version before.** Thus the owner can compare the versions.
+- **The physics selects the sound, not the name of the shot.** The name does not know the force, the spin or the contact quality.
+- **Only sounds that a person identified are padel recordings.** Measurements alone selected a turf bounce as a racket hit.
+- **Headphones are the default mode.** Only headphones give front, rear and height. The browser does not tell the app what the user has.
+- **The direction differences are stronger than in reality.** The owner confused front and rear with the standard HRTF of the browser. The user must hear clear directions to learn from them.
+- **The ears are at the head of the player in the two views.** The user learns the position from there, not from the camera.
+- **The distance changes the volume less than in the open air.** With the real value, the opponents are too quiet, and the user cannot learn from them.
+- **Only the glass makes reflections.** The mesh is almost open, and there is no roof. Thus the user hears the distance to the glass.
+- **The echo is weaker than the calculation.** The user must hear the direct sound clearly.
+- **The steps come from the feet of the figures, not from a timer.** You hear the step that you see, also in a replay.
+- **The steps are almost not audible, and a swing has no sound.** The owner plays padel and hears it this way.
+- **You hear only your own breath.** The breath of the others is too quiet in reality. They only breathe out at some strong hits.
+- **A late step does not play.** The user does not notice an absent step, but notices a step at the wrong time.
+- **The surroundings are almost not noticeable.** The user must hear the ball. The owner said that the real court is quieter than our first version of the steps.
+- **The far rallies are only in the club.** The other places have no space for more courts.
+- **The exercises for the ear have a separate screen.** If the court is hidden during a rally, the user cannot make decisions.
+- **The exercises have no special sounds.** The user must learn the sounds of the game.
+- **The app does not ask if an opponent is near or far.** The difference is too small for a fair question.
+- **Focus does not change your own racket.** Thus the force of your hit stays clear.
+- **The surroundings do not repeat in a replay.** They are not a part of the rally.
+- **The recordings are dry.** The app adds the echo of the court. An echo in a recording comes from an incorrect direction.
+- **The settings show only the groups that have sounds.** A control without an effect is an error.
+- **100 is the natural balance and the maximum.** A user can only make a group quieter. Thus a setting cannot make the sound too loud for the output.
+- **We do not copy the echo of the reference video.** It is an indoor recording, and the court is outdoors.
+
 ### Languages
 - **The Russian text is the source and the translation key.** If there is no translation, the screen shows Russian and `tests/lang.test.js` fails.
 - **The language changes without a new page load.** The rally, the review and the quiz continue.

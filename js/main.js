@@ -3,7 +3,7 @@
   const { V, Figure, Hand, swingAt, phaseOf, orient, ease, cl } = Figures;
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'padel.v1', G = 9.81;
-  const cfg = { hand: 'left', side: 'right', foeL: 'right', foeR: 'right', spin: 'mix', level: 'easy', place: 'club', night: false, sound: true, mode: 'pause', drill: 'serve', variant: { serve: 'mix', double: 'mix' }, stats: {}, slot: 0, days: {}, sets: {}, view: 'home' };
+  const cfg = { hand: 'left', side: 'right', foeL: 'right', foeR: 'right', spin: 'mix', level: 'easy', place: 'club', night: false, courts: true, hear: 'court', ears: {}, sound: true, mode: 'pause', drill: 'serve', variant: { serve: 'mix', double: 'mix' }, stats: {}, slot: 0, days: {}, sets: {}, view: 'home' };
   try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) { Object.assign(cfg, o); if (o.ui !== 2) cfg.view = 'home'; } } catch (e) { /* хранилище может быть закрыто */ }
   cfg.gfx = Gfx.read(cfg.gfx); cfg.ui = 2; delete cfg.hint; const SET = 10;
   // Лёгкий уровень показывает траекторию мяча, тяжёлый нет. Подходы двух уровней сравниваются отдельно; прежние подходы сыграны без траектории.
@@ -141,7 +141,7 @@
   function strike(c, phase, by) {
     S.by = by || 'me'; S.contact = c; S.phase = c.phase = phase;
     if (S.by === 'pa') { const o = Drills.shotOptions(S.r, c, 14).best; S.shot = o.id; S.target = o.target; } else S.shot = Drills.SETS[Drills.setFor(c)][S.slot]; S.illegal = S.r.serve && c.t < S.first;
-    S.our = Drills.hitBall(S.r, c, S.shot, S.target, S.r.seed ^ Math.round(c.t * 1000)); const h = S.our.result.hit, base = S.our.opps, t = c.t;
+    S.our = struck(c, S.shot, S.target); const h = S.our.result.hit, base = S.our.opps, t = c.t;
     S.oppPath = base.map((o, i) => {
       if (h && h.i === i) { const p = Drills.replyFrom(o, h, S.r.foes[i]); h.fh = p.fh; return Drills.makePath(o, p, t + p.wait, 0, { v: p.v, a: 24 }); }
       const back = S.shot === 'lob' && S.our.result.value > 0; return Drills.makePath(o, { x: o.x, z: S.r.back ? o.z : back ? Math.max(-7, o.z - 2.4) : Math.min(o.z + 0.4, -2.8) }, t + 0.35, 0, { v: 3, a: 7 });
@@ -152,6 +152,13 @@
     S.segs = S.segs.filter(s => s.t0 <= t); const p = meAt(t); if (S.by === 'me' || S.r.back && go) S.segs.push(Drills.makePath({ x: p.x, z: p.z }, { x: S.r.back ? Drills.clamp(p.x, -3.2, 3.2) : S.r.sx * 2.4, z }, t + 0.3, 0)); if (go) { const q = partnerAt(t); sendPartner({ x: S.r.back ? q.x : S.r.partner.x, z }, t + 0.3); }
     S.think = S.by === 'me' && !S.illegal ? Drills.shotSteps(S.r, c, 24) : null; const res = S.our.result, land = S.our.tr.events[0]; S.end = t + (S.illegal ? 0.9 : h ? h.t + 0.55 : Math.min(2.6, (S.our.tr.events[1] || land || { t: 1 }).t + 0.35)); S.st = 'out';
     S.dist = res; panel();
+  }
+  // Чем кончится удар, видно чуть раньше касания: звук ставится в очередь заранее и не опаздывает. Сам удар берёт этот же ответ.
+  function struck(c, shot, target) { const k = [c.t, shot, target.x, target.z].join(), q = S.early; if (q && q.k === k) return q.our; const our = Drills.hitBall(S.r, c, shot, target, S.r.seed ^ Math.round(c.t * 1000)); S.early = { k, our }; return our; }
+  function foresee() {
+    const c = S.committed ? S.plan : S.paPlan; if (S.st !== 'fly' || !c || c.t - S.t > 0.35 * rate()) return null;
+    if (S.committed) return { contact: c, by: 'me', shot: Drills.SETS[Drills.setFor(c)][S.slot], our: struck(c, Drills.SETS[Drills.setFor(c)][S.slot], S.target) };
+    const o = Drills.shotOptions(S.r, c, 14).best; return { contact: c, by: 'pa', shot: o.id, our: struck(c, o.id, o.target) };
   }
   function partnerTakes() { S.paBusy = true; S.paPlan = S.r.paBest; S.guess = null; if (S.paPlan) { Drills.shotOptions(S.r, S.paPlan, 14); sendPartner(S.paPlan.stand, S.r.read); } }
   function planned() {                       // режим с паузой: решение принято, считаем встречу с мячом
@@ -179,10 +186,11 @@
   /* ---------- Шаг времени ---------- */
   // Лучший удар для разбора ищем по кусочку в каждом кадре, пока мяч летит: к разбору ответ готов и кадр не замирает.
   function think() { if (!S.think) return; const t = performance.now(); while (performance.now() - t < 2) { const n = S.think.next(); if (n.done || n.value) { S.think = null; return; } } }
-  function step(dt) {
+  // now — время начала кадра: ему принадлежит S.t, от него же отсчитывается звук
+  function step(dt, now) {
     if (!S) return; if (S.st === 'out') think(); const pause = cfg.mode === 'pause';
     if (S.st === 'fly' || S.st === 'pre' || S.st === 'out') {
-      const t0 = S.t; S.t += dt * MODES[cfg.mode].rate;
+      S.t += dt * rate();
       if (S.st === 'pre' && S.t >= 0) { S.st = 'fly'; panel(); }
       if (pause && S.st === 'fly' && !S.asked && S.t >= S.r.read) { S.t = S.r.read; S.asked = true; S.st = 'freezeA'; panel(); }
       if (!pause && S.r.pair && !S.paBusy && S.r.who !== 'me' && S.t >= S.r.read) partnerTakes();
@@ -193,28 +201,41 @@
       if (S.st === 'fly' && S.plan && S.committed && S.t >= S.plan.t) strike(S.plan, S.phase);
       if (S.st === 'fly' && S.t > S.miss + 0.35) finish();
       if (S.st === 'out' && S.t >= S.end) finish();
-      sounds(t0, S.t);
     } else if (S.st === 'review' && S.playing) {
-      const t0 = S.t; S.t += dt * 0.7; if (S.t >= S.end) { S.t = S.end; S.playing = false; syncPlay(); } sounds(t0, S.t); scrub();
+      S.t += dt * rate(); if (S.t >= S.end) { S.t = S.end; S.playing = false; syncPlay(); } scrub();
     }
+    hear(now);
   }
-  function allEvents() {                     // по порядку; w — вращение мяча после касания
-    if (S.evs && S.evs.our === S.our) return S.evs;
-    const c = S.contact ? S.contact.t : 1e9, o = p => [p.x, p.y, p.z], e = S.pre.hit ? [{ t: -S.pre.T, type: 'hit', ...pick3(S.pre.hit), w: [0, 0, 0] }] : []; e.push(...S.pre.events, { t: 0, type: 'hit', ...pick3(S.r.from), w: o(S.r.spin) }, ...S.long.events.filter(x => x.t < c));
-    if (S.our) { const h = S.our.result.hit, cut = h ? h.t : 1e9; e.push({ t: c, type: 'hit', ...S.contact.ball, w: S.our.tr.w }); for (const x of S.our.tr.events) if (x.t < cut) e.push({ ...x, t: c + x.t }); if (h) { e.push({ t: c + cut, type: 'hit', x: h.x, y: h.y, z: h.z, w: [0, 0, 0] }); if (S.reply) for (const x of S.reply.events) e.push({ ...x, t: c + cut + x.t }); } }
-    e.our = S.our; return S.evs = e;
+  const rate = () => over() ? 0.7 : MODES[cfg.mode].rate;
+  // Касания по порядку: их читают сцена и звук. f — удар, который вот-вот случится.
+  const events = f => { const x = f || S; return SoundEvents.timeline({ seed: S.r.seed, pre: S.pre, from: S.r.from, v: S.r.v, spin: S.r.spin, long: S.long, foeShot: S.r.serve ? 'serve' : S.r.lob ? 'lob' : S.r.back ? 'defence' : 'drive', contact: x.contact, our: x.our, by: x.by, shot: x.shot, reply: S.reply }); };
+  function allEvents() { if (!S.evs || S.evs.our !== S.our) { S.evs = events(); S.evs.our = S.our; } return S.evs; }
+  /* Голова слушателя. В розыгрыше она там, где стоит твой игрок, и смотрит, куда камера. В повторе камера далеко, поэтому уши ближе к корту: иначе всё звучало бы одинаково тихо. */
+  const CLOSER = 0.4;
+  function listener(t) {
+    const c = world.cam; c.updateMatrixWorld(); if (over()) return SoundSpace.head(c.matrixWorld.elements, { x: c.position.x * CLOSER, y: c.position.y * CLOSER, z: c.position.z * CLOSER });
+    const m = meAt(t); return SoundSpace.head(c.matrixWorld.elements, cfg.eye === 'back' ? { x: m.x, y: EYE, z: m.z } : { x: m.x, y: c.position.y, z: m.z });
   }
-  const pick3 = p => ({ x: p.x, y: p.y, z: p.z });
-  // Сила касания — перемена скорости мяча, трение — вращение у ракетки и скольжение по полу. Слышно оттуда, где ты стоишь, в повторе от камеры.
-  function touch(e) {
-    const h = 0.012, k = e.type === 'side' || e.type === 'back' ? e.surf : e.type === 'netcord' ? 'cord' : e.type, p = ballAt(e.t - h), q = ballAt(e.t + h), c = world.cam, R = c.matrixWorld.elements, rev = over(), m = meAt(e.t), ear = rev ? c.position : { x: m.x, y: EYE, z: m.z };
-    const x = e.x - ear.x, y = e.y - ear.y, z = e.z - ear.z, d = Math.hypot(x, y, z), o = { dist: d * (rev ? 0.5 : 1), pan: d > 0.3 ? 0.75 * (x * R[0] + y * R[1] + z * R[2]) / Math.max(d, 1.5) : 0 };
-    if (p && q) o.force = Math.hypot(q.x + p.x - 2 * e.x, q.y + p.y - 2 * e.y, q.z + p.z - 2 * e.z) / h;
-    if (k === 'hit') o.rub = e.w ? Math.hypot(...e.w) / 230 : 0; else if (k === 'floor' && p) o.rub = Math.hypot(e.x - p.x, e.z - p.z) / h / 26;
-    return [k, o];
+  function ear(e) {
+    const head = listener(e.t), mine = e.who === 'me' && !over(); if (e.at === 'mouth') { const q = e.who === 'me' ? meAt(e.t) : here(e.who, e.t); if (mine) return { head, dry: true, pos: { x: head.x + head.fx * 0.1 - head.ux * 0.12, y: head.y + head.fy * 0.1 - head.uy * 0.12, z: head.z + head.fz * 0.1 - head.uz * 0.12 } }; return { head, pos: { x: q.x, y: 1.55, z: q.z } }; }
+    const pos = { x: e.x, y: e.y, z: e.z }, who = ['o1', 'o2', 'pa'].filter(k => k !== e.who).map(k => here(k, e.t)); return { pos, head, shade: SoundSpace.shade(pos, head, who) };
   }
-  function sounds(a, b) {
-    for (const e of allEvents()) if (e.t > a && e.t <= b) if (e.type !== 'out') Sound.play(...touch(e));
+  // До какого времени будущее уже решено: дальше паузы и дальше собственного удара звуки не готовятся.
+  function known() {
+    if (over() || S.st === 'out') return S.end; let u = S.miss + 0.35; if (cfg.mode === 'pause' && !S.asked) u = Math.min(u, S.r.read);
+    if (S.plan && !S.committed) u = Math.min(u, S.freezeAt); const c = S.committed ? S.plan : S.paPlan; return c ? Math.min(u, c.t) : u;
+  }
+  /* Звуки движения всех четверых: шаги из дорожек, по которым двигаются фигуры, выдохи на ударах, мяч у головы, дыхание. Считаются заново, только когда меняется чей-то план. */
+  const ALL = ['me', 'pa', 'o1', 'o2'];
+  function moves(ball) {
+    const T = ALL.map(track), key = T.map(q => q.key).join('|') + [ball.length, over()]; if (S.mv && S.mv.key === key) return S.mv.L; const seed = S.r.seed, L = [], end = Math.max(S.miss + 1, S.end || 0), t0 = -S.pre.T - S.pre.lead;
+    ALL.forEach((k, i) => L.push(...SoundMove.feet(T[i].steps, k, seed))); L.push(...SoundMove.strokes(ball));
+    const hits = ball.filter(e => e.kind === 'hit'), mine = hits.filter(e => e.who === 'me').map(e => e.t); if (!mine.length && S.plan) mine.push(S.plan.t); if (S.tired === undefined) S.tired = Math.min(0.36, 0.12 + 0.03 * set.list.length);
+    L.push(...SoundMove.passes(ballAt, t => { const p = meAt(t); return { x: p.x, y: EYE, z: p.z }; }, 0, end, hits.map(e => e.t), seed), ...SoundMove.breath(t => { const p = Motion.sample(T[0], t); return Math.hypot(p[2], p[3]); }, t0, end, mine, S.tired, seed)); S.mv = { key, L }; return L;
+  }
+  function hear(now) {
+    const run = S.st === 'pre' || S.st === 'fly' || S.st === 'out' || S.st === 'review' && S.playing, f = run && !S.our && foresee(); let L = allEvents();
+    if (f) { if (!S.soon || S.soon.our !== f.our) { S.soon = events(f); S.soon.our = f.our; } L = S.soon; } Sound.sync({ rally: S, events: L, moves: cfg.sound && run ? moves(L) : S.mv && S.mv.L, t: S.t, rate: rate(), run, until: known(), frame: now, ear, head: listener(S.t) });
   }
 
   function finish() {
@@ -287,7 +308,7 @@
   let hover = null;
   function frame(now) {
     raf = requestAnimationFrame(frame); const was = time, dt = Math.min(0.05, (now - time) / 1000 || 0); time = now; if (!S || tab !== 'play') return;
-    const t = S.t, st = S.st; step(dt); if (S.t !== t || S.st !== st) dirty = now + 250;
+    const t = S.t, st = S.st; step(dt, now); if (S.t !== t || S.st !== st) dirty = now + 250;
     if (now > dirty && !settle(dt)) { idle = true; return; }        // ничего не движется: видеокарта отдыхает
     if (!idle) world.adapt((now - was) / 1000); idle = false; frames++; draw(dt);
   }
@@ -458,7 +479,7 @@
   addEventListener('keydown', e => { if (e.code === 'Escape' && $('settings').open) { e.preventDefault(); e.stopImmediatePropagation(); closeSettings(); } }, true);
   function openSettings(key) {
     byKey = key;
-    const f = $('settings').querySelector('form'); f.hand.value = cfg.hand; f.side.value = cfg.side; f.foeL.value = cfg.foeL; f.foeR.value = cfg.foeR; f.level.value = cfg.level; f.place.value = cfg.place; f.time.value = cfg.night ? 'night' : 'day'; $('set-sound').checked = cfg.sound; f.theme.value = cfg.theme || 'auto'; looks(); gfxShow();
+    const f = $('settings').querySelector('form'); f.hand.value = cfg.hand; f.side.value = cfg.side; f.foeL.value = cfg.foeL; f.foeR.value = cfg.foeR; f.level.value = cfg.level; f.place.value = cfg.place; f.time.value = cfg.night ? 'night' : 'day'; soundShow(); f.theme.value = cfg.theme || 'auto'; looks(); gfxShow();
     // Обычное окно вместо showModal: в Safari модальный слой поверх корта не всегда перерисовывался после щелчка. Остальную страницу выключает inert.
     $('scrim').hidden = false; $('settings').show(); $('rail').inert = $('main').inert = true; $('settings').scrollTop = 0;
   }
@@ -476,12 +497,19 @@
   function gfxUse() { save(); if (world && world.gfx) world.gfx.use(Gfx.effects(cfg.gfx)); gfxShow(); dirty = performance.now() + 900; }
   $('settings').addEventListener('change', e => { const n = e.target; if (n.name === 'gfx') cfg.gfx = Gfx.choose(cfg.gfx, n.value); else if (/^gfx-/.test(n.id)) cfg.gfx = Gfx.flip(cfg.gfx, n.id.slice(4), n.checked); else return; gfxUse(); });
   $('gfx-again').addEventListener('click', () => { gfxUse(); $('settings').querySelector('[name=gfx]:checked').focus(); });
+  /* Звук и громкость меняются сразу. Отпустил ползунок — слышен пример. */
+  const HEAR = { racket: ['hit', { power: 0.7, dist: 0.8, turn: 1, bus: 'racketMe' }], ball: ['glass', { power: 0.7, dist: 3, turn: 2.6 }], room: ['hit', { power: 0.8, dist: 5, bus: 'racketOther', walls: true }], ui: ['good'], steps: ['step', { dist: 1.7, bus: 'stepsMe', how: { up: 1.6, v: 3.5, as: 'step', who: 'me' } }], people: ['pantOut', { dist: 0.3, bus: 'human', how: { calm: true, effort: 1, who: 'me' } }] };
+  // записи шагов и дыхания приходят позже первого касания ползунка: пробуем ещё раз, пока не загрузятся
+  const sample = (a, n = 25) => { const r = Sound.play(...a); if (r && !r.length && n) setTimeout(() => sample(a, n - 1), 120); };
+  function soundShow() { $('set-sound').checked = cfg.sound; $('set-courts').checked = cfg.courts; $('vol-more').hidden = $('set-out').hidden = !cfg.sound; $('settings').querySelector('form').out.value = cfg.out; $('settings').querySelector('form').hear.value = cfg.hear; $('set-hear').hidden = !cfg.sound; document.querySelectorAll('.vol input').forEach(n => { const v = cfg.vol[n.id.slice(4)]; n.value = v; n.style.setProperty('--p', v + '%'); n.nextElementSibling.textContent = v; }); }
+  $('settings').addEventListener('input', e => { const n = e.target; if (n.type !== 'range') return; cfg.vol[n.id.slice(4)] = +n.value; Sound.volumes(cfg.vol); soundShow(); });
+  $('settings').addEventListener('change', e => { const n = e.target; if (n.id === 'set-sound') { cfg.sound = n.checked; Sound.set(cfg.sound); soundShow(); } else if (n.id === 'set-courts') { cfg.courts = n.checked; around(); } else if (n.name === 'hear') { cfg.hear = n.value; Sound.mode(cfg.hear); } else if (n.name === 'out') { cfg.out = n.value; Sound.out(cfg.out); Sound.boot(); Sound.play(...HEAR.ball); } else if (n.type === 'range') { Sound.boot(); if (n.id !== 'vol-around') sample(HEAR[n.id.slice(4)] || HEAR.racket); } else return; save(); });
   // внутри артефакта отправка форм запрещена, поэтому окно закрывает скрипт, а не method=dialog
   $('settings').addEventListener('click', e => { if (e.target.closest('.main')) closeSettings(); });
   $('settings').addEventListener('submit', e => { e.preventDefault(); closeSettings(); });
   $('settings').addEventListener('close', () => {
     $('scrim').hidden = true; $('rail').inert = $('main').inert = false; if (byKey) $('gear').focus();
-    const f = $('settings').querySelector('form'), KS = ['hand', 'side', 'foeL', 'foeR'], re = KS.some(k => f[k].value !== cfg[k]); for (const k of KS) cfg[k] = f[k].value; setLevel(f.level.value); setPlace(f.place.value, f.time.value === 'night'); cfg.sound = $('set-sound').checked; Sound.set(cfg.sound); save();
+    const f = $('settings').querySelector('form'), KS = ['hand', 'side', 'foeL', 'foeR'], re = KS.some(k => f[k].value !== cfg[k]); for (const k of KS) cfg[k] = f[k].value; setLevel(f.level.value); setPlace(f.place.value, f.time.value === 'night'); save();
     if (re) { if (world) { buildPeople(); newRally(); } theory.refresh(); if (tab === 'home') home(); }
   });
 
@@ -492,7 +520,7 @@
   const titles = () => { document.title = { home: $t('Карта навыков'), theory: $t('Теория'), play: $t('Корт') }[tab] + ', ' + 'Second Glass'; };
   /* Язык меняется на месте: розыгрыш, квиз и подход не прерываются. */
   function setLang(l) {
-    cfg.lang = l; save(); I18n.use(l); words(); if (S && S.told && S.rev) S.rev = S.told(); wake(); panel(); if (tab === 'home') home(); theory.words();
+    cfg.lang = l; save(); I18n.use(l); words(); if (S && S.told && S.rev) S.rev = S.told(); wake(); panel(); if (tab === 'home') home(); theory.words(); ears.words();
   }
   function showLevel() { const b = $('level'), x = easy() ? $t('Лёгкий') : $t('Тяжёлый'); b.dataset.now = cfg.level; b.querySelector('span').textContent = x; b.setAttribute('aria-label', $t('{x}: уровень, сменить клавишей L', { x })); b.title = $t('Сменить уровень: L'); Home.level($('home'), cfg); }
   // До начала розыгрыша смена уровня начинает новый подход, посреди него сразу показывает или прячет траекторию.
@@ -506,7 +534,10 @@
     if (m.lang !== I18n.lang) { m.lang = I18n.lang; m.innerHTML = `<div role="group" aria-label="${$t('Где играем')}">${Object.keys(PLACE).map(k => item('place', k, $t(PLACE[k]))).join('')}</div><div role="group" aria-label="${$t('Время суток')}">${item('time', 'day', $t('День'))}${item('time', 'night', $t('Ночь'))}</div>`; }
     m.querySelectorAll('button').forEach(o => o.setAttribute('aria-checked', o.dataset.place ? o.dataset.place === cfg.place : (o.dataset.time === 'night') === cfg.night));
   }
-  function setPlace(p, night) { if (p === cfg.place && night === cfg.night) return; cfg.place = p; cfg.night = night; save(); showPlace(); if (world) { world.setPlace(p, night); dirty = performance.now() + 900; } }
+  // окружение слышно только на корте, а не в теории, и не в скрытой вкладке
+  function around() { Sound.around({ on: cfg.view === 'play' && !document.hidden, place: cfg.place, night: cfg.night, courts: cfg.courts }); }
+  document.addEventListener('visibilitychange', around);
+  function setPlace(p, night) { if (p === cfg.place && night === cfg.night) return; cfg.place = p; cfg.night = night; save(); showPlace(); around(); if (world) { world.setPlace(p, night); dirty = performance.now() + 900; } }
   function flipNight() { setPlace(cfg.place, !cfg.night); say(placeName() + ', ' + timeName().toLowerCase()); }
   { let mouse = false; const m = $('places'), all = () => [...m.querySelectorAll('button')];
     m.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPlace(b.dataset.place || cfg.place, b.dataset.time ? b.dataset.time === 'night' : cfg.night); });      // меню не закрывается: место и время выбирают подряд и сразу видят корт
@@ -520,17 +551,18 @@
   langs.addEventListener('keydown', e => { const a = [...langs.children], i = a.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d) { e.preventDefault(); a[(i + d + a.length) % a.length].focus(); } e.stopPropagation(); });
   const home = () => Home.render($('home'), cfg, theory.state.mem);
   function setView(v) {
-    tab = cfg.view = v; save(); $('eye').hidden = $('level').hidden = $('place').hidden = v !== 'play'; $('home').hidden = v !== 'home'; $('theory').hidden = v !== 'theory'; $('app').hidden = v !== 'play';
-    document.querySelectorAll('#views [data-view]').forEach(b => b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    tab = cfg.view = v; save(); around(); $('eye').hidden = $('level').hidden = $('place').hidden = v !== 'play'; $('home').hidden = v !== 'home'; $('theory').hidden = v !== 'theory'; $('ears').hidden = v !== 'ears'; $('app').hidden = v !== 'play';
+    document.querySelectorAll('#views [data-view]').forEach(b => b.dataset.view === (v === 'ears' ? 'home' : v) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     if (v === 'play') fit();
-    v === 'theory' ? theory.show() : theory.hide(); if (v === 'home') home(); if (v !== 'play' && S && S.st !== 'ready') newRally();
+    v === 'theory' ? theory.show() : theory.hide(); v === 'ears' ? ears.show() : ears.hide(); if (v === 'home') home(); if (v !== 'play' && S && S.st !== 'ready') newRally();
     if (v !== 'play') $(v).scrollTop = 0; titles();
   }
   const theory = Theory({ cfg, play: (drill, variant) => { cfg.drill = drill; cfg.variant[drill] = variant; save(); newRally(); setView('play'); } });
+  const ears = Ears({ cfg, save, sound: () => { cfg.sound = true; Sound.set(true); save(); Sound.boot(); } });
   function fail(h, p, again) { const l = $('load'); l.className = 'fail'; l.hidden = false; l.innerHTML = `<p>${h}</p><p>${p}</p>${again ? `<button class="main" onclick="location.reload()">${$t('Обновить страницу')}</button>` : ''}`; if (!l.isConnected) $('stage').append(l); }
 
   /* ---------- Запуск ---------- */
-  if (!PLACE[cfg.place]) cfg.place = 'club'; cfg.night = !!cfg.night; cfg.variant = { ...cfg.variant }; cfg.days = { ...cfg.days }; cfg.sets = { ...cfg.sets }; Sound.set(cfg.sound); I18n.use(cfg.lang = I18n.first()); words();
+  if (!PLACE[cfg.place]) cfg.place = 'club'; cfg.night = !!cfg.night; cfg.variant = { ...cfg.variant }; cfg.days = { ...cfg.days }; cfg.sets = { ...cfg.sets }; Sound.set(cfg.sound); cfg.vol = Sound.volumes(cfg.vol); if (cfg.out !== 'speakers') cfg.out = 'phones'; Sound.out(cfg.out); if (cfg.hear !== 'focus') cfg.hear = 'court'; Sound.mode(cfg.hear); cfg.ears = { ...cfg.ears }; if (cfg.view === 'ears') cfg.view = 'home'; I18n.use(cfg.lang = I18n.first()); words();
   setView(['home', 'theory', 'play'].includes(cfg.view) ? cfg.view : 'home');
   // Сначала показываем страницу, потом строим корт: на карте навыков и в теории его ждать не нужно.
   const open = () => {
@@ -545,5 +577,5 @@
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); fail($t('Видеокарта отключилась'), $t('Прогресс сохранён. Обнови страницу, и корт вернётся.'), true); });
   };
   requestAnimationFrame(() => setTimeout(open));
-  window.__padel = { setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel };
+  window.__padel = { get moves() { return S.mv ? S.mv.L : []; }, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
 })();

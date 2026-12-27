@@ -10,8 +10,20 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 - A public site on GitHub Pages: https://henrykp.github.io/second-glass/
 - Graphics settings with three quality levels and a switch for each effect.
 - Graphics effects: artificial grass, PBR surfaces, mirror images in the glass, bloom, visible light and color correction.
+- Volume settings for the rackets, the ball, the court echo and the signals.
+- You hear the quiet steps of all players and your own breath. The steps and the breath have their own volume.
+- Six exercises for the ear, with the court hidden. Open them from the skill map.
+- A "Focus" sound mode with a clearer ball and quieter surroundings.
+- A sound panel for developers with 12 fixed scenarios.
+- Each place has its own quiet surroundings by day and by night. You can change their volume and stop the far rallies.
+- Sounds come from the position of the ball. There is a setting for headphones or speakers.
 
 ### Changed
+- Sounds start at the exact time of the contact and do not depend on the frame rate.
+- A replay has the same sounds as the rally.
+- The force, the spin, the contact quality and the position change the sound of each contact.
+- The glass walls return the sound, and the general echo is shorter.
+- New racket sounds and floor bounces from a padel court, without their echo.
 - English is the default language. Before this change, the app used the language of the browser.
 - All documents are in English and use Simplified Technical English.
 

@@ -13,6 +13,7 @@ Date of last change: 27 December 2026.
 - **Languages:** English (the default), Spanish and Russian. The button with the globe is in the left menu.
 - **Levels.** The easy level shows the ball path, and the hard level does not. The switch is on the map, in the settings and on the court (`#level`, L key). The field is `cfg.level`.
 - **Settings window.** It does not use `showModal`. The theme attribute is `data-tone`, because `data-theme` belongs to the Claude page.
+- **Sound:** all 7 phases are complete on the branch `audio`. The glass, the fence, the net, the players and the surroundings have temporary recordings. Refer to [audio.md](audio.md). The fields are `cfg.vol`, `cfg.out` (headphones or speakers) `cfg.courts` (far rallies), `cfg.hear` (sound mode) and `cfg.ears` (best results of the exercises).
 - **Safari.** The owner reported that one click did not operate the settings. We could not reproduce this problem in WebKit on Linux. We removed the possible causes. Wait for the owner to confirm the result.
 
 ## Locations of the project
@@ -47,9 +48,21 @@ To update the artifact:
 | `js/topics.js` | Topic texts and questions |
 | `js/quiz.js`, `js/theory.js` | Quiz logic and the theory screen |
 | `js/samples.js` | Sound recordings in base64. `tools/samples.js` makes this file, and `js/sound.js` loads it |
+| `js/samples-around.js` | Surroundings, compressed to 4 bits. The same tool makes it |
+| `js/samples-move.js` | Recordings of steps, slides, a fast ball and breath. The same tool makes it |
 | `js/i18n.js` | Languages: `$t('Russian text', {n})`, `$n(number, 'one|few|many')`, first language, texts of `index.html` |
 | `js/lang/en.js`, `js/lang/es.js` | Translations. `ui` uses the Russian text as the key. `topics` has the same sequence as `topics.js` |
-| `js/sound.js` | Sound playback and court echo. `touch` in `main.js` gives the force and the position |
+| `js/sound-events.js` | List of contacts, selection of recordings, schedule on the audio clock |
+| `js/sound-court.js` | Reflections from the glass walls and the outdoor echo |
+| `js/sound-space.js` | Direction and distance of a sound for the listener |
+| `js/sound-impact.js` | Volume, tone and decay of a contact from its physics |
+| `js/sound-move.js` | Steps and breath from the movement of the players |
+| `js/sound-around.js` | Surroundings of each place and the far rallies |
+| `js/sound-mixer.js` | Buses, volume groups, sound modes and limiter |
+| `js/ears.js` | Exercises for the ear: questions (`EarsCore`) and screen (`Ears`) |
+| `tools/panel.html` | Sound panel for developers with the scenarios from `tools/scenarios.js` |
+| `js/sound-assets.js` | Source, license and measurements of the recordings |
+| `js/sound.js` | Synthetic sounds, voices and playback. `hear` in `main.js` calls it in each frame |
 | `js/look.js` | Theme, contrast and saturation. The page loads it in `<head>` |
 | `js/home.js` | Skill map, next recommended drill, week |
 | `js/icons.js` | Icons and small shot diagrams. `Icons.html` and `Icons.blur` keep the focus |
@@ -79,7 +92,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 87 tests of the physics, drills, spin, movement, markers, sound, languages, theory and colors |
+| `npm test` | 156 tests of the physics, drills, spin, movement, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |
@@ -97,7 +110,8 @@ The scripts in `tests/browser/` give more detail. Start the server first with `n
 | `level.js [chromium\|webkit] [folder]` | Levels, sets and the level switch. `WK` sets the WebKit program |
 | `sandbox.js [opaque]` | The app in a sandbox with the same policy as the artifact |
 | `lang.js en\|es\|ru [width] [height] [folder]` | Finds text without a translation and text that does not fit. It fails if it finds a problem |
-| `sound.js [folder]` | Contact force and volume. Writes wav files |
+| `scenarios.js` | 12 fixed sound scenarios: level, direction, same result two times, no clipped sound and no lost sound. `U` sets the address |
+| `sound.js [folder]` | Six rallies in real time: time of each sound and each step, same replay, silence in a pause, maximum level. It fails if it finds a problem. Writes wav files |
 | `places.js ui [chromium\|webkit]`, `places.js ball [place]` | Location menu, memory, and contrast between the ball and the background |
 | `gfx.js file.png '{"bloom":true}' [place] [day\|night] [pano\|back]` | Screenshot with the selected effects, frame time, and the difference from the picture without effects |
 | `labels.js back\|pano [folder]` | Positions of the numbers and the "me" marker |

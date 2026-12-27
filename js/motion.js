@@ -32,12 +32,14 @@
       const m = { i, e, L, x: sx[at(e)], z: sz[at(e)], kind: b < 0.87 ? 'run' : b < 2.2 ? L < 2.5 ? 'side' : 'cross' : L < 1.2 ? 'side' : 'back', turned: b >= 2.2, sg: b > 2.6 ? h ? -h.s : -o.hs : Math.sign(a) || 1 };
       for (let q = i; q <= e; q++) move[q] = m; i = e;
     }
-    let yaw = face(0), wy = 0, hip = yaw, wh = 0, last = 0, lock = -9, hop = -9, bob = 0, pump = 0, crouch = 0;
+    const steps = []; let yaw = face(0), wy = 0, hip = yaw, wh = 0, last = 0, lock = -9, hop = -9, bob = 0, pump = 0, crouch = 0;
     const feet = [-1, 1].map(j => ({ j, x: 0, z: 0, yaw, sw: null, p: 0 }));
     const wide = (i, h) => { const v = Math.hypot(vx(i), vz(i)), m = Math.atan2(vx(i), vz(i)); return 0.22 - 0.12 * soft((v - 0.8) / 2.4) * Math.abs(Math.cos(m - h)); };
     const home = (i, j, h, w) => ({ x: sx[at(i)] - Math.cos(h) * j * w, z: sz[at(i)] + Math.sin(h) * j * w });
     for (const f of feet) { const q = home(0, f.j, hip, 0.22); f.x = q.x; f.z = q.z; f.yaw = hip + f.j * -0.18; }
-    const go = (f, x, z, y, t, dur, h, k) => { f.sw = { x0: f.x, z0: f.z, y0: f.yaw, x1: x, z1: z, y1: f.yaw + wrap(y - f.yaw), t, dur, h, k: k || 0 }; last = f.j; };
+    const go = (f, x, z, y, t, dur, h, k) => { f.sw = { x0: f.x, z0: f.z, y0: f.yaw, x1: x, z1: z, y1: f.yaw + wrap(y - f.yaw), t, dur, h, k: k || 0, as: 'step' }; last = f.j; };
+    // стопа встала: это событие читает звук шагов
+    const down = (f, s, i, t) => { const v = Math.hypot(vx(i), vz(i)), w = Math.hypot(vx(i + 5), vz(i + 5)), u = Math.hypot(vx(i - 5), vz(i - 5)); steps.push({ t, j: f.j, x: s.x1, z: s.z1, up: PI * s.h / s.dur, v, brake: Math.max(0, (u - w) / (10 * H)), turn: Math.abs(s.y1 - s.y0), as: s.as }); };
     const did = new Set(), once = (k, t, at, to) => { if (t < at || t > (to || at + 0.1) || did.has(k)) return false; did.add(k); return true; };
 
     for (let i = 0; i < n; i++) {
@@ -49,15 +51,15 @@
       let rel = 0; if (M && v > 0.4) { const a = wrap(Math.atan2(ux, uz) - yaw); rel = back ? M.sg * (kind === 'side' ? 0.9 : 1.1) : kind === 'side' ? cl(a * 0.12, -0.2, 0.2) : a * 0.7; }
       wh += (wrap(yaw + cl(rel, -1.2, 1.2) * soft((v - 0.3) / 1.6) - hip) * 130 - wh * 21) * H; hip += wh * H;
 
-      for (const f of feet) if (f.sw && t >= f.sw.t + f.sw.dur - 1e-6) { f.x = f.sw.x1; f.z = f.sw.z1; f.yaw = f.sw.y1; f.sw = null; }
+      for (const f of feet) if (f.sw && t >= f.sw.t + f.sw.dur - 1e-6) { down(f, f.sw, i, f.sw.t + f.sw.dur); f.x = f.sw.x1; f.z = f.sw.z1; f.yaw = f.sw.y1; f.sw = null; }
       const free = feet.every(f => !f.sw);
-      for (const s of o.splits) if (once('s' + s, t, s - 0.2) && free && v < 1.4 && soon < 2.4) { hop = t; for (const f of feet) { const q = home(i + 12, f.j, hip, 0.28); go(f, q.x, q.z, hip - f.j * 0.25, t, 0.2, 0.05); } }
+      for (const s of o.splits) if (once('s' + s, t, s - 0.2) && free && v < 1.4 && soon < 2.4) { hop = t; for (const f of feet) { const q = home(i + 12, f.j, hip, 0.28); go(f, q.x, q.z, hip - f.j * 0.25, t, 0.2, 0.05); f.sw.as = 'split'; } }
       for (const h of o.hits) {               // к удару: опора на ногу со стороны мяча, потом другая нога шагает к мячу
         if (t < h.t - 0.5 || t > h.t) continue; const c = Math.round((h.t - o.t0) / H), a = Math.atan2(h.aim.x, h.aim.z), S = h.s, st = (f0, r0) => ({ x: sx[at(c)] + Math.sin(a) * f0 - Math.cos(a) * r0, z: sz[at(c)] + Math.cos(a) * f0 + Math.sin(a) * r0 });
         const back = feet[S > 0 ? 1 : 0], fore = feet[S > 0 ? 0 : 1], left = Math.hypot(sx[at(c)] - sx[at(i)], sz[at(c)] - sz[at(i)]), near = left < 0.45 && v < 2.4;
-        if (near && !back.sw && !fore.sw && once('b' + h.t, t, h.t - 0.5, h.t - 0.24)) { const q = st(h.over ? -0.32 : h.air ? -0.12 : -0.24, S * (h.over ? 0.12 : 0.23)), y = a - S * (h.over ? 1.25 : 0.95); if (Math.hypot(q.x - back.x, q.z - back.z) > 0.07) go(back, q.x, q.z, y, t, 0.17, 0.05); lock = h.t + 0.3; }
+        if (near && !back.sw && !fore.sw && once('b' + h.t, t, h.t - 0.5, h.t - 0.24)) { const q = st(h.over ? -0.32 : h.air ? -0.12 : -0.24, S * (h.over ? 0.12 : 0.23)), y = a - S * (h.over ? 1.25 : 0.95); if (Math.hypot(q.x - back.x, q.z - back.z) > 0.07) { go(back, q.x, q.z, y, t, 0.17, 0.05); back.sw.as = 'plant'; } lock = h.t + 0.3; }
         const t1 = h.air && !h.over ? 0 : 0.06;      // с лёта нога встаёт в момент касания, после отскока и над головой — чуть раньше
-        if (near && !fore.sw && !(back.sw && t - back.sw.t < 0.1) && once('f' + h.t, t, h.t - t1 - 0.21, h.t - t1 - 0.1)) { const q = st(h.over ? 0.24 : h.air ? 0.34 : 0.36, S * (h.air && !h.over ? 0.02 : -0.07)); go(fore, q.x, q.z, a - S * (h.over ? 0.6 : 0.35), t, h.t - t1 - t, 0.06); lock = h.t + 0.3; }
+        if (near && !fore.sw && !(back.sw && t - back.sw.t < 0.1) && once('f' + h.t, t, h.t - t1 - 0.21, h.t - t1 - 0.1)) { const q = st(h.over ? 0.24 : h.air ? 0.34 : 0.36, S * (h.air && !h.over ? 0.02 : -0.07)); go(fore, q.x, q.z, a - S * (h.over ? 0.6 : 0.35), t, h.t - t1 - t, 0.06); fore.sw.as = 'plant'; lock = h.t + 0.3; }
       }
       if (t > lock || v > 2.4) {
         const [A, B] = feet, leadJ = Math.sign(-ux * Math.cos(hip) + uz * Math.sin(hip)) || 1, busy = f => f.sw ? (t - f.sw.t) / f.sw.dur : 1;
@@ -90,7 +92,9 @@
       const ax = (vx(i + 4) - vx(i - 4)) / (8 * H), az = (vz(i + 4) - vz(i - 4)) / (8 * H);
       d[b] = sx[at(i)]; d[b + 1] = sz[at(i)]; d[b + 2] = ux; d[b + 3] = uz; d[b + 4] = ax; d[b + 5] = az; d[b + 6] = yaw; d[b + 7] = hip; d[b + 8] = bob + jump - crouch; d[b + 9] = pump;
     }
-    return { t0: o.t0, n, d, buf: new Float32Array(CH) };
+    // после удара пятка задней ноги отрывается, носок проворачивается на месте
+    for (const h of o.hits) { const i = Math.round((h.t + 0.05 - o.t0) / H); if (h.over || i < 0 || i >= n) continue; const q = i * CH + 10 + (h.s > 0 ? 5 : 0); steps.push({ t: h.t + 0.05, j: h.s > 0 ? 1 : -1, x: d[q], z: d[q + 1], up: 0, v: 0, brake: 0, turn: 0, as: 'pivot' }); }
+    steps.sort((a, b) => a.t - b.t); return { t0: o.t0, n, d, steps, buf: new Float32Array(CH) };
   }
   // Значения в момент t: 0 x, 1 z, 2–3 скорость, 4–5 ускорение, 6 корпус, 7 таз, 8 вверх-вниз, 9 бег, дальше по 5 на стопу: x, z, высота, наклон, поворот.
   function sample(tr, t) { const f = cl((t - tr.t0) / H, 0, tr.n - 1.001), i = Math.floor(f), k = f - i, a = i * CH, o = tr.buf; for (let j = 0; j < CH; j++) o[j] = tr.d[a + j] + (tr.d[a + CH + j] - tr.d[a + j]) * k; return o; }

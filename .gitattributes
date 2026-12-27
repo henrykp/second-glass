@@ -3,3 +3,5 @@
 *.png binary
 vendor/** linguist-vendored -diff
 js/samples.js linguist-generated -diff
+js/samples-move.js linguist-generated -diff
+js/samples-around.js linguist-generated -diff
