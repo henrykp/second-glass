@@ -152,7 +152,9 @@
       this.marks = pool(6, { r: 0.09, line: 0.03 }); this.bounces = pool(10, { r: 0.13, line: 0.026, fill: 0.25, dot: 0.035 });      // a flash at the moment of the contact and permanent contact points on the flight line
       this.tv = V(0, 0, 0); this.tq = new T.Quaternion(); const line = c => { const l = new Ribbon(1500, c, { thin: 0.0052, edge: 0.55, opacity: 0.95 }); l.renderOrder = 2; S.add(l); return l; }; this.path1 = line('#f3ff5c'); this.path2 = line('#ffffff');
       this.arrow = line('#f3ff5c'); this.curl = line('#f3ff5c');
-      this.overlays = [this.arrow, this.curl, this.stand, this.ideal, this.hover, this.reach, this.target, this.path1, this.path2, this.trail, this.blob, ...this.spots, ...this.marks, ...this.bounces];
+      // the selected part of the opponents' half; it has small cells because the panorama bends large planes
+      this.part = new T.Mesh(new T.PlaneGeometry(1, 1, 16, 16), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.24, depthWrite: false })); this.part.rotation.x = -Math.PI / 2; this.part.position.y = 0.012; this.part.visible = false; S.add(this.part);
+      this.overlays = [this.part, this.arrow, this.curl, this.stand, this.ideal, this.hover, this.reach, this.target, this.path1, this.path2, this.trail, this.blob, ...this.spots, ...this.marks, ...this.bounces];
     }
     setPath(l, tr, t0, t1) {
       if (!tr) { l.visible = false; return; }
@@ -172,6 +174,7 @@
     }
     // Contact points on the flight lines: [{ type, t, x, y, z, color }].
     setBounces(list) { this.bounces.forEach((m, i) => { const e = list[i]; m.visible = !!e; m.userData.e = e; if (e) { m.lay(e, this.cam.position); m.material.uniforms.color.value.set(e.color); } }); }
+    showPart(a) { this.part.visible = !!a; if (a) { this.part.scale.set(a.x1 - a.x0, a.z1 - a.z0, 1); this.part.position.x = (a.x0 + a.x1) / 2; this.part.position.z = (a.z0 + a.z1) / 2; } }
     put(m, p) { m.visible = !!p; if (p) m.position.set(p.x, m.position.y, p.z); }
 
     // The number stands exactly above its place.

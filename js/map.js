@@ -49,6 +49,7 @@
     draw(s) {
       const P = this.pen = this.pen || new Pen(this.dyn), el = (n, a, t) => P.el(n, a, t); P.start();
       for (const a of s.areas || []) el('rect', { x: Math.min(a[0], a[2]), y: Math.min(a[1], a[3]), width: Math.abs(a[2] - a[0]), height: Math.abs(a[3] - a[1]), fill: '#fff', opacity: 0.26 });
+      if (s.parts) s.parts.list.forEach((a, i) => { const on = i === s.parts.on; el('rect', { x: a.x0 + 0.12, y: a.z0 + 0.12, width: a.x1 - a.x0 - 0.24, height: a.z1 - a.z0 - 0.24, fill: '#fff', 'fill-opacity': on ? 0.42 : 0.08, stroke: '#fff', 'stroke-width': on ? 0.14 : 0.05, 'stroke-opacity': on ? 1 : 0.55 }); el('text', { x: a.x0 + 0.62, y: a.z0 + 1.15, style: 'fill:#fff;font-size:.95px' }, s.parts.keys[i]); });
       for (const a of s.trails || []) el('line', { x1: a.from.x, y1: a.from.z, x2: a.to.x, y2: a.to.z, stroke: '#fff', 'stroke-width': 0.1, 'stroke-dasharray': '.12 .22', 'stroke-linecap': 'round', opacity: 0.8 });
       if (s.link) el('line', { x1: s.link[0].x, y1: s.link[0].z, x2: s.link[1].x, y2: s.link[1].z, stroke: '#fff', 'stroke-dasharray': '.4 .25', 'stroke-width': 0.12 });
       for (const l of s.lines || []) el('polyline', { points: l.pts, fill: 'none', stroke: l.color, 'stroke-width': 0.13, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': l.dash || '' });

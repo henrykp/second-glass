@@ -122,6 +122,14 @@ kbd{font:600 13px/1 var(--body);display:inline-block;padding:4px 6px;border-radi
 #dock .row2{display:grid;grid-template-columns:1fr auto;gap:var(--g);align-items:stretch}#dock .row2 .main{min-width:150px}
 #dock .pick+.row2{margin-top:var(--g)}
 .wait{font-weight:500}
+/* the part of the court: a small court, and the thick line at the bottom is the net */
+.parts{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-bottom:7px;border-bottom:4px solid var(--edge)}
+.parts button{background:var(--sunken);box-shadow:inset 0 0 0 2px transparent;min-height:54px;padding:6px 12px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;line-height:1.2;text-align:left;color:var(--text)}@media(hover:hover){.parts button:hover{background:var(--hover)}}
+.parts button[aria-pressed=true]{background:var(--tint);box-shadow:inset 0 0 0 2px var(--accent)}.parts [aria-pressed=true] .disc{background:var(--accent);color:var(--on-accent);box-shadow:none}.parts .disc{width:30px;height:30px;font-size:21px}
+#dock .row2:has(.live) .pick button{padding:8px 10px;gap:8px;font-size:15px}#dock .row2:has(.live) .disc{width:32px;height:32px;font-size:22px}@media(max-width:1360px) and (min-width:861px){#dock .row2:has(.live) .pick button{font-size:14px;padding:6px 8px;gap:6px}}
+.parts.live{width:150px;gap:3px}.parts.live button{min-height:30px;padding:0;justify-content:center}.parts.live kbd{border:0;padding:0}
+#dock .row2+.row2{margin-top:var(--g)}
+@media(max-height:760px) and (min-width:861px){.parts:not(.live){gap:3px;padding-bottom:5px}.parts:not(.live) button{min-height:40px;padding-block:3px}.parts:not(.live) .disc{width:26px;height:26px;font-size:19px}#dock:has(.parts:not(.live)){padding:12px 16px 14px}#dock:has(.parts:not(.live)) .ask{margin-bottom:8px}}
 
 /* start */
 #start{position:absolute;left:0;top:0;bottom:0;width:min(440px,100%);background:var(--surface);padding:32px 30px 26px;overflow-y:auto;display:flex;flex-direction:column}
@@ -272,7 +280,7 @@ dialog summary{justify-content:space-between;list-style:none}dialog summary::-we
   #sheet{top:auto;height:58%;width:100%;border-radius:1px}   /* 1px: an opaque rectangle at the bottom makes Chromium remove the full canvas layer */
   #time{right:12px;left:12px;bottom:calc(58% + 10px)}.score b{font-size:84px}
   #home{display:block}.next{padding:28px 18px 8px}.field3d{width:100%}.log{grid-template-columns:1fr;padding:0 18px}.log>*+*{border-left:0;border-top:2px solid var(--line);padding-left:0}.zone{font-size:14px}.zone small{font-size:13px}
-  #dock .row2{grid-template-columns:1fr}#theory{display:block;overflow-y:auto}#topics{padding:8px 10px;display:flex;gap:4px;overflow-x:auto}#topics h2,#topics hr{display:none}#topics button{width:auto;flex:none;white-space:nowrap}#board{height:66vh;padding:8px 14px}#theory .sheet{overflow:visible}
+  #dock .row2{grid-template-columns:1fr}.parts button{padding:4px 6px;gap:6px;font-size:14px;min-height:44px}.parts .disc{display:none}.parts.live{width:100%}.parts.live button{min-height:40px}#theory{display:block;overflow-y:auto}#topics{padding:8px 10px;display:flex;gap:4px;overflow-x:auto}#topics h2,#topics hr{display:none}#topics button{width:auto;flex:none;white-space:nowrap}#board{height:66vh;padding:8px 14px}#theory .sheet{overflow:visible}
   #theory.quiz #topics,#theory.quiz #b-side,#theory.quiz #b-text{display:none}#theory.quiz #board{height:44vh}
   .hide-s{display:none}
 }
@@ -285,7 +293,7 @@ dialog summary{justify-content:space-between;list-style:none}dialog summary::-we
 @media(hover:hover){.wait:hover{background:var(--sunken)!important}}
 ul.yes>li,ul.no>li{color:var(--text)}.yes svg,svg.yes{color:var(--ok)}.no svg,svg.no{color:var(--weak)}
 @media(max-width:1180px),(max-height:760px){.zone small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
-@media(hover:none){kbd{display:none}}
+@media(hover:none){kbd{display:none}}.parts.live i{display:none;width:9px;height:9px;border-radius:50%;background:currentColor}@media(hover:none),(max-width:860px){.parts.live i{display:block}}
 /* symbolic colors: the caption below the diagram and the terms in the step text */
 .legend{display:flex;gap:4px 18px;flex-wrap:wrap;justify-content:center;font-size:14px;color:var(--soft);list-style:none;padding:0}.legend li{display:flex;align-items:center;gap:7px}
 .legend i{width:16px;height:16px;border-radius:50%;background:var(--k);border:2px solid var(--ink)}[data-tone=dark] .legend i{border-color:var(--edge)}.legend .ln{height:4px;width:22px;border-radius:0;border:0;background:var(--k);box-shadow:0 0 0 1.5px var(--ink)}

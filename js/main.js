@@ -61,7 +61,7 @@
   function newRally(seed, variant) {
     if (!world) return; if (set.d !== cfg.drill || set.list.length >= SET) set = { d: cfg.drill, list: [] };
     const o = wish(variant), got = seed === undefined && ahead && ahead.k === named(o) ? ahead.b : build(seed, o), { r, long, pre } = got; if (got === (ahead && ahead.b)) ahead = null;
-    S = { r, long, pre, mode: cfg.mode, st: 'ready', t: -pre.T - pre.lead, segs: [{ from: r.home, to: r.home, t0: -9, end: -9, at: () => ({ x: r.home.x, z: r.home.z, v: 0, dx: 0, dz: 0 }) }], stand: { ...r.home }, spots: got.spots, tracks: {}, spot: null, target: { x: -2.4 * r.sx, z: -8.3 }, slot: cfg.slot || 0, by: null, paSegs: [], phase: null, contact: null, our: null, sounded: -9, swings: [], hits: [] };
+    S = { r, long, pre, mode: cfg.mode, st: 'ready', t: -pre.T - pre.lead, segs: [{ from: r.home, to: r.home, t0: -9, end: -9, at: () => ({ x: r.home.x, z: r.home.z, v: 0, dx: 0, dz: 0 }) }], stand: { ...r.home }, spots: got.spots, tracks: {}, spot: null, target: { x: -2.4 * r.sx, z: -8.3 }, slot: cfg.slot || 0, part: null, aiming: false, by: null, paSegs: [], phase: null, contact: null, our: null, sounded: -9, swings: [], hits: [] };
     fig.o1.hs = r.foes[0]; fig.o2.hs = r.foes[1];
     S.first = r.tr.events[0].t; S.miss = r.tr.dur; prepare();
     cam.yaw = Math.PI; cam.pitch = -0.27; $('stage').dataset.side = cfg.side; cam.ox = cam.oy = 0; head.reset();
@@ -78,7 +78,10 @@
   const setNow = () => S.st === 'freezeB' || S.mode === 'pause' && S.plan ? Drills.setFor(S.plan) : S.t < S.first ? airSet(S.r) : 'ground';
   // Until the user picks a target, it follows the shot.
   const AIM = { lob: [-2.4, -8.3], low: [-2.4, -4.6], drive: [-2, -7], deep: [-2.4, -8], short: [-3.6, -3.2], punch: [-2, -7], bandeja: [-2.4, -7.8], vibora: [-3.6, -7.4], smash: [0, -6] };
-  function autoAim() { if (S.aimed) return; const a = AIM[Drills.SETS[setNow()][S.slot]]; S.target = { x: a[0] * S.r.sx, z: a[1] }; }
+  // S.part: a part of the court that the user selected; its point follows the shot. S.aimed: an exact point from a click.
+  function autoAim() {
+    if (S.aimed) return; if (S.part !== null) { const c = S.plan; S.target = Drills.partAim(S.part, Drills.SETS[c ? Drills.setFor(c) : setNow()][S.slot], S.r, c); return; } const a = AIM[Drills.SETS[setNow()][S.slot]]; S.target = { x: a[0] * S.r.sx, z: a[1] };
+  }
   const mine = () => S.by === 'me' ? S.contact : null;
 
   /* ---------- Where everybody is at time t ---------- */
@@ -171,7 +174,7 @@
     if (S.st !== 'fly' || S.whiffT && S.t < S.whiffT + 0.45) return;
     const p = livePath(), c = Drills.bestContact(S.r.tr, S.t + 0.04, Math.min(S.miss, S.t + 0.2), p, S.r.handSide);
     const g = S.guess; S.guess = null;
-    if (c) { S.go = { start: S.t, u0: g && g.fh === c.fh ? phaseOf(S.t, g, -1, 1) : undefined }; S.plan = c; S.phase = c.phase = Drills.phaseAt(S.r, c.t) || 'floor'; S.freezeAt = 1e9; S.committed = true; }
+    if (c) { S.go = { start: S.t, u0: g && g.fh === c.fh ? phaseOf(S.t, g, -1, 1) : undefined }; S.plan = c; S.phase = c.phase = Drills.phaseAt(S.r, c.t) || 'floor'; S.freezeAt = 1e9; S.committed = true; if (S.part !== null) autoAim(); }
     else { S.whiffT = S.t; S.whiff = { s: (g ? g.fh : true) ? 1 : -1, u0: g ? phaseOf(S.t, g, -1, 1) : undefined }; }
   }
   /* Without pauses: until you hit, the player takes the racket back early on the side where the ball will arrive, and waits. Players do the same on a court. */
@@ -325,12 +328,12 @@
   function draw(dt) {
     camera(dt); const rev = over(), t = S.t, ball = ballAt(t); people(t, rev); firstPerson();
     world.drawBall(ballAt, t, allEvents(), rev ? 0.02 : 0.011);
-    const choose = S.st === 'freezeA' || S.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre'), aim = S.st === 'freezeB' || choose && S.mode !== 'pause', tgt = aim || rev && S.contact ? S.target : null, hov = hover && hover.z < 0 && aim ? hover : null, me = here('me', t);
+    const choose = S.st === 'freezeA' || S.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre'), aim = S.st === 'freezeB' || choose && S.mode !== 'pause', tgt = aim && (S.mode !== 'pause' || S.aiming) || rev && S.contact ? S.target : null, hov = hover && hover.z < 0 && aim ? hover : null, me = here('me', t);
     world.put(world.stand, rev ? S.stand : null); world.showSpots(spotsOn() ? S.spots : rev ? S.spots.map((p, i) => i === S.spot ? null : p) : null, S.spot); world.put(world.ideal, rev ? S.rev.ideal : null);
-    world.put(world.target, tgt); world.put(world.reach, rev || S.st === 'out' ? null : me); world.put(world.hover, hov);
+    const part = aim && (S.mode !== 'pause' || S.aiming) ? Drills.partOf(S.target) : null; world.showPart(part === null ? null : Drills.PARTS[part]); world.put(world.target, tgt); world.put(world.reach, rev || S.st === 'out' ? null : me); world.put(world.hover, hov);
     const fly = !rev && t >= 0 && S.st !== 'out', hint = fly && aid() === 'path'; if (fly || !S.had) S.had = S.had ? Levels.easier(S.had, played()) : played(); reading(fly && aid() !== 'none', t); const pk = `${rev}${hint}${!!S.our}`;
     if (S.pathKey !== pk) { S.pathKey = pk; world.setPath(world.path1, rev || hint ? S.long : null, 0, rev ? (S.contact ? S.contact.t : S.miss) : S.miss); world.setPath(world.path2, rev && S.our ? S.our.tr : null, 0, S.our ? (S.our.result.hit ? S.our.result.hit.t : S.end - S.contact.t) : 0); mapLines(rev, hint); world.setBounces(touches(rev, hint)); } world.passed(world.path1, t); if (S.our) world.passed(world.path2, t - S.contact.t);
-    map.draw({ me, partner: here('pa', t), opps: [here('o1', t), here('o2', t)], spots: spotsOn() || rev ? S.spots : null, spot: S.spot, ideal: rev ? S.rev.ideal : null, target: tgt, hover: hov, lines: S.lines, dots: rev ? [S.contact && S.contact.ball].filter(Boolean) : [], ball: rev || S.read ? ball : null, arrow: S.read && !hint ? S.read : null });
+    map.draw({ me, partner: here('pa', t), opps: [here('o1', t), here('o2', t)], spots: spotsOn() || rev ? S.spots : null, spot: S.spot, ideal: rev ? S.rev.ideal : null, target: tgt, hover: hov, parts: part === null ? null : { list: Drills.PARTS, on: part, keys: S.mode === 'pause' ? '123456' : PARTS }, lines: S.lines, dots: rev ? [S.contact && S.contact.ball].filter(Boolean) : [], ball: rev || S.read ? ball : null, arrow: S.read && !hint ? S.read : null });
     const pickable = aim || spotsOn(), zk = `${S.st === 'freezeA'}${aim && S.mode === 'pause'}${pickable}`; if (S.zoneKey !== zk) { S.zoneKey = zk; map.zones(S.st === 'freezeA', aim && S.mode === 'pause'); $('map').classList.toggle('idle', !pickable); view.classList.toggle('aim', pickable); } world.render();
   }
   /* Speed and spin near the ball. The numbers change six times a second: a person cannot read them faster. */
@@ -361,13 +364,17 @@
     if (!S) return; Sound.boot();
     const live = S.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre');
     if (p.z > 0.4) { let k = -1, m = 1.5; S.spots.forEach((s, i) => { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < m) { m = d; k = i; } }); if (k >= 0) chooseSpot(k); }
-    else if (p.z < -0.4 && (S.st === 'freezeB' || live && !S.committed)) { S.aimed = true; S.target = { x: Drills.clamp(p.x, -4.7, 4.7), z: Drills.clamp(p.z, -9.6, -0.8) }; }
+    else if (p.z < -0.4 && (S.st === 'freezeB' || live && !S.committed)) { S.aimed = true; S.part = null; S.target = { x: Drills.clamp(p.x, -4.7, 4.7), z: Drills.clamp(p.z, -9.6, -0.8) }; if (S.st === 'freezeB' && !S.aiming) toAim(); else showPart(); }
   }
   const map = new CourtMap($('map'), { k: 1.6, ghost: true, pick, hover: p => { hover = p; } });
   function start() { if (!S) return; Sound.boot(); S.mode = cfg.mode; S.st = 'pre'; panel(); }
-  function main() { if (!S) return; Sound.boot(); if (S.st === 'ready') start(); else if (S.st === 'review' && set.list.length >= SET && !set.seen) { set.seen = true; S.st = 'summary'; S.playing = false; panel(); } else if (over()) { newRally(); start(); } else if (S.st === 'freezeB') confirmShot(); else if (S.mode !== 'pause') swing(); }
+  function main() { if (!S) return; Sound.boot(); if (S.st === 'ready') start(); else if (S.st === 'review' && set.list.length >= SET && !set.seen) { set.seen = true; S.st = 'summary'; S.playing = false; panel(); } else if (over()) { newRally(); start(); } else if (S.st === 'freezeB') S.aiming ? confirmShot() : toAim(); else if (S.mode !== 'pause') swing(); }
   function again() { const seed = S.r.seed, v = S.r.variant; const full = set; newRally(seed, cfg.variant[cfg.drill] === 'mix' ? 'mix' : v); set = full; S.again = true; start(); }
-  function setShot(n) { S.slot = cfg.slot = +n; save(); if (!over() && S.st !== 'out') autoAim(); document.querySelectorAll('[data-shot]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shot === S.slot)); }
+  // The last decision has two steps: the shot, then the part of the court.
+  function toAim() { if (S.st !== 'freezeB') return; S.aiming = true; panel(); }
+  function setPart(i) { if (!(S.st === 'freezeB' || S.mode !== 'pause' && !S.committed && (S.st === 'fly' || S.st === 'pre'))) return; S.part = +i; S.aimed = false; autoAim(); showPart(); }
+  function showPart() { const k = Drills.partOf(S.target); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.part === k)); }
+  function setShot(n) { S.slot = cfg.slot = +n; save(); if (!over() && S.st !== 'out') autoAim(); document.querySelectorAll('[data-shot]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shot === S.slot)); showPart(); }
   addEventListener('keydown', e => {
     if (tab !== 'play') return;
     if ($('settings').open || !S || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -375,8 +382,10 @@
     if (own && (act || /select|input/i.test(own.tagName) && e.code !== 'Escape')) return;      // a control has the focus, so the key belongs to it
     if (act) { e.preventDefault(); if (!e.repeat) main(); }
     else if (e.code === 'Escape' && S.st !== 'ready') setup();
-    else if (/^(Digit|Numpad)[1-5]$/.test(e.code)) { const n = +e.code.slice(-1) - 1; if (S.st === 'freezeA' && S.spot === null || S.st === 'fly' && S.mode !== 'pause') chooseSpot(n); else if (S.st === 'freezeA') { if (n < 4) choosePhase(PHASE_BTN[n][0]); else if (S.r.pair) choosePhase('pa'); } else if (n < 3 && S.st === 'freezeB') setShot(n); }
+    else if (/^(Digit|Numpad)[1-6]$/.test(e.code)) { const n = +e.code.slice(-1) - 1; if (S.st === 'freezeA' && S.spot === null || S.st === 'fly' && S.mode !== 'pause') chooseSpot(n); else if (S.st === 'freezeA') { if (n < 4) choosePhase(PHASE_BTN[n][0]); else if (S.r.pair) choosePhase('pa'); } else if (S.st === 'freezeB') { if (S.aiming) setPart(n); else if (n < 3) { setShot(n); toAim(); } } }
     else if (/^Key[QWE]$/.test(e.code) && !over()) setShot('QWE'.indexOf(e.code[3]));
+    else if (/^Key[ASDZXC]$/.test(e.code) && !over()) setPart(PARTS.indexOf(e.code[3]));
+    else if (e.code === 'Backspace' && S.st === 'freezeB' && S.aiming) { e.preventDefault(); S.aiming = false; panel(); }
     else if (e.code === 'Backspace' && S.st === 'freezeA') { e.preventDefault(); S.spot = null; panel(); }
     else if (e.code === 'KeyV') flipEye(); else if (e.code === 'KeyL') { if (!e.repeat) flipLevel(); } else if (e.code === 'KeyN') { if (!e.repeat) flipNight(); }
     else if (e.code === 'KeyR' && S.st === 'review') again();
@@ -401,10 +410,14 @@
   /* ---------- Court screen ---------- */
   const put = (id, h) => Icons.html($(id), h), I = Icons, say = t => { $('live').textContent = t; };
   const tone = v => v > 0.8 ? 'good' : v > 0.5 ? 'fair' : 'weak', mark = v => v > 0.8 ? I.ok : v > 0.5 ? I.mid : I.no, WORD = { good: 'хорошо', fair: 'средне', weak: 'слабо' };
-  const pathBar = n => `<ol class="path" aria-label="${$t('Шаги решения')}">${[$t('Место'), $t('Момент'), $t('Удар')].map((x, i) => `<li${i === n ? ' aria-current="step"' : i < n ? ' class="done"' : ''}>${i === 0 && n === 1 ? `<button data-back title="Backspace">${$t('Место: {n}', { n: S.spot + 1 })}</button>` : x}</li>`).join('')}</ol>`;
+  const pathBar = n => `<ol class="path" aria-label="${$t('Шаги решения')}">${[$t('Место'), $t('Момент'), $t('Удар'), $t('Цель')].map((x, i) => `<li${i === n ? ' aria-current="step"' : i < n ? ' class="done"' : ''}>${i === 0 && n === 1 ? `<button data-back title="Backspace">${$t('Место: {n}', { n: S.spot + 1 })}</button>` : i === 2 && n === 3 ? `<button data-back title="Backspace">${$t('Удар: {x}', { x: $t(Drills.SHOTS[Drills.SETS[setNow()][S.slot]].name).toLowerCase() })}</button>` : x}</li>`).join('')}</ol>`;
   const spotBtns = () => '<div class="pick">' + S.spots.map((p, i) => `<button data-spot="${i}" aria-pressed="${S.spot === i}"><span class="disc">${i + 1}</span>${I.arrow(p.x - S.r.home.x, p.z - S.r.home.z)}<span>${Coach.steps(S.r.home, p).replace(', ', ',<br>')}</span></button>`).join('') + '</div>';
   const phaseBtns = () => `<div class="pick tall">${PHASE_BTN.concat(S.r.pair ? [['pa', 'Берёт партнёр']] : []).map(([p, a], i) => `<button data-phase="${p}">${I.phase[p]}<span class="t"><span class="disc">${i + 1}</span>${$t(a)}</span></button>`).join('')}</div>`;
   const shotBtns = live => `<div class="pick${live ? '' : ' tall three'}">` + Drills.SETS[S.setShown = setNow()].map((id, i) => `<button data-shot="${i}" aria-pressed="${S.slot === i}">${live ? `<kbd>${'QWE'[i]}</kbd><span>${$t(Drills.SHOTS[id].name)}</span>` : `${I.shot[id]}<span class="t"><span class="disc">${i + 1}</span>${$t(Drills.SHOTS[id].name)}</span>`}</button>`).join('') + '</div>';
+
+  // A small court with the net at the bottom, as the user sees it. live: letters only, because there is no time to read.
+  const PARTS = 'ASDZXC', PART = ['Глубоко слева', 'Глубоко в центр', 'Глубоко справа', 'Коротко слева', 'Коротко в центр', 'Коротко справа'];
+  const partBtns = live => { const k = Drills.partOf(S.target); return `<div class="parts${live ? ' live' : ''}" role="group" aria-label="${$t('Часть корта')}">${PART.map((x, i) => `<button data-part="${i}" aria-pressed="${i === k}"${live ? ` aria-label="${$t(x)}" title="${$t(x)}"><kbd>${PARTS[i]}</kbd><i></i>` : `><span class="disc">${i + 1}</span>${$t(x)}`}</button>`).join('')}</div>`; };
 
   function hud() {
     if (S.st === 'ready' || S.st === 'summary') return put('hud', '');
@@ -416,7 +429,7 @@
     put('start', `<h1>${$t('Что тренируем')}</h1>` + Object.keys(Drills.DRILLS).map(d => {
       const D = Drills.DRILLS[d], on = d === cfg.drill, v = Home.avg(cfg.stats[d]), vs = D.variants, go = set.list.length && on;
       return `<div class="drill"><button data-d="${d}" aria-expanded="${on}">${$t(D.name)}<span>${v === null ? $t('не начато') : $t('{n} из {m}', { n: v, m: 100 })}</span></button>${on ? `<div><p>${$t(INTRO[d])}</p>
-        <label class="field" for="lvl">${$t('Уровень')}<select id="lvl">${levelOpts()}</select><span>${cfg.mode === 'pause' ? $t('Мяч замирает, пока ты выбираешь место, момент и удар.') : $t('Мяч не ждёт: место 1, 2, 3, вид удара Q, W, E, удар пробелом.')}</span></label>
+        <label class="field" for="lvl">${$t('Уровень')}<select id="lvl">${levelOpts()}</select><span>${cfg.mode === 'pause' ? $t('Мяч замирает, пока ты выбираешь место, момент, удар и цель.') : $t('Мяч не ждёт: место 1, 2, 3, вид удара Q, W, E, цель A, S, D, Z, X, C, удар пробелом.')}</span></label>
         <label class="field" for="variant">${$t('Мячи')}<select id="variant"><option value="mix">${$t('Вперемешку')}</option>${Object.keys(vs).map(x => `<option value="${x}"${cfg.variant[d] === x ? ' selected' : ''}>${$t(vs[x].name)}</option>`).join('')}</select></label>${d === 'serve' ? `
         <label class="field" for="spin">${$t('Вращение подачи')}<select id="spin"><option value="mix">${$t('Вперемешку')}</option>${Object.keys(Drills.SPINS).map(x => `<option value="${x}"${cfg.spin === x ? ' selected' : ''}>${$t(Drills.SPINS[x].name)}</option>`).join('')}</select></label>` : ''}
         <button class="main wide" data-go>${go ? $t('Продолжить, {n} из {m}', { n: set.list.length, m: SET }) : $t('Начать подход, {n} мячей', { n: SET })} <kbd>${$t('Пробел')}</kbd></button></div>` : ''}</div>`;
@@ -426,8 +439,8 @@
     S.dock = 0;     const st = S.st, live = S.mode !== 'pause', box = $('dock'), was = box.dataset.k; let h = '', cap = '', k = '';
     if (st === 'freezeA' && S.spot === null) { k = 'a'; h = `<div class="ask"><h2>${S.r.pair ? $t('Чей мяч и куда встанешь?') : $t('Куда встанешь?')}</h2>${pathBar(0)}</div>${aid() !== 'none' && S.r.spinKind ? `<p class="muted spin">${$t('Подача: {x}', { x: Coach.spinName(S.r) })}</p>` : ''}${spotBtns()}`; }
     else if (st === 'freezeA') { k = 'b'; h = `<div class="ask"><h2>${S.r.pair ? $t('Кто бьёт и когда?') : $t('Когда бьёшь?')}</h2>${pathBar(1)}</div>${phaseBtns()}`; }
-    else if (st === 'freezeB') { k = 'c'; autoAim(); cap = $t('Кликни, куда послать мяч'); h = `<div class="ask"><h2>${$t('Каким ударом и куда?')}</h2>${pathBar(2)}</div><div class="row2">${shotBtns()}<button class="main" data-hit>${$t('Бить')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
-    else if (live && (st === 'fly' || st === 'pre')) { k = 'live'; autoAim(); cap = $t('Кликни, куда послать мяч'); h = `${st === 'fly' ? spotBtns() : `<div class="pick"><button disabled class="wait">${$t('Жди удара соперника. Здесь появятся три точки.')}</button></div>`}<div class="row2">${shotBtns(true)}<button class="main" data-hit>${$t('Удар##кнопка')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
+    else if (st === 'freezeB') { autoAim(); k = S.aiming ? 'd' : 'c'; if (S.aiming) cap = $t('Или кликни в точку на корте'); h = `<div class="ask"><h2>${S.aiming ? $t('Куда бьёшь?') : $t('Каким ударом?')}</h2>${pathBar(S.aiming ? 3 : 2)}</div><div class="row2">${S.aiming ? partBtns() : shotBtns()}<button class="main" data-hit>${S.aiming ? $t('Бить') : $t('Дальше')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
+    else if (live && (st === 'fly' || st === 'pre')) { k = 'live'; autoAim(); cap = $t('Или кликни в точку на корте'); h = `<div class="row2">${st === 'fly' ? spotBtns() : `<div class="pick"><button disabled class="wait">${$t('Жди удара соперника. Здесь появятся три точки.')}</button></div>`}${partBtns(true)}</div><div class="row2">${shotBtns(true)}<button class="main" data-hit>${$t('Удар##кнопка')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
     box.dataset.k = k; put('dock', h); if (k && k !== was) { box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); say(box.querySelector('h2') ? box.querySelector('h2').textContent : ''); }
     $('mapcap').textContent = cap; $('mapbox').classList.toggle('aim', !!cap && !live); $('mapbox').hidden = over() || small() && st === 'ready';
   }
@@ -488,8 +501,8 @@
     else if (d.level) { setLevel(d.level); }
     else if (d.learn) { setView('theory'); theory.open(d.learn); } else if ('fix' in d) { setView('theory'); theory.due(); }
     else if (b.closest('#theory') || !S) return;
-    else if (d.spot) chooseSpot(+d.spot); else if ('go' in d) main(); else if (d.phase) choosePhase(d.phase); else if ('back' in d) { S.spot = null; panel(); }
-    else if ('hit' in d) { S.mode === 'pause' ? confirmShot() : swing(); } else if (d.shot) setShot(d.shot); else if ('again' in d) again(); else if ('setup' in d) setup(); else if (d.up) { setLevel(d.up); newRally(); start(); }
+    else if (d.spot) chooseSpot(+d.spot); else if ('go' in d) main(); else if (d.phase) choosePhase(d.phase); else if ('back' in d) { if (S.st === 'freezeB') S.aiming = false; else S.spot = null; panel(); }
+    else if ('hit' in d) { S.mode === 'pause' ? main() : swing(); } else if (d.shot) { setShot(d.shot); if (S.st === 'freezeB') toAim(); } else if (d.part) setPart(d.part); else if ('again' in d) again(); else if ('setup' in d) setup(); else if (d.up) { setLevel(d.up); newRally(); start(); }
     else if (d.d) { cfg.drill = d.d; save(); newRally(); }
     else if (b.id === 'play') { if (!S.playing && S.t >= S.end - 0.01) S.t = A0; S.playing = !S.playing; syncPlay(); }
     if (mouse) I.blur(b);                       // after the mouse, Space controls the rally again
@@ -618,5 +631,5 @@
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); fail($t('Видеокарта отключилась'), $t('Прогресс сохранён. Обнови страницу, и корт вернётся.'), true); });
   };
   requestAnimationFrame(() => setTimeout(open));
-  window.__padel = { get moves() { return S.mv ? S.mv.L : []; }, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
+  window.__padel = { get moves() { return S.mv ? S.mv.L : []; }, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, setPart, toAim, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
 })();

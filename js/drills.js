@@ -421,6 +421,15 @@
     vibora: [-4, -2, 0, 2, 4].map(x => ({ x, z: -7.4 })),
     smash: [-3.8, 0, 3.8].flatMap(x => [{ x, z: -5 }, { x, z: -7 }]),
   };
+  /* The six parts of the opponents' half that a user can select: deep left, middle, right, then the same near the net.
+     The service line divides them. The point in a part comes from the targets that the review compares.
+     When the contact is known, it is the best of them, so a correct part gets the full score. Without the contact it is the one nearest to the middle of the part. */
+  const PARTS = [0, 1, 2, 3, 4, 5].map(i => { const w = 10 / 3, x = -5 + (i % 3) * w, near = i > 2; return { x0: x, x1: x + w, z0: near ? -6.95 : -10, z1: near ? 0 : -6.95 }; });
+  const partOf = t => (t.x < PARTS[1].x0 ? 0 : t.x > PARTS[1].x1 ? 2 : 1) + (t.z > -6.95 ? 3 : 0);
+  function partAim(i, id, ral, contact) {
+    const p = PARTS[i], c = { x: (i % 3 - 1) * 3.2, z: i > 2 ? -4.2 : -8.2 }, L = AIMS[id].filter(t => t.x >= p.x0 && t.x <= p.x1 && t.z >= p.z0 && t.z <= p.z1).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z)); if (!L.length) return c; if (!contact || L.length < 2) return { ...L[0] };
+    const m = contact.parts = contact.parts || {}, k = i + id; if (!m[k]) m[k] = L.map(t => expected(ral, contact, id, t, 24)).sort((a, b) => b.value - a.value)[0].target; return { ...m[k] };
+  }
   function shotOptions(ral, contact, n) { let o; for (o of shotSteps(ral, contact, n)); return o; }
   // The same in parts: one target for each step. The game computes the review in advance this way while the ball flies. The answer is remembered.
   function* shotSteps(ral, contact, n) {
@@ -436,7 +445,7 @@
     return { tr, result: judge(tr, opps, ral.back), opps, id, target };
   }
 
-  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, setFor, OVER, cover, findBest, AIMS, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
+  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, setFor, OVER, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
   root.Drills = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
