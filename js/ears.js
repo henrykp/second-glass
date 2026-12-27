@@ -1,13 +1,13 @@
-/* Тренировка слуха: картинка скрыта, ответ нужно узнать по звуку. Вопросы строятся из тех же касаний и той же физики, что и розыгрыш: подсказок, которых нет на корте, здесь нет.
-   EarsCore — вопросы без интерфейса, Ears — экран. Описание: docs/audio.md */
+/* Ear training: the picture is hidden, and the user must find the answer from the sound. The questions use the same contacts and the same physics as a rally: there are no hints here that the court does not have.
+   EarsCore has the questions without an interface, Ears is the screen. Description: docs/audio.md */
 (function (root) {
   'use strict';
   const node = typeof require !== 'undefined' && typeof document === 'undefined', D = root.Drills || (node ? require('./drills.js') : null), P = root.Physics || (node ? require('./physics.js') : null), E = root.SoundEvents || (node ? require('./sound-events.js') : null);
   const rng = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const EYE = 1.64, SIZE = 8, me = side => ({ x: side === 'left' ? -1.9 : 1.9, y: EYE, z: 6.8 });
 
-  /* Каждое упражнение: make(r, k, my) → {ev — касания, rest — что звучит после ответа, tr — полёт для схемы, src — где звучало}, k — номер верного ответа.
-     Верные ответы заранее перемешаны поровну, поэтому угадать по частоте нельзя. */
+  /* Each exercise: make(r, k, my) → {ev: contacts, rest: what sounds after the answer, tr: flight for the diagram, src: where the sound was}, k is the number of the correct answer.
+     The correct answers are shuffled evenly in advance, so nobody can guess from their frequency. */
   const hit = (r, x, z, vn, q, who) => ({ kind: 'hit', x, y: 0.9 + 0.4 * r(), z, vn: vn * (0.95 + 0.1 * r()), vt: 0, slip: 0.6, q, who });
   const LIST = {
     surface: { name: 'Пол, стекло или решётка', ask: 'Чего коснулся мяч?', opts: ['Пол', 'Стекло', 'Решётка'], why: ['Пол глухой и короткий: трава гасит звук.', 'Стекло звучит ниже и дольше: дрожит большая панель.', 'Решётка дребезжит, в ней больше верхних звуков.'],
@@ -17,7 +17,7 @@
     dir: { name: 'Откуда звук', ask: 'Где отскочил мяч?', opts: ['Спереди слева', 'Спереди справа', 'Сзади слева', 'Сзади справа'], phones: true, why: ['Ближнее ухо слышит громче, а звук спереди яснее.', 'Ближнее ухо слышит громче, а звук спереди яснее.', 'Звук сзади глуше: его заслоняет голова и ушная раковина.', 'Звук сзади глуше: его заслоняет голова и ушная раковина.'],
       make(r, k, my) { const d = 2.1 + 0.6 * r(), s = k % 2 ? 1 : -1; return { ev: [{ kind: 'floor', x: my.x + s * d, y: 0.03, z: my.z + (k < 2 ? -1 : 1) * (d - 0.1), vn: 6 + 2 * r(), vt: 7, slip: 1 }] }; } },
     foe: { name: 'Где соперник', ask: 'Откуда ударил соперник?', opts: ['Слева', 'По центру', 'Справа'], why: ['Левое ухо слышит удар раньше и громче.', 'Оба уха слышат удар одинаково.', 'Правое ухо слышит удар раньше и громче.'],
-      // ты в середине корта, соперник недалеко от сетки: между ответами по 20°. Близко он или далеко, по одному удару честно не узнать: разница всего 2,5 дБ.
+      // you are in the middle of the court, the opponent is near the net: 20° between the answers. Nobody can honestly tell from one hit whether they are near or far: the difference is only 2.5 dB.
       make(r, k) { const x = (k - 1) * (3.6 + 0.6 * r()) + (k === 1 ? 0.6 * (r() - 0.5) : 0), z = -2 - 1.6 * r(); return { home: { x: 0, y: EYE, z: 6.8 }, ev: [0, 1].map(i => ({ ...hit(r, x, z, 13.5, 1, 'o1'), t: i * 1.1 })) }; } },
     clean: { name: 'Чистый удар', ask: 'Ты попал центром ракетки?', opts: ['Да, центром', 'Нет, мимо центра'], why: ['Чистый удар звонкий и собранный.', 'Удар мимо центра глухой: ракетка проворачивается и гасит звук.'],
       make(r, k, my) { return { ev: [hit(r, my.x + (r() < 0.5 ? -0.7 : 0.7), my.z - 0.5, 14, k ? 0.06 + 0.1 * r() : 0.96, 'me')] }; } },
@@ -31,7 +31,7 @@
   };
   const ORDER = ['surface', 'force', 'dir', 'foe', 'clean', 'next'];
 
-  // Серия: SIZE вопросов, верные ответы поровну, подряд не больше двух одинаковых
+  // A series: SIZE questions, an equal share of each correct answer, and no more than two equal answers in a row
   function series(id, seed, side) {
     const T = LIST[id], n = T.opts.length, r = rng(seed); let A; do { A = Array.from({ length: SIZE }, (_, i) => [r(), i % n]).sort((a, b) => a[0] - b[0]).map(q => q[1]); } while (A.some((v, i) => i > 1 && v === A[i - 1] && v === A[i - 2]));
     return A.map((a, i) => { const my = me(side), q = T.make(r, a, my), at = q.home || my; const put = L => (L || []).map((e, j) => ({ t: 0, ...e, seed: seed + i * 101, nth: i * 3 + j, id: `ear:${i}:${e.kind}${j}` })); return { a, me: at, ev: put(q.ev), rest: put(q.rest).map(e => ({ ...e, id: e.id + 'r' })), tr: q.tr, end: q.end }; });
@@ -39,7 +39,7 @@
   root.EarsCore = { LIST, ORDER, SIZE, series, me };
   if (typeof module !== 'undefined' && module.exports) { module.exports = root.EarsCore; return; }
 
-  /* ---------- Экран ---------- */
+  /* ---------- Screen ---------- */
   root.Ears = function (app) {
     const $ = id => document.getElementById(id), I = root.Icons, put = (id, h) => I.html($(id), h), best = () => app.cfg.ears = app.cfg.ears || {}; let id = null, Q = [], i = 0, picked = null, marks = [], raf = 0, on = false, waiting = 0;
     const y = z => (z + 10.6) * 40, x = v => (v + 5.6) * 40, C = (p, c, r, more) => `<circle cx="${x(p.x).toFixed(1)}" cy="${y(p.z).toFixed(1)}" r="${r}" class="${c}"${more || ''}/>`;
@@ -57,7 +57,7 @@
       picked = null; const T = LIST[id]; court(); put('e-info', `<div class="qbar" role="img" aria-label="${$t('Вопрос {n} из {m}', { n: i + 1, m: SIZE })}">${Q.map((_, n) => `<i class="${n < marks.length ? marks[n] ? 'y' : 'n' : n === i ? 'c' : ''}"></i>`).join('')}</div><p class="muted">${$t(T.name)}</p><h2>${$t(T.ask)}</h2>${note()}<button class="line wide hear" data-hear>${I.play}<span>${$t('Послушать ещё раз')}</span> <kbd>${$t('Пробел')}</kbd></button><div class="opts">${T.opts.map((o, n) => `<button data-e="${n}"><b>${n + 1}</b><span>${$t(o)}<em></em></span><i class="ic"></i></button>`).join('')}</div><div id="e-why" role="status"></div>`);
       put('e-acts', `<button class="line wide" data-list>${$t('К упражнениям')}</button>`); $('e-info').parentNode.scrollTop = $('ears').scrollTop = 0; hear();
     }
-    // Слушатель стоит на своём месте и смотрит на сетку. Записи могут ещё загружаться: тогда ждём.
+    // The listener stands in their place and looks at the net. The recordings can still be loading: then we wait.
     function hear(all) {
       stop(); const q = Q[i]; if (!q || !app.cfg.sound) return; Sound.boot(); if (Sound.ready().length < 5 || !Sound.tuned() || Sound.ctx && Sound.ctx.state !== 'running') { if (++waiting < 60) raf = setTimeout(() => hear(all), 60); return; } waiting = 0; const head = { ...SoundSpace.FRONT, x: q.me.x, y: q.me.y, z: q.me.z }, t0 = Sound.ctx.currentTime + 0.12; Sound.listen(head);
       for (const e of all ? q.ev.concat(q.rest) : q.ev) voices.push(...(Sound.play(e.kind, { event: e, pos: { x: e.x, y: e.y, z: e.z }, head, at: t0 + e.t, bus: e.kind === 'hit' ? e.who === 'me' ? 'racketMe' : 'racketOther' : 'ball' }) || []));

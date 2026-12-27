@@ -1,10 +1,10 @@
-// Живой игрок в движении: раскадровка ударов и числа, которых не видно на снимке.
-// node moves.js папка|- [удар, …] [pa|me|o1|o2]. Папка сайта: SITE. Программа браузера: CHROME. Чистый WebGL без видеокарты: SOFT=1.
+// A living player in motion: a storyboard of the strokes and the numbers that a picture does not show.
+// node moves.js folder|- [stroke, …] [pa|me|o1|o2]. Site folder: SITE. Browser program: CHROME. Software WebGL without a graphics card: SOFT=1.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const [dir = '-', only = '', who = 'pa'] = process.argv.slice(2), root = path.resolve(process.env.SITE || path.join(__dirname, '../..')), TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = http.createServer((q, a) => { const f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html')); if (!f.startsWith(root + path.sep) || !fs.existsSync(f)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(a); });
-// [сторона удара (1 — форхенд), высота мяча, с лёта, откуда бежит x z]
+// [side of the stroke (1 is a forehand), ball height, volley, where the player runs from x z]
 const MOVES = { forehand: [1, 0.85, false, 0.6, 0.2], backhand: [-1, 0.85, false, -0.6, 0.2], low: [1, 0.3, false, 0.5, 0.3], lowback: [-1, 0.3, false, -0.5, 0.3], volley: [1, 1.2, true, 0.3, 0.2], backvolley: [-1, 1.2, true, -0.3, 0.2], smash: [1, 2.5, true, 0.2, -1], run: [1, 0.8, false, 3.5, 1.5] };
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); if (dir !== '-') fs.mkdirSync(dir, { recursive: true });
@@ -39,7 +39,7 @@ const MOVES = { forehand: [1, 0.85, false, 0.6, 0.2], backhand: [-1, 0.85, false
         f.hs = hs0; let u = ''; if (shoot) { const n = document.createElement('canvas'); n.width = 420 * 4; n.height = 1120; const x = n.getContext('2d'); shots.forEach((s, i) => x.drawImage(s, i % 4 * 420, i > 3 ? 560 : 0)); u = n.toDataURL('image/jpeg', 0.9); } return { out, where, u };
       }, [m, hs, dir !== '-' && hs > 0, who]);
       if (r.u) fs.writeFileSync(path.join(dir, name + '.jpg'), Buffer.from(r.u.split(',')[1], 'base64')); const o = r.out, w = r.where;
-      console.log(`${name.padEnd(10)} ${hs < 0 ? 'левша ' : 'правша'} хват ${(o.grip * 1000).toFixed(1)} мм | в ракетке ${(o.own * 1000).toFixed(0)} и ${(o.free * 1000).toFixed(0)} мм (${w.free}) | рука ${o.stretch.toFixed(2)} (${w.stretch}) | нога ${o.legs.toFixed(2)} (${w.legs}) | пол ${(o.floor * 1000).toFixed(0)} мм (${w.floor}) | скольжение ${o.slide.toFixed(2)} м/с (${w.slide}) | кисть ${o.bend.toFixed(0)}° (${w.bend}) | рывок ${o.jump.toFixed(0)}°/с (${w.jump})`);
+      console.log(`${name.padEnd(10)} ${hs < 0 ? 'left-handed ' : 'right-handed'} grip ${(o.grip * 1000).toFixed(1)} mm | inside the racket ${(o.own * 1000).toFixed(0)} and ${(o.free * 1000).toFixed(0)} mm (${w.free}) | arm ${o.stretch.toFixed(2)} (${w.stretch}) | leg ${o.legs.toFixed(2)} (${w.legs}) | floor ${(o.floor * 1000).toFixed(0)} mm (${w.floor}) | slide ${o.slide.toFixed(2)} m/s (${w.slide}) | wrist ${o.bend.toFixed(0)}° (${w.bend}) | jerk ${o.jump.toFixed(0)}°/s (${w.jump})`);
     }
   }
   await b.close(); server.close(); process.exitCode = bad ? 1 : 0;

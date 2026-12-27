@@ -1,5 +1,5 @@
-/* Двенадцать проверочных сценариев звука. Каждый раз одинаковые: одни и те же касания, места, записи. Касания считает физика игры.
-   Их играет tools/panel.html и проверяет tests/browser/scenarios.js. → {id, name, listen, head, events, moves, end} */
+/* Twelve test scenarios for the sound. They are the same each time: the same contacts, places, recordings. The game physics calculates the contacts.
+   tools/panel.html plays them and tests/browser/scenarios.js checks them. → {id, name, listen, head, events, moves, end} */
 (function (root) {
   'use strict';
   const node = typeof require !== 'undefined' && typeof document === 'undefined', P = root.Physics || (node ? require('../js/physics.js') : null), D = root.Drills || (node ? require('../js/drills.js') : null), E = root.SoundEvents || (node ? require('../js/sound-events.js') : null), M = root.Motion || (node ? require('../js/motion.js') : null), V = root.SoundMove || (node ? require('../js/sound-move.js') : null);
@@ -21,7 +21,7 @@
     ladder: ['Six hits, soft to hard', 'Each hit is louder and brighter, then one soft hit.', () => [6, 9, 13, 18, 24, 6].map((vn, i) => hit(i * 0.8, i % 2 ? v3(-1.5, 1.2, -6) : mine, vn, i % 2 ? 'o1' : 'me'))],
   };
   const ORDER = Object.keys(MAKE);
-  // Номера касаний и зерно — как в розыгрыше: от них зависит, какая запись прозвучит
+  // Contact numbers and the seed, as in a rally: they decide which recording plays
   function build(id) {
     const [name, listen, ball, move] = MAKE[id], nth = {}, prev = {}, events = ball().map((e, i) => { const q = { ...e, id: `${id}:${i}`, seed: SEED, nth: nth[e.kind] = (nth[e.kind] === undefined ? -1 : nth[e.kind]) + 1, prev: prev[e.kind] }; prev[e.kind] = q; return q; }), moves = move ? move() : [];
     return { id, name, listen, head: HEAD, events, moves, end: Math.max(...events.concat(moves).map(e => e.t)) + 0.8 };

@@ -1,11 +1,11 @@
-// Одни и те же ракурсы в одном и том же розыгрыше: снимки «до» и «после», время кадра на видеокарте.
-// node look.js папка [уровень графики, …] [club-night, …] [ракурс, …]. Папка сайта: SITE. Чистый WebGL без видеокарты: SOFT=1. Программа браузера: CHROME.
+// The same views in the same rally: pictures "before" and "after", frame time on the graphics card.
+// node look.js folder [graphics level, …] [club-night, …] [view, …]. Site folder: SITE. Software WebGL without a graphics card: SOFT=1. Browser program: CHROME.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const [dir, levels = 'high', places = 'club-night', only = ''] = process.argv.slice(2), root = path.resolve(process.env.SITE || path.join(__dirname, '../..')), W = +(process.env.W || 1920), H = +(process.env.H || 1080);
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = http.createServer((q, a) => { const f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html')); if (!f.startsWith(root + path.sep) || !fs.existsSync(f)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(a); });
-// Ракурс: вид игры или своя камера [откуда, куда, угол].
+// A view: a view of the game or a separate camera [from, to, angle].
 const VIEWS = {
   eyes: 'pano', back: 'back',
   court: [[0, 6.2, 17.5], [0, 0.4, -1], 48], turf: [[0.9, 0.42, 4.2], [-0.4, 0, 2.6], 50], glass: [[-1.6, 1.65, 6.2], [5, 1.5, 9.4], 62], net: [[2.6, 1.35, 2.4], [4.9, 0.6, -0.4], 48],
@@ -40,7 +40,7 @@ const VIEWS = {
       line.push(`${name} ${r.ms.toFixed(1)} (${r.p95.toFixed(1)})`); if (r.err) { bad++; console.log('WebGL', name, r.err); }
       if (dir !== '-') fs.writeFileSync(path.join(dir, `${spot}-${level}-${name}.jpg`), Buffer.from(r.u.split(',')[1], 'base64'));
     }
-    console.log(`${spot} ${level}, мс, медиана (95%): ${line.join(' | ')}`);
+    console.log(`${spot} ${level}, ms, median (95%): ${line.join(' | ')}`);
   }
   await b.close(); server.close(); process.exitCode = bad ? 1 : 0;
 })();

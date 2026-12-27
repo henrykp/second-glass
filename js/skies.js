@@ -1,4 +1,4 @@
-/* Сведения о снимках неба. Файл собран: node tools/skies.js. Сами снимки — js/sky/. Источники и лицензия (CC0) — THIRD_PARTY_NOTICES.md. */
+/* Data of the sky photos. Generated file: node tools/skies.js. The photos are in js/sky/. Sources and license (CC0): refer to THIRD_PARTY_NOTICES.md. */
 (function (root) {
   'use strict';
   root.SKIES = {

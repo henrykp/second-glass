@@ -1,5 +1,5 @@
-/* Логика квиза без интерфейса. Ошибочные вопросы возвращаются в конце, пока не будет верного ответа.
-   Память по каждому вопросу: вопрос с ошибкой уходит из повторения после двух верных ответов подряд. */
+/* The quiz logic without an interface. Questions with an error come back at the end until there is a correct answer.
+   The memory of each question: a question with an error leaves the revision after two correct answers in sequence. */
 (function (root) {
   'use strict';
   const NEED = 2;

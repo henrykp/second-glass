@@ -1,4 +1,4 @@
-// Проверка документов: правила ASD-STE100, которые можно проверить без словаря, и ссылки на файлы. node tools/docs.js [файлы]
+// Document check: the ASD-STE100 rules that do not need a dictionary, and the links to files. node tools/docs.js [files]
 'use strict';
 const fs = require('fs'), path = require('path');
 const SKIP = new Set(['node_modules', 'drafts', '_site', '.git', 'vendor', 'CODE_OF_CONDUCT.md']);
@@ -8,14 +8,15 @@ const WORDS = {
   should: 'must', shall: 'must', may: 'can', might: 'can', would: 'simple tense', ensure: 'make sure', utilize: 'use', perform: 'do', however: 'but', therefore: 'thus',
   via: 'through', please: 'delete it', etc: 'give the full list', allow: 'let', allows: 'lets', ought: 'must', whilst: 'while', upon: 'on', obtain: 'get', require: 'must have', requires: 'must have',
 };
-// слова на -ing, которые не форма глагола или входят в техническое название
+// words in -ing that are not a verb form or are part of a technical name
 const ING = new Set('during string setting settings meaning ring swing thing nothing bring spring loading naming recording timing operating'.split(' '));
 
 function check(file, text) {
   const out = [], say = (n, m) => out.push({ file, line: n + 1, m }), dir = path.dirname(file);
-  let code = false, note = false, para = [], from = 0;
+  let code = false, note = false, own = false, para = [], from = 0;
   const flush = () => { if (para.length) { const n = split(para.join(' ')).length; if (n > 6) say(from, `paragraph has ${n} sentences, the maximum is 6`); } para = []; };
   text.split('\n').forEach((raw, n) => {
+    if (/<!-- owner text: (start|end) -->/.test(raw)) { own = raw.includes('start'); flush(); return; } if (own) return;      // the words of the owner stay as they are
     if (/^\s*```/.test(raw)) { code = !code; flush(); return; } if (code) return;
     for (const m of raw.matchAll(/\]\(([^)\s]+)\)/g)) if (!/^(https?:|mailto:|#)/.test(m[1]) && !fs.existsSync(path.join(dir, m[1].split('#')[0]))) say(n, `link to a missing file: ${m[1]}`);
     if (raw.includes('<!--')) note = true; const s = raw.split('<!--').join(' ').split('-->').join(' '); if (raw.includes('-->')) note = false;
@@ -31,7 +32,7 @@ function check(file, text) {
     }
   }); flush(); return out;
 }
-// код, адреса и слова в кавычках не проверяются: это названия
+// code, addresses and quoted words are not checked: these are names
 const plain = s => s.replace(/`[^`]*`/g, 'X').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\S+/g, 'X').replace(/"[^"]*"|«[^»]*»/g, 'X').replace(/[*_]{1,2}(?=\S)|(?<=\S)[*_]{1,2}/g, '').replace(/^\s*([-*]|\d+\.|#+) (\[[ x]\] )?/, '');
 const split = s => s.split(/(?<=[.!?:])\s+/).filter(x => /\p{L}/u.test(x));
 

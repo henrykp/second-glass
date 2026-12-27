@@ -212,4 +212,4 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **npm installs only development tools.** The app has no build and no npm packages.
 - **The pipeline does tests on the same files that it releases.** Refer to [ci.md](ci.md).
 - **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.
-- **The app text, code comments and test names stay in Russian.** The Russian text is the translation key.
+- **Only the text that a user of the app sees stays in Russian.** It is the translation key. Comments, logs, error messages, test names and developer pages are in English. The owner decided this on 27 December 2026. ESLint finds Russian comments.

@@ -1,4 +1,4 @@
-// Измеряет записи из js/samples.js и js/samples-move.js для паспорта в js/sound-assets.js: длина, самая громкая полоса и время спада на 20 дБ. node tools/sound-takes.js
+// Measures the recordings from js/samples.js and js/samples-move.js for the passport in js/sound-assets.js: length, loudest band and time to fall by 20 dB. node tools/sound-takes.js
 'use strict';
 const B = { ...require('../js/samples.js'), ...require('../js/samples-move.js') }, A = require('../js/sound-assets.js'), BANDS = [125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000];
 function measure(s, SR = 44100) {

@@ -1,6 +1,6 @@
-/* Затенение в углах и под предметами: туда рассеянный свет почти не доходит.
-   Считается по глубине готового кадра в половинном размере, потом сглаживается с оглядкой на глубину, чтобы тень не вылезала за край предмета.
-   Работает и в панораме: точка экрана переводится в пространство камеры формулой, обратной проекции Панини (scene.js). */
+/* Shading in corners and under objects: almost no diffuse light gets there.
+   It is calculated from the depth of the finished frame at half size, then smoothed with a check of the depth, so that the shadow does not leak over the edge of an object.
+   It also works in the panorama: a screen point goes into camera space by the inverse of the Panini projection (scene.js). */
 (function (root) {
   'use strict';
   const T = root.THREE, K = { radius: 0.55, power: 1.15, bias: 0.018, far: 34, taps: 12 };
@@ -10,10 +10,10 @@
       if (P[0][3] > .5) { float w = P[3][2] / (z - P[2][2]), x = n.x / P[0][0]; return vec3(x, n.y / P[1][1], x * x * .25 - 1.) * w; }
       return vec3((n.x + P[2][0]) / P[0][0], (n.y + P[2][1]) / P[1][1], -1.) * (P[3][2] / (z + P[2][2]));
     }`;
-  const MAIN = `${HEAD} uniform vec4 k; // радиус, сила, порог, предел дальности
+  const MAIN = `${HEAD} uniform vec4 k; // radius, strength, threshold, distance limit
     void main() {
       ivec2 c = ivec2(gl_FragCoord.xy) * 2; vec3 p = spot(c); float l = length(p); if (l > k.w) { gl_FragColor = vec4(1., l, 0., 1.); return; }
-      // нормаль по соседям: с каждой стороны берётся тот, что ближе по глубине
+      // normal from the neighbours: on each side we take the one that is closer in depth
       vec3 a = spot(c + ivec2(1, 0)) - p, b = p - spot(c - ivec2(1, 0)), d = spot(c + ivec2(0, 1)) - p, e = p - spot(c - ivec2(0, 1));
       vec3 n = normalize(cross(dot(a, a) < dot(b, b) ? a : b, dot(d, d) < dot(e, e) ? d : e));
       float w = P[0][3] > .5 ? (length(p.xz) - p.z) * .5 : -p.z, r = min(k.x * P[1][1] / w * .5 * float(full.y), float(full.y) * .22), turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), s = 0.;

@@ -11,24 +11,59 @@ A web app in Russian, English and Spanish for a padel beginner. It has theory wi
 6. [docs/writing.md](docs/writing.md): the language rules for the documents.
 7. [CONTRIBUTING.md](CONTRIBUTING.md): the rules for code and texts.
 
+Read these documents when your task is about their subject:
+- [docs/graphics.md](docs/graphics.md): light, court, players, surroundings and the limits of the picture.
+- [docs/audio.md](docs/audio.md) and [docs/sounds.md](docs/sounds.md): the sound, and the sources of the recordings.
+- [docs/footwork.md](docs/footwork.md): the rules for the steps and their sources.
+- [docs/ci.md](docs/ci.md): the pipeline, the releases and the site.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): the licenses of pictures, models and recordings.
+
 ## Language
 - **Write all documentation in English and use ASD-STE100 Simplified Technical English.** This rule applies to all Markdown files, the GitHub templates and the release notes. Obey [docs/writing.md](docs/writing.md) and run `npm run lint:docs` after each change.
 - Legal texts keep their official words.
 - Answer the owner in the language of their message.
-- The source language of the interface is Russian. In Russian texts, write «падл».
+- **Write all internal text in English:** code comments, logs, error messages, test names, commits and developer pages. `npm run lint` finds Russian comments.
+- Only the text that a user of the app sees is Russian in the code. It is the translation key, so do not change it without its translations. In Russian texts, write «падл».
 
 ## Rules
 - Work in stages. After each stage, stop. Tell the owner what you verified and what you did not verify. Then wait for feedback.
 - Discuss large changes of the plan with the owner first.
 - Do not publish the app, commit or push without a request from the owner.
-- The repository is `henrykp/second-glass`. Make a branch and a pull request for each change. Do not push to `main`.
+- The repository is `henrykp/second-glass`. Make a branch from `origin/main` and a pull request for each change.
+- `main` is protected. A change must have a pull request and the status `Checks passed`. The owner merges it.
+- You can use a git worktree for parallel work. Run `npm ci` in each new worktree. Do not change the files in the worktree of a different session.
 - Theory and drills must give the same advice. If you change a score in `js/drills.js`, run `tests/theory.test.js`.
 - Write a new interface text in Russian as `$t('…')`. Add the translations to `js/lang/en.js` and `js/lang/es.js`. Then run `tests/lang.test.js`.
+- Some files in `js/` are the output of a script in `tools/`. Their first line gives its name. Change the script, not the file.
 - Use plain scripts without a build and without modules. A double click on `index.html` must open the app.
 - After each stage, update `docs/state.md`, `docs/roadmap.md` and `CHANGELOG.md`. Add new decisions to `docs/decisions.md`.
 
+## Visual Quality Standards
+<!-- owner text: start -->
+
+When realistic 3D assets are required, prioritize professionally authored,
+appropriately licensed assets over procedurally constructed approximations.
+
+Do not construct realistic human characters from spheres, capsules,
+cylinders, or other primitive geometry.
+
+Do not simulate material realism exclusively through colors, gradients,
+or random noise.
+
+Use real-world reference photography, high-quality PBR materials,
+rigged character models, and physically plausible lighting.
+
+If a suitable asset is unavailable, explicitly identify the missing
+asset, recommend acquisition sources and technical specifications,
+and prepare the integration pipeline.
+
+Always validate visual changes using actual rendered screenshots.
+
+Never claim photorealism without visual verification.
+<!-- owner text: end -->
+
 ## Commands
-- Start the server: `npm start`. Then open http://localhost:8123.
+- Start the server: `npm start`. Then open http://localhost:8123. If a different program uses the port, do not stop it. Use `python3 -m http.server 8124`.
 - Unit tests: `npm test`. Browser test: `npm run test:smoke`.
 - Code check: `npm run lint`. Document check: `npm run lint:docs`.
 - On the computer of the owner, Node.js is in `~/.nvm/versions/node/v24.14.1/bin/`.
