@@ -15,6 +15,7 @@ The work has seven phases. All of them are complete. The glass, the fence, the n
 - The sounds, by ear. This includes the new schedule and the mixer.
 - The sound by ear in Safari and on a phone. The automatic test in WebKit passes.
 - The translations. A native speaker did not read them.
+- The release pipeline on GitHub. We did tests of its script and its commands, but there is no release yet.
 
 ## Ideas without a decision
 - Move the progress between localhost and the artifact. The browser keeps separate scores for each address.
@@ -26,6 +27,7 @@ The work has seven phases. All of them are complete. The glass, the fence, the n
 - Replace the glass sound with a recording from a real padel court.
 
 ## Questions for the owner
+- Must the public site show each merge into `main`, as now, or only the releases?
 - Are the exercises for the ear useful? Which one is too easy or too difficult?
 - Is the "Focus" mode better for practice?
 - Can you record sounds on a padel court? The instructions are in [audio.md](audio.md).

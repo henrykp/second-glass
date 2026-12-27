@@ -211,5 +211,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The license is MIT.** It is short and compatible with three.js and the CC0 recordings. The developers selected it.
 - **npm installs only development tools.** The app has no build and no npm packages.
 - **The pipeline does tests on the same files that it releases.** Refer to [ci.md](ci.md).
+- **A release has one start and one approval.** The owner starts "Prepare release" and merges its pull request. The pipeline then makes the tag and the release. Refer to [ci.md](ci.md).
+- **The release pipeline uses no personal token.** A personal token has more permissions and an end date. Thus the workflow reports its checks as a commit status. GitHub does not count the jobs of a manual workflow for the rule of `main`.
+- **A new date in `CHANGELOG.md` starts the release.** The workflow compares the file before and after the merge. It does not use the title or the branch name of the pull request.
 - **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.
 - **The app text, code comments and test names stay in Russian.** The Russian text is the translation key.
