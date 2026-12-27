@@ -4,7 +4,8 @@
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'padel.v1', G = 9.81;
   const cfg = { hand: 'left', side: 'right', foeL: 'right', foeR: 'right', spin: 'mix', level: 'easy', place: 'club', night: false, courts: true, hear: 'court', ears: {}, sound: true, mode: 'pause', drill: 'serve', variant: { serve: 'mix', double: 'mix' }, stats: {}, slot: 0, days: {}, sets: {}, view: 'home' };
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) { Object.assign(cfg, o); if (o.ui !== 2) cfg.view = 'home'; } } catch (e) { /* storage can be blocked */ }
+  // tour: 0 the user did not complete the tour, 1 they completed or stopped it. Users from before the tour do not see it.
+  cfg.tour = 0; try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) { cfg.tour = 1; Object.assign(cfg, o); if (o.ui !== 2) cfg.view = 'home'; } } catch (e) { /* storage can be blocked */ }
   cfg.gfx = Gfx.read(cfg.gfx); cfg.ui = 2; delete cfg.hint; const SET = 10;
   // The level gives the hint about the ball and the tempo, see levels.js. cfg.mode is the tempo of the next rally; the rally in progress keeps its own in S.mode, because its pauses are already planned.
   { const v = Levels.read(cfg); cfg.level = v.level; cfg.own = v.own; cfg.mode = Levels.of(cfg.level, cfg.own).mode; }
@@ -546,6 +547,7 @@
   $('settings').addEventListener('change', e => { const n = e.target; if (n.id === 'set-sound') { cfg.sound = n.checked; Sound.set(cfg.sound); soundShow(); } else if (n.id === 'set-courts') { cfg.courts = n.checked; around(); } else if (n.name === 'hear') { cfg.hear = n.value; Sound.mode(cfg.hear); } else if (n.name === 'out') { cfg.out = n.value; Sound.out(cfg.out); Sound.boot(); Sound.play(...HEAR.ball); } else if (n.type === 'range') { Sound.boot(); if (n.id !== 'vol-around') sample(HEAR[n.id.slice(4)] || HEAR.racket); } else return; save(); });
   // form submission is blocked in the artifact, so a script closes the window and not method=dialog
   $('settings').addEventListener('click', e => { if (e.target.closest('.main')) closeSettings(); });
+  $('again-tour').addEventListener('click', () => { closeSettings(); tour.start(); });
   $('settings').addEventListener('submit', e => { e.preventDefault(); closeSettings(); });
   $('settings').addEventListener('close', () => {
     $('scrim').hidden = true; $('rail').inert = $('main').inert = false; if (byKey) $('gear').focus();
@@ -560,7 +562,7 @@
   const titles = () => { document.title = { home: $t('Карта навыков'), theory: $t('Теория'), play: $t('Корт') }[tab] + ', ' + 'Second Glass'; };
   /* The language changes in place: the rally, the quiz and the set continue. */
   function setLang(l) {
-    cfg.lang = l; save(); I18n.use(l); words(); if (S && S.told && S.rev) S.rev = S.told(); wake(); panel(); if (tab === 'home') home(); theory.words(); ears.words();
+    cfg.lang = l; save(); I18n.use(l); words(); if (S && S.told && S.rev) S.rev = S.told(); wake(); panel(); if (tab === 'home') home(); theory.words(); ears.words(); tour.words();
   }
   const pairName = p => `${$t(AIDS[p.aid].name)}, ${$t(MODES[p.mode].name).toLowerCase()}`, pairText = p => `${$t(AIDS[p.aid].text)} ${$t(MODES[p.mode].text)}`, levelName = () => $t(LEVELS[cfg.level].name);
   const levelOpts = () => Levels.ORDER.map(k => `<option value="${k}"${cfg.level === k ? ' selected' : ''}>${$t(LEVELS[k].name)}: ${pairName(Levels.of(k, cfg.own)).toLowerCase()}</option>`).join('');
@@ -609,6 +611,7 @@
     if (v !== 'play') $(v).scrollTop = 0; titles();
   }
   const theory = Theory({ cfg, play: (drill, variant) => { cfg.drill = drill; cfg.variant[drill] = variant; save(); newRally(); setView('play'); } });
+  const tour = Tour({ view: () => tab, S: () => S, label: () => !chip.hidden, go: setView, say, done: () => { cfg.tour = 1; save(); } });
   const ears = Ears({ cfg, save, sound: () => { cfg.sound = true; Sound.set(true); save(); Sound.boot(); } });
   function fail(h, p, again) { const l = $('load'); l.className = 'fail'; l.hidden = false; l.innerHTML = `<p>${h}</p><p>${p}</p>${again ? `<button class="main" onclick="location.reload()">${$t('Обновить страницу')}</button>` : ''}`; if (!l.isConnected) $('stage').append(l); }
 
@@ -625,11 +628,13 @@
     let ghost = false; world.warm.poses = [[() => { ghost = fig.me.clear; fig.me.ghost(true); }, () => fig.me.ghost(ghost)]];      // both looks of the player are prepared in advance so that the first pause does not stutter
     world.warm.onBusy = on => { clearTimeout(slow); if (on) slow = setTimeout(() => $('stage').setAttribute('aria-busy', 'true'), 350); else $('stage').removeAttribute('aria-busy'); };
     world.warm.change(() => { if (world.gfx) world.gfx.use(Gfx.effects(cfg.gfx)); if ($('settings').open) gfxShow(); }, plan()).then(() => {
-      world.render(); raf = requestAnimationFrame(frame); const l = $('load'); l.classList.add('off'); setTimeout(() => { if (l.className === 'off') l.hidden = true; }, 450); world.ready().then(Sound.load);      // the sounds wait until the picture is loaded
+      world.render(); raf = requestAnimationFrame(frame); const l = $('load'); l.classList.add('off'); setTimeout(() => { if (l.className === 'off') l.hidden = true; }, 450);
+      if (!cfg.tour && !navigator.webdriver) tour.start();      // a script that drives the browser is not a new user; the smoke test turns this off
+      world.ready().then(Sound.load);      // the sounds wait until the picture is loaded
     });
     document.fonts.load('800 84px "Sofia Sans Extra Condensed"', '123').then(() => { world.refont(); wake(); }, () => { /* a system font takes its place */ });
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); fail($t('Видеокарта отключилась'), $t('Прогресс сохранён. Обнови страницу, и корт вернётся.'), true); });
   };
   requestAnimationFrame(() => setTimeout(open));
-  window.__padel = { get moves() { return S.mv ? S.mv.L : []; }, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, setPart, toAim, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
+  window.__padel = { tour, get moves() { return S.mv ? S.mv.L : []; }, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, setPart, toAim, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
 })();

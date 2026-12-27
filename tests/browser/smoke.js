@@ -1,5 +1,5 @@
 // A quick test of the full app for the pipeline: an error in any step ends it with code 1.
-// node tests/browser/smoke.js [chromium|webkit]; the site folder is in SITE, the WebKit program is in WK
+// node tests/browser/smoke.js [chromium|webkit]; the site folder is in SITE, the WebKit program is in WK; ONLY=words does only the steps with these words in their name (a regular expression)
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), pw = require('playwright');
 const br = process.argv[2] || 'chromium', root = path.resolve(process.env.SITE || path.join(__dirname, '../..'));
@@ -17,7 +17,7 @@ const err = [];
   const p = await (await b.newContext({ viewport: { width: 1280, height: 720 }, locale: 'ru-RU', reducedMotion: 'reduce' })).newPage();
   p.setDefaultTimeout(30000); p.on('pageerror', e => err.push(e.message)); p.on('console', m => m.type() === 'error' && err.push(m.text())); p.on('response', r => r.status() >= 400 && err.push(`${r.status()} ${r.url()}`));
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' }));
-  const step = async (name, f) => { const t = Date.now(), r = await f(); assert.deepEqual(err, [], name); console.log(`✔ ${br}: ${name}${r ? ', ' + r : ''} (${Date.now() - t} ms)`); };
+  const only = new RegExp(process.env.ONLY || ''), step = async (name, f) => { if (!only.test(name) && !/^opens/.test(name)) return; const t = Date.now(), r = await f(); assert.deepEqual(err, [], name); console.log(`✔ ${br}: ${name}${r ? ', ' + r : ''} (${Date.now() - t} ms)`); };
 
   await step('opens in English in a Russian browser', async () => { await p.goto(url); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy)); assert.equal(await p.evaluate(() => I18n.lang), 'en'); });
   await step('one click changes a setting', async () => {
@@ -94,6 +94,33 @@ const err = [];
       return o;
     });
     assert.equal(r.length, 10); for (const [d, m, st, total] of r) assert.ok(st === 'review' && total >= 0 && total <= 100, `${d} ${m}: ${st}, ${total}`); return `${r.length} rallies`;
+  });
+  await step('has a level for each hint and tempo, and changes the hint in the middle of a rally', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, was = [A.cfg.level, A.cfg.drill], o = {}; W.render = () => {}; A.cfg.drill = 'serve'; const set = k => document.querySelector(`#levels [data-level=${k}]`).click(), see = () => { A.draw(1 / 60); return [W.path1.visible, W.arrow.visible, W.curl.visible, !document.querySelector('#ball').hidden].map(Number).join(''); };
+      A.setView('play'); A.stop(); A.newRally(); set('hard'); for (const k of Levels.ORDER) { A.newRally(); set(k); A.newRally(77, 'wall'); A.start(); for (let i = 0; i < 900 && A.S.st !== 'freezeA' && A.S.t < 0.5; i++) A.step(1 / 60); o[k] = [A.S.st, A.S.mode, see()].join(' '); }
+      A.newRally(); set('easy'); A.newRally(77, 'wall'); A.start(); for (let i = 0; i < 900 && A.S.st !== 'freezeA'; i++) A.step(1 / 60); const s = A.S; set('real'); o.middle = [A.S === s, A.S.mode, A.cfg.mode, see()].join(' ');
+      A.newRally(); set(was[0]); A.cfg.drill = was[1]; A.newRally(); W.render = render; return o;
+    });
+    assert.deepEqual(r, { easy: 'freezeA pause 1011', medium: 'freezeA pause 0111', hard: 'freezeA pause 0000', extra: 'fly slow 0000', real: 'fly real 0000', own: 'fly slow 0111', middle: 'true pause real 0000' }); return Object.keys(r).length - 1 + ' levels';
+  });
+  await step('lets the user select the part of the court with keys, and goes one step back', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, key = code => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })), head = () => document.querySelector('#dock h2').textContent, o = []; W.render = () => {}; A.setView('play'); A.stop(); A.cfg.drill = 'double'; A.cfg.mode = 'pause'; A.newRally(194, 'sideBack'); document.activeElement.blur(); A.start();
+      for (let i = 0; i < 2000 && A.S.st !== 'freezeB'; i++) { if (A.S.st === 'freezeA') { A.chooseSpot(A.S.spots.findIndex(q => q.good)); A.choosePhase(A.S.r.best.phase); } A.step(1 / 60); }
+      const a = head(); key('Digit2'); const b = head(); for (let i = 1; i <= 6; i++) { key('Digit' + i); A.draw(1 / 60); o.push(Drills.partOf(A.S.target) === i - 1 && W.part.visible && document.querySelector(`[data-part="${i - 1}"]`).getAttribute('aria-pressed') === 'true'); }
+      key('Backspace'); const c = head(); key('Space'); key('KeyA'); const t = { ...A.S.target }; key('Space'); for (let i = 0; i < 2000 && A.S.st !== 'review'; i++) A.step(1 / 60); const end = [A.S.st, A.S.shot, A.S.target.x === t.x, Drills.partOf(A.S.target)];
+      A.cfg.mode = 'real'; A.newRally(194, 'sideBack'); A.start(); for (let i = 0; i < 400 && A.S.t < 0.4; i++) A.step(1 / 60); key('KeyC'); A.draw(1 / 60); const live = [Drills.partOf(A.S.target), W.part.visible]; A.cfg.mode = 'pause'; A.newRally(); W.render = render; return { steps: a !== b && a === c, o, end, live };
+    });
+    assert.deepEqual(r, { steps: true, o: Array(6).fill(true), end: ['review', 'low', true, 0], live: [5, true] });
+  });
+  await step('shows the tour to a new user one time, through a real rally, and stops it with one key', async () => {
+    const c = await b.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }), q = await c.newPage(); q.on('pageerror', e => err.push(e.message)); await q.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' })); await q.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    const open = async () => { await q.goto(url); await q.waitForFunction(() => window.__padel && __padel.S && __padel.world && !__padel.world.warm.busy); }, at = s => q.waitForFunction(s => __padel.tour.step === s && !document.querySelector('#tour').hidden, s), seen = [], see = async (s, click) => { await at(s); seen.push(s); if (click) await q.click(click); };
+    await open(); await at('hello'); await q.evaluate(() => { const A = __padel, W = A.world; A.stop(); W.render = () => {}; window.__run = () => { for (let i = 0; i < 2000 && /pre|fly|out/.test(A.S.st); i++) A.step(1 / 60); A.draw(1 / 60); }; });
+    const nx = '#tour .main'; await see('hello', nx); await see('level', nx); await see('court', '#home .next .main'); await see('start'); await q.evaluate(() => { __padel.newRally(7, 'wall'); }); await q.click('#start [data-go]'); await see('watch'); await q.evaluate(() => __run()); await see('ball', nx); await see('spot'); await q.click(`[data-spot="${await q.evaluate(() => __padel.S.spots.findIndex(s => s.good))}"]`); await see('time'); await q.click(`[data-phase=${await q.evaluate(() => __padel.S.r.best.phase)}]`); await q.evaluate(() => __run()); await see('shot', '[data-shot="0"]'); await see('part', '[data-part="1"]'); await q.click('#dock [data-hit]'); await q.evaluate(() => __run()); await see('review', nx); await see('tools', nx); await see('end', nx);
+    assert.deepEqual(await q.evaluate(() => [__padel.tour.step, document.querySelector('#tour').hidden, JSON.parse(localStorage.getItem('padel.v1')).tour]), [null, true, 1]); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'the tour comes back');
+    await q.evaluate(() => __padel.stop()); await q.click('#gear'); await q.click('#again-tour'); await at('hello'); await q.keyboard.press('Escape'); assert.equal(await q.evaluate(() => __padel.tour.step), null); await q.evaluate(() => localStorage.setItem('padel.v1', '{"ui":2,"level":"easy"}')); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'a user from before the tour sees it'); await c.close(); return `${seen.length} steps`;
   });
   await step('keeps the elbows down in every backhand', async () => {
     const r = await p.evaluate(() => {
