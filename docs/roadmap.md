@@ -9,6 +9,9 @@ All six phases are complete. Refer to [graphics.md](graphics.md) for the results
 ## Realistic sound
 The work has seven phases. All of them are complete. The glass, the fence, the net and the steps need recordings from a padel court. Refer to [audio.md](audio.md).
 
+## Levels, target and tour
+The levels, the hints about the ball, the target parts and the tour are complete. Wait for feedback from the owner.
+
 ## Not verified
 - The artifact in the account of the owner. We compared file checksums and did tests in a similar sandbox.
 - The graphics effects in motion, on a mid-range graphics card and on a phone.
@@ -26,6 +29,9 @@ The work has seven phases. All of them are complete. The glass, the fence, the n
 - Replace the glass sound with a recording from a real padel court.
 
 ## Questions for the owner
+- Are the steps between the levels correct? Is the arrow in the medium level clear?
+- Do the six parts of the court give sufficient precision?
+- Is the tour too long?
 - Are the exercises for the ear useful? Which one is too easy or too difficult?
 - Is the "Focus" mode better for practice?
 - Can you record sounds on a padel court? The instructions are in [audio.md](audio.md).
