@@ -113,7 +113,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 ### Languages
 - **The Russian text is the source and the translation key.** If there is no translation, the screen shows Russian and `tests/lang.test.js` fails.
 - **The language changes without a new page load.** The rally, the review and the quiz continue.
-- **First language.** The app uses the saved language, then the browser language, then English.
+- **English is the default language.** The owner decided this on 27 December 2026. The app does not use the browser language. A person who used the app before keeps their saved language.
 - **The language button is on all screens.** Each language name is in its own language.
 - **Terms.** Spanish uses the words of Spain (pared, resto, globo, reja). English is British.
 

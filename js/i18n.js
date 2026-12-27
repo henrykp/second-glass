@@ -9,12 +9,11 @@
   // Слово при числе. Русский: «мяч|мяча|мячей», остальные языки: «ball|balls».
   function $n(n, key) { const f = look(key).split('|'); return lang === 'ru' ? n % 10 === 1 && n % 100 !== 11 ? f[0] : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? f[1] : f[2] : n === 1 ? f[0] : f[1]; }
   const num = (v, d) => { const s = v.toFixed(d); return lang === 'en' ? s : s.replace('.', ','); };
-  // Уже выбранный язык важнее всего. Кто пользовался тренажёром до появления языков, остаётся на русском, новому человеку подходит язык браузера.
+  // Первый язык — английский, какой бы ни был у браузера. Кто уже выбирал язык или пользовался тренажёром, остаётся на своём.
   function first() {
-    let c = null; try { c = JSON.parse(localStorage.getItem('padel.v1')); } catch (e) { /* хранилище может быть закрыто */ } if (c) return LANGS[c.lang] ? c.lang : 'ru';
-    for (const l of root.navigator && navigator.languages || []) { const k = l.slice(0, 2).toLowerCase(); if (LANGS[k]) return k; if (/^(uk|be|kk)$/.test(k)) return 'ru'; } return 'en';
+    let c = null; try { c = JSON.parse(root.localStorage.getItem('padel.v1')); } catch (e) { /* хранилище может быть закрыто */ } return c && LANGS[c.lang] ? c.lang : 'en';
   }
-  function use(l) { lang = LANGS[l] ? l : 'ru'; if (root.document) document.documentElement.lang = lang; if (root.Topics) root.Topics.use(lang); }
+  function use(l) { lang = LANGS[l] ? l : 'en'; if (root.document) document.documentElement.lang = lang; if (root.Topics) root.Topics.use(lang); }
 
   /* Тексты, записанные прямо в index.html: запоминаем русский оригинал и подставляем перевод. */
   let nodes = null;
