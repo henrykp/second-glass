@@ -1,0 +1,442 @@
+/* Розыгрыши и оценка решений. Всё считается по физике из physics.js:
+   где удобно встать, когда бить, что даст каждый удар. Готовых «правильных ответов» здесь нет. */
+(function (root) {
+  'use strict';
+  const P = root.Physics || require('./physics.js');
+  const { COURT, BALL } = P;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const bell = (v, mid, w) => Math.exp(-((v - mid) ** 2) / (2 * w * w));
+
+  function rng(seed) {                       // mulberry32: розыгрыш можно повторить по номеру
+    let a = seed >>> 0;
+    const f = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    f.in = (lo, hi) => lo + (hi - lo) * f();
+    f.gauss = () => Math.sqrt(-2 * Math.log(1 - f())) * Math.cos(2 * Math.PI * f());
+    return f;
+  }
+
+  /* ---------- Передвижение ---------- */
+  const RUN = { v: 4.4, a: 9 };
+  function makePath(from, to, t0, v0, run) {
+    const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz);
+    const R = run || { v: RUN.v - (d ? 1.0 * Math.max(0, dz / d) : 0), a: RUN.a };   // от сетки спиной вперёд медленнее
+    v0 = Math.min(v0 || 0, R.v);
+    const ta = (R.v - v0) / R.a, sa = v0 * ta + R.a * ta * ta / 2;
+    const dur = d <= sa ? (-v0 + Math.sqrt(v0 * v0 + 2 * R.a * d)) / R.a : ta + (d - sa) / R.v;
+    return {
+      from, to, t0, end: t0 + dur,
+      pos(t, o) { const u = t <= t0 ? 0 : t - t0 >= dur ? dur : t - t0, s = u <= ta ? v0 * u + R.a * u * u / 2 : sa + (u - ta) * R.v, k = d ? (s < d ? s / d : 1) : 1; o.x = from.x + dx * k; o.z = from.z + dz * k; },
+      at(t) {
+        const u = clamp(t - t0, 0, dur), s = u <= ta ? v0 * u + R.a * u * u / 2 : sa + (u - ta) * R.v, k = d ? Math.min(1, s / d) : 1;
+        return { x: from.x + dx * k, z: from.z + dz * k, v: u > 0 && u < dur ? Math.min(R.v, v0 + R.a * u) : 0, dx: d ? dx / d : 0, dz: d ? dz / d : 0 };
+      },
+    };
+  }
+
+  /* ---------- Насколько удобно ударить по мячу ---------- */
+  const REACH = 1.5, OVER = 1.65;            // выше OVER бьём сверху
+  // handSide: −1 ракетка слева (левша), +1 справа. late: сколько секунд не хватило, чтобы остановиться. air: с лёта.
+  function contactQuality(b, p, handSide, late, air) {
+    const lat = b.x - p.x, front = p.z - b.z, d = Math.hypot(lat, front), over = b.y > OVER;
+    if (d > REACH || b.y > 2.8 || b.y < 0.06 || b.z < 0.08) return null;
+    const own = lat * handSide, fh = over || own >= 0;
+    const q = over ? {
+      side: own > 0.3 ? bell(own, 0.3, 0.45) : bell(own, 0.3, 0.32),
+      front: bell(front, 0.35, 0.4),
+      height: bell(b.y, 2.3, b.y < 2.3 ? 0.42 : 0.3),
+    } : {
+      side: bell(Math.abs(lat), 0.72, Math.abs(lat) < 0.72 ? 0.36 : 0.42),
+      front: bell(front, 0.3, front < 0.3 ? 0.42 : 0.5),
+      height: air ? bell(b.y, 1.2, b.y < 1.2 ? 0.5 : 0.45) : b.y < 0.85 ? bell(b.y, 0.85, 0.36) : bell(b.y, 0.95, 0.5),
+    };
+    q.speed = 1 / (1 + (Math.hypot(b.vx, b.vz) / (air ? 24 : 17)) ** 3);
+    q.still = late > 0 ? Math.max(0.25, 1 - late * 2.6) : 1;
+    q.room = clamp(0.35 + (COURT.halfL - b.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfL - p.z) / 1.75, 0.35, 1)
+      * clamp(0.35 + (COURT.halfW - Math.abs(p.x)) / 2, 0.5, 1) * clamp(0.3 + (COURT.halfW - Math.abs(b.x)) / 1.1, 0.3, 1);
+    if (air && !over) q.drop = bell(b.vy / (Math.hypot(b.vx, b.vy, b.vz) || 1), 0, 0.62);   // круто падающий мяч сбоку почти не поймать
+    q.net = clamp(0.5 + (p.z - 0.6) / 3, 0.5, 1);   // вплотную к сетке нет времени и легко перекинуть свечой
+    q.hand = fh ? 1 : 0.95;
+    let v = 1; for (const k in q) v *= q[k];
+    return { q: v, parts: q, fh, d };
+  }
+
+  /* Тело тоже преграда: мяч, который летит сквозь игрока, после этого не взять, а пролетевший вплотную мешает замаху.
+     near[i] — насколько близко мяч подходил к корпусу к моменту i/90, block — когда он попал в игрока. */
+  const place = (path, t, o) => { if (path.pos) path.pos(t, o); else { const p = path.at(t); o.x = p.x; o.z = p.z; } return o; }, tmp = { x: 0, z: 0 };
+  function clearance(tr, path) {
+    if (path.near && path.near.tr === tr) return path.near;
+    if (!tr.s90) { const n = Math.ceil(tr.dur * 90) + 1, s = tr.s90 = new Float32Array(n * 3), b = {}; for (let i = 0; i < n; i++) { P.at(tr, i / 90, b); s[i * 3] = b.x; s[i * 3 + 1] = b.y; s[i * 3 + 2] = b.z; } }
+    const s = tr.s90, n = s.length / 3, min = new Float32Array(n); let m = 81, block = 1e9;
+    for (let i = 0; i < n; i++) {
+      if (s[i * 3 + 1] < 1.8 && s[i * 3 + 2] > 0) { place(path, i / 90, tmp); const dx = s[i * 3] - tmp.x, dz = s[i * 3 + 2] - tmp.z, d = dx * dx + dz * dz; if (d < m) m = d; if (d < 0.1156 && block > 1e8) block = i / 90; }
+      min[i] = m;
+    }
+    for (let i = 0; i < n; i++) min[i] = Math.sqrt(min[i]);
+    return path.near = { tr, min, block };
+  }
+
+  /* Положения мяча от t0 с шагом 1/90 с и потолок качества top: сколько максимум можно получить в этот миг, где бы ты ни стоял.
+     Миги, где потолок не выше уже найденного, пропускаем: ответ тот же, а перебор короче в десятки раз. */
+  function samples(tr, t0, t1, tf) {
+    const all = tr.grid = tr.grid || new Map(), key = t0; let g = all.get(key); if (g && g.t1 >= t1) return g;
+    const n = Math.max(0, Math.floor((t1 - t0) * 90 + 1e-4) + 2), b = [], top = new Float64Array(n), ts = new Float64Array(n);
+    for (let i = 0, t = t0; i < n; i++, t += 1 / 90) {
+      const q = P.at(tr, t, {}), over = q.y > OVER, air = t < tf; ts[i] = t; b.push(q);
+      if (q.y > 2.8 || q.y < 0.06 || q.z < 0.08) continue;
+      const hgt = over ? bell(q.y, 2.3, q.y < 2.3 ? 0.42 : 0.3) : air ? bell(q.y, 1.2, q.y < 1.2 ? 0.5 : 0.45) : q.y < 0.85 ? bell(q.y, 0.85, 0.36) : bell(q.y, 0.95, 0.5);
+      top[i] = 1.000001 * hgt / (1 + (Math.hypot(q.vx, q.vz) / (air ? 24 : 17)) ** 3) * clamp(0.35 + (COURT.halfL - q.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfW - Math.abs(q.x)) / 1.1, 0.3, 1);
+    }
+    g = { t1, n, b, top, ts }; all.set(key, g); return g;
+  }
+
+  // Лучший момент для удара в отрезке [t0, t1], если игрок движется по path. Хуже min не нужен.
+  function bestContact(tr, t0, t1, path, handSide, min) {
+    if (tr.tf === undefined) { const f = tr.events.find(e => e.type === 'floor'); tr.tf = f ? f.t : 1e9; }
+    const g = samples(tr, t0, t1, tr.tf), R2 = REACH * REACH, p = { x: 0, z: 0 }; let best = null, near = null, low = min || 0, at = 0;
+    for (let i = 0; i < g.n; i++) {
+      const t = g.ts[i]; if (t > t1 + 1e-6 || near && t > near.block) break; if (g.top[i] <= low) continue;
+      const b = g.b[i]; place(path, t, p); const dx = b.x - p.x, dz = b.z - p.z; if (dx * dx + dz * dz > R2) continue;
+      if (!near) { near = clearance(tr, path); if (t > near.block) break; }
+      const c = contactQuality(b, p, handSide, path.end - t + 0.08, t < tr.tf); if (!c) continue;
+      const k = Math.min(near.min.length - 1, Math.floor((t - 0.12) * 90)); c.parts.body = k > 0 ? clamp(0.5 + (near.min[k] - 0.34) / 0.6, 0.5, 1) : 1; c.q *= c.parts.body;
+      if (c.q > low) { low = c.q; best = c; at = i; best.player = { x: p.x, z: p.z }; }
+    }
+    if (!best) return null; const b = g.b[at];
+    return { ...best, t: g.ts[at], ball: { x: b.x, y: b.y, z: b.z }, speed: Math.hypot(b.vx, b.vy, b.vz) };
+  }
+
+  /* ---------- Фазы: до отскока, до стекла, после первого, после второго ---------- */
+  const PHASES = ['air', 'floor', 'glass1', 'glass2'];
+  function phasesOf(tr) {
+    const ev = tr.events, f = ev.findIndex(e => e.type === 'floor'), out = {};
+    if (f < 0) return out;
+    out.air = [Math.max(0.1, ev[f].t * 0.3), ev[f].t - 0.02];
+    let t = ev[f].t, name = 'floor', n = 0;
+    for (let i = f + 1; i < ev.length; i++) {
+      out[name] = [t + 0.02, ev[i].t - 0.01]; t = ev[i].t;
+      if (ev[i].type === 'floor') return out;
+      n++; name = 'glass' + Math.min(2, n);
+    }
+    out[name] = [t + 0.02, tr.dur];
+    return out;
+  }
+
+  /* ---------- Удары игрока ---------- */
+  const SHOTS = {
+    lob:     { name: 'Свеча', T: 2.15, spin: -4, err: 1 },
+    low:     { name: 'Низкий мяч', clear: 0.2, max: 17, spin: -14, err: 0.8 },
+    drive:   { name: 'Драйв', clear: 0.25, max: 24, spin: 6, err: 1.4 },
+    deep:    { name: 'Воллей вглубь', clear: 0.2, max: 16, spin: -14, err: 0.8 },
+    short:   { name: 'Короткий воллей', clear: 0.18, max: 10, spin: -10, err: 1.2, base: 1.5 },
+    punch:   { name: 'Резкий воллей', clear: 0.15, max: 24, spin: 0, err: 1.3 },
+    bandeja: { name: 'Бандеха', clear: 0.25, max: 17, spin: -16, err: 0.75 },
+    vibora:  { name: 'Вибора', clear: 0.2, max: 22, spin: -10, side: 28, err: 1.1, base: 1.1 },
+    smash:   { name: 'Смэш', clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
+  };
+  // В каждом наборе слева направо: надёжный, средний, рискованный.
+  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'] };
+  const setFor = c => c.ball.y > OVER ? 'over' : c.phase === 'air' ? 'net' : 'ground';
+  function plainShot(id, from, target) {
+    const s = SHOTS[id], spin = P.spinFor(from, target, s.spin);
+    if (s.side) spin.y = s.side * 2 * Math.PI * (target.x > from.x ? 1 : -1) * -1;
+    const a = s.T ? P.aimTime(from, target, s.T, spin) : P.aimClear(from, target, s.clear, s.max, spin);
+    return { v: a.v, spin, speed: a.speed };
+  }
+  // Разброс: чем хуже контакт, тем сильнее гуляют направление, угол подъёма и скорость.
+  function withError(shot, id, q, r) {
+    const k = SHOTS[id].err, base = SHOTS[id].base || 0.8, bad = (1 - q) ** 1.4, deg = Math.PI / 180;
+    const el = r.gauss() * (base + 7 * bad) * k * deg, az = r.gauss() * (1.3 + 8 * bad) * k * deg, sp = 1 + r.gauss() * (0.02 + 0.13 * bad) * k - 0.05 * bad;
+    const { x, y, z } = shot.v, h = Math.hypot(x, z), e0 = Math.atan2(y, h) + el, a0 = Math.atan2(x, -z) + az, s = shot.speed * sp;
+    return { x: Math.sin(a0) * Math.cos(e0) * s, y: Math.sin(e0) * s, z: -Math.cos(a0) * Math.cos(e0) * s };
+  }
+
+  /* ---------- Что сделают соперники ---------- */
+  const OPP = { react: 0.32, v: 3.7, back: 3.0, reach: 0.95, top: 2.6 };
+  function judge(tr, opps, back) {           // opps: позиции в момент нашего удара; back: они защищаются у стекла
+    const f = tr.events.findIndex(e => e.type === 'floor'), first = tr.events[f];
+    const bad = tr.events.find((e, i) => i < (f < 0 ? 99 : f) && e.type !== 'netcord');
+    if (bad && bad.type === 'net' || !first || first.z > 0 && !bad) return { code: 'net', value: 0 };
+    if (bad) return { code: 'long', value: 0, where: bad.type };
+    const end = tr.events.slice(f + 1).find(e => e.type === 'floor' || e.type === 'out');
+    const wall = tr.events.slice(f + 1).find(e => e.type === 'back');
+    const last = end ? end.t : tr.dur, b = {};
+    let pick = null;
+    for (let t = OPP.react; t < last; t += 1 / 50) {
+      P.at(tr, t, b);
+      if (b.z > -0.35 || b.y > OPP.top || b.y < 0.12) continue;
+      for (let i = 0; i < opps.length; i++) {
+        const ox = b.x - opps[i].x, oz = b.z - opps[i].z, need = Math.sqrt(ox * ox + oz * oz) - OPP.reach, slack = (b.z < opps[i].z - 0.4 ? OPP.back : OPP.v) * (t - OPP.react) - need;
+        if (slack < 0) continue;
+        const r = back ? rateBack(b, t < first.t, slack) : rate(b, t < first.t, slack, wall && t > wall.t);
+        if (!pick || r.value < pick.value) pick = { ...r, i, t, x: b.x, y: b.y, z: b.z };
+      }
+    }
+    if (!pick) return { code: 'winner', value: 1, land: first };
+    return { code: pick.code, value: pick.value, hit: pick, land: first };
+  }
+  function rate(b, air, slack, glass) {
+    const far = -b.z, tight = slack < 0.25 ? 0.1 : 0;
+    if (air) {
+      if (far > 6.2) return { code: 'deepOver', value: 0.68 + tight };   // отброшены от сетки
+      if (b.y > 1.85) return far < 4.3 ? { code: 'smash', value: 0.1 + tight } : far < 5.6 ? { code: 'bandeja', value: 0.46 + tight } : { code: 'deepOver', value: 0.68 + tight };
+      if (b.y > 1.15) return { code: 'highVolley', value: (far < 5 ? 0.28 : 0.45) + tight };
+      if (b.y > 0.75) return { code: 'volley', value: 0.5 + tight };
+      return { code: 'lowVolley', value: 0.76 + tight };
+    }
+    if (glass) return far < 4.8 && b.y > 1.3 ? { code: 'easy', value: 0.35 } : { code: 'pushed', value: 0.72 };
+    if (far > 6) return { code: 'pushed', value: 0.86 };
+    if (b.y > 1.2) return { code: 'easy', value: 0.35 };
+    return { code: 'floorBall', value: 0.66 + tight };
+  }
+
+  // Соперник у заднего стекла: чем удобнее ему мяч, тем хуже для нас.
+  function rateBack(b, air, slack) {
+    const h = b.y < 0.85 ? bell(b.y, 0.85, 0.32) : bell(b.y, 0.95, 0.6), sp = 1 / (1 + (Math.hypot(b.vx, b.vz) / 13) ** 3), q = h * sp * clamp(0.35 + slack * 0.9, 0.35, 1);
+    if (-b.z < 4.6 && b.y > 0.95 && slack > 0.15) return { code: 'counter', value: 0.22 };
+    // Глубокий мяч держит соперника у стекла, мяч на середине корта пускает его вперёд.
+    const deep = clamp((-b.z - 5) / 3, 0, 1), v = clamp(0.96 - 0.46 * q + 0.24 * deep - 0.14, 0, 0.98); return { code: v < 0.6 ? 'comfort' : v < 0.78 ? 'defend' : 'trouble', value: v };
+  }
+
+  /* ---------- Генератор розыгрышей ---------- */
+  // Всё описано для игрока справа, для левой стороны x отражается.
+  const SERVES = {
+    wall:   { name: 'Подача в боковое стекло', x: [3.6, 4.5], z: [4.9, 6.4], T: [0.88, 1.05] },
+    body:   { name: 'Подача в корпус', x: [2.3, 3.2], z: [5.2, 6.5], T: [0.85, 1.0] },
+    centre: { name: 'Подача к центральной линии', x: [0.4, 1.1], z: [5.2, 6.5], T: [0.85, 1.0] },
+    weak:   { name: 'Мягкая короткая подача', x: [1.6, 3.4], z: [3.4, 4.8], T: [1.05, 1.25] },
+  };
+  /* Вращение подачи, об/с. top: >0 кручёная, <0 резаная. side: боковое, у правши уводит мяч влево от подающего, у левши вправо.
+     Измерений для падла нет: сила подобрана с оглядкой на теннис, где резаная подача у профессионалов около 37 об/с. */
+  const SPINS = {
+    flat:  { name: 'Почти без вращения', top: [-5, 3], side: [0, 0], w: 22 },
+    slice: { name: 'Резаная', top: [-22, -14], side: [3, 8], w: 26 },
+    cut:   { name: 'Сильно резаная', top: [-38, -30], side: [5, 11], w: 22 },
+    side:  { name: 'С сильным боковым', top: [-14, -8], side: [28, 38], w: 18 },
+    top:   { name: 'Кручёная', top: [18, 28], side: [0, 0], w: 12 },
+  };
+  const DOUBLES = {
+    sideBack: { name: 'Боковое, затем заднее стекло', x: [3.0, 4.1], z: [6.2, 7.6], T: [0.66, 0.95], walls: ['side', 'back'] },
+    backSide: { name: 'Заднее, затем боковое стекло', x: [2.5, 3.7], z: [7.4, 8.5], T: [0.66, 0.95], walls: ['back', 'side'] },
+    sideOnly: { name: 'Только боковое стекло', x: [3.6, 4.4], z: [4.0, 5.6], T: [0.85, 1.1], walls: ['side'] },
+  };
+  // pass: точка, через которую летит мяч (y — высота), иначе x/z — место первого отскока.
+  const NET = {
+    body:  { name: 'Мяч в корпус', pass: { x: [2.0, 2.8], y: [1.0, 1.45], z: [2.4, 2.8] }, T: [0.72, 0.86] },
+    feet:  { name: 'Мяч в ноги', x: [1.4, 3.3], z: [2.2, 3.4], T: [0.85, 1.05] },
+    wide:  { name: 'Обводка вдоль решётки', pass: { x: [3.6, 4.4], y: [0.75, 1.25], z: [2.4, 2.8] }, T: [0.74, 0.9] },
+    first: { name: 'Первый воллей на выходе', pass: { x: [1.4, 3.3], y: [0.65, 1.05], z: [4.3, 5.0] }, T: [0.8, 0.98], home: { x: 2.4, z: 5.6 } },
+  };
+  const OVERHEAD = {
+    short: { name: 'Короткая свеча', lob: true, x: [1.2, 3.6], z: [4.6, 6.0], T: [1.75, 2.0] },
+    mid:   { name: 'Средняя свеча', lob: true, x: [1.0, 3.6], z: [6.6, 7.9], T: [1.9, 2.2] },
+    deep:  { name: 'Свеча за спину', lob: true, x: [1.2, 3.6], z: [8.5, 9.3], T: [2.2, 2.5] },
+  };
+  const PAIR = {
+    centre: { name: 'Мяч по центру', pass: { x: [-0.7, 0.7], y: [0.85, 1.3], z: [2.5, 2.9] }, T: [0.85, 1.05] },
+    pulled: { name: 'Партнёра вытянули к решётке', pass: { x: [-4.4, -3.4], y: [0.8, 1.25], z: [2.5, 2.9] }, T: [0.84, 1.0], who: 'pa' },
+    lobPa:  { name: 'Свеча над партнёром', lob: true, x: [-3.6, -1.8], z: [7.2, 8.8], T: [2.0, 2.35], who: 'pa' },
+    cross:  { name: 'Свеча за партнёра у самой сетки', lob: true, x: [-1.7, -0.3], z: [7.4, 8.6], T: [1.6, 1.85], who: 'me', partner: { x: -3.6, z: 1.2 }, home: { x: 1.2, z: 4.8 } },
+    mine:   { name: 'Мяч в твою зону', pass: { x: [1.7, 3.2], y: [0.85, 1.35], z: [2.5, 2.9] }, T: [0.66, 0.82], who: 'me' },
+  };
+  const WEIGHTS = {
+    serve: { wall: 36, body: 24, centre: 23, weak: 17 }, double: { sideBack: 42, backSide: 38, sideOnly: 20 },
+    net: { body: 28, feet: 27, wide: 20, first: 25 }, over: { short: 30, mid: 42, deep: 28 }, pair: { centre: 26, pulled: 20, lobPa: 22, cross: 18, mine: 14 },
+  };
+  const DRILLS = {
+    serve:  { name: 'Приём подачи', variants: SERVES, home: { x: 2.9, z: 8.5 }, partner: { x: -2.5, z: 7.6 } },
+    double: { name: 'Два стекла', variants: DOUBLES, home: { x: 2.4, z: 8.2 }, partner: { x: -2.5, z: 8.0 } },
+    net:    { name: 'У сетки', variants: NET, home: { x: 2.4, z: 2.8 }, partner: { x: -2.4, z: 2.8 }, back: true },
+    over:   { name: 'Над головой', variants: OVERHEAD, home: { x: 2.4, z: 2.8 }, partner: { x: -2.4, z: 2.8 }, back: true },
+    pair:   { name: 'С партнёром', variants: PAIR, home: { x: 2.4, z: 2.8 }, partner: { x: -2.4, z: 2.8 }, back: true, pair: true },
+  };
+  const READ_T = 0.36;                       // столько длится чтение удара до решения
+
+  function pickVariant(kind, r) {
+    const w = WEIGHTS[kind], ks = Object.keys(w); let v = r() * ks.reduce((a, k) => a + w[k], 0);
+    for (const k of ks) if ((v -= w[k]) <= 0) return k;
+    return ks[0];
+  }
+
+  function pickSpin(r) { const ks = Object.keys(SPINS); let v = r() * ks.reduce((a, k) => a + SPINS[k].w, 0); for (const k of ks) if ((v -= SPINS[k].w) <= 0) return k; return ks[0]; }
+
+  function makeRally(kind, opt) {
+    const seed = opt.seed >>> 0, sx = opt.side === 'left' ? -1 : 1, handSide = opt.hand === 'left' ? -1 : 1, r = rng(seed), foe = x => (opt.foes && opt.foes[x < 0 ? 0 : 1]) === 'left' ? -1 : 1;     // foes: рука соперника слева и справа от тебя
+    const variant = opt.variant && opt.variant !== 'mix' ? opt.variant : pickVariant(kind, r), D = DRILLS[kind], V = D.variants[variant], rs = rng(seed ^ 0x5bd1e995), spinKind = kind === 'serve' && opt.spin ? opt.spin === 'mix' ? pickSpin(rs) : opt.spin : null, sp = SPINS[spinKind];
+    for (let n = 0; n < 400; n++) {
+      let from, spinR, opps, sideR = 0;
+      if (kind === 'serve') {
+        from = { x: sx * r.in(-2.1, -0.7), y: r.in(0.72, 0.92), z: -7.35 }; spinR = r.in(-20, -8);
+        if (sp) { spinR = rs.in(...sp.top); sideR = rs.in(...sp.side) * foe(from.x); }
+        opps = [{ x: from.x + 0.62 * foe(from.x), z: -7.45, to: { x: sx * -2.3, z: -3.5 }, v: 2.7, delay: 0.3 }, { x: sx * 2.3, z: -2.8 }];
+      } else if (D.back) {                    // соперники у заднего стекла
+        const o = r() < 0.5 ? -1 : 1; from = { x: o * r.in(1.2, 3.2), y: r.in(0.6, 0.95), z: r.in(-8.4, -7.2) }; spinR = V.lob ? r.in(-6, 0) : r.in(-6, 5);
+        opps = [{ x: from.x + 0.58 * foe(from.x), z: from.z - 0.3 }, { x: -o * 2.3, z: -7.8 }];
+      } else {
+        from = { x: sx * r.in(-3.0, -1.2), y: r.in(1.1, 1.8), z: r.in(-4, -2.7) }; spinR = r.in(-10, 2);
+        opps = [{ x: from.x + 0.58 * foe(from.x), z: from.z - 0.35 }, { x: sx * 2.2, z: -3.0 }];
+      }
+      const A = V.pass || V, target = { x: sx * r.in(...A.x), z: r.in(...A.z) }; if (V.pass) target.y = r.in(...A.y);
+      const T = r.in(...V.T), spin = P.spinFor(from, target, spinR); if (sideR) { const l = Math.hypot(target.x - from.x, target.z - from.z), k = sideR * 2 * Math.PI, g = -0.3 * k; spin.y = k; spin.x += (target.x - from.x) / l * g; spin.z += (target.z - from.z) / l * g; }       // ось чуть завалена вперёд, поэтому мяч и после отскока уходит в ту же сторону
+      const a = P.aimTime(from, target, T, spin);
+      if (a.netY < P.netHeight(0) + 0.12) continue;
+      const tr = P.simulate(from, a.v, spin), ev = tr.events;
+      if (ev[0].type !== 'floor' || ev.some(e => e.surf === 'mesh' || e.type === 'out')) continue;
+      if (D.back && ev[0].z > 9.6) continue;
+      const walls = ev.slice(1).filter(e => e.type !== 'floor').map(e => e.type);
+      if (V.walls && walls.join() !== V.walls.join()) continue;
+      if (variant === 'wall' && walls[0] !== 'side') continue;
+      const H = V.home || D.home, Q = V.partner || D.partner, home = { x: H.x * sx, z: H.z }, partner = { x: Q.x * sx, z: Q.z };
+      const ral = { spinKind, top: spinR, side: sideR, foes: [foe(from.x), foe(-from.x)], kind, seed, variant, name: V.name, sx, handSide, from, spin, v: a.v, speed: a.speed, target, tr, walls, phases: phasesOf(tr), opps, home, partner, serve: kind === 'serve', back: !!D.back, pair: !!D.pair, lob: !!V.lob, read: V.lob ? 0.7 : READ_T };
+      ral.byPhase = {}; ral.best = findBest(ral, home, handSide, D.pair ? 0 : sx, ral.byPhase);
+      if (D.pair) {                          // чей мяч: считаем, кому из двоих удобнее
+        if (V.who === 'me' && (!ral.best || ral.best.score < 0.4)) continue;
+        ral.paBest = findBest(ral, partner, 1, 0);
+        const me = ral.best ? ral.best.score : 0, pa = ral.paBest ? ral.paBest.score : 0; if (Math.max(me, pa) < 0.4) continue;
+        ral.who = Math.abs(me - pa) < 0.1 ? 'any' : me > pa ? 'me' : 'pa';
+        if (V.who && V.who !== ral.who) continue;
+      } else if (!ral.best || ral.best.q < (D.back ? 0.45 : 0.55)) continue;
+      if (V.walls && V.walls.length === 2 && ral.best.phase !== 'glass2') continue;   // упражнение именно про второе стекло
+      if (opt.phase && (!ral.best || ral.best.phase !== opt.phase)) continue;
+      return ral;
+    }
+    throw new Error('Не удалось построить розыгрыш ' + variant);
+  }
+
+  const allowed = (ral, ph) => ral.phases[ph] && !(ral.serve && ph === 'air');
+
+  // Ценность контакта: качество плюс позиция. У сетки каждый метр назад отдаёт соперникам атаку.
+  function worth(ral, c, z) { return c.q * share(ral, c.phase, z === undefined ? c.player.z : z); }
+  function share(ral, phase, z) {
+    const hold = ral.back ? clamp(1 - 0.1 * Math.max(0, z - 3.2), 0.4, 1) : 1;
+    // В защите мяч, который дойдёт до стекла, выгоднее пропустить: он замедлится и даст время.
+    const early = !ral.back && ral.walls.length && (phase === 'air' || phase === 'floor') ? 0.82 : 1;
+    return hold * early * (phase === 'air' && !ral.back ? 0.9 : 1);
+  }
+
+  // Перебираем точки корта и моменты удара. sx: на чьей половине по ширине искать, 0 — на всей.
+  function findBest(ral, home, handSide, sx, byPhase) {
+    let best = null;
+    const lo = sx > 0 ? -1.4 : -4.7, hi = sx < 0 ? 1.4 : 4.7, own = {};
+    const probe = (x, z) => {
+      const path = makePath(home, { x, z }, ral.read), cost = 1 - 0.012 * Math.hypot(x - home.x, z - home.z);
+      for (const ph of PHASES) {
+        if (!allowed(ral, ph)) continue;
+        const [a, b] = ral.phases[ph]; if (b <= a) continue;
+        const w = share(ral, ph, z) * cost, c = bestContact(ral.tr, a, b, path, handSide, own[ph] ? own[ph].score / w : 0); if (!c) continue;
+        c.phase = ph; const s = c.q * w, cand = { ...c, score: s, stand: { x, z } };
+        if (!own[ph] || s > own[ph].score) own[ph] = cand;
+        if (!best || s > best.score) best = cand;
+      }
+    };
+    for (let x = lo; x <= hi; x += 0.4) for (let z = 1.2; z <= 9.6; z += 0.4) probe(x, z);     // грубо
+    for (const c of Object.values(own).map(o => ({ ...o.stand }))) for (const dx of [-0.2, 0, 0.2]) for (const dz of [-0.2, 0, 0.2]) if ((dx || dz) && c.z + dz <= 9.6) probe(c.x + dx, c.z + dz);   // и точнее вокруг лучшего
+    if (byPhase) Object.assign(byPhase, own);
+    return best;
+  }
+
+  // Где стоять тому, кто не бьёт: на одной линии с бьющим, примерно в 3,8 м сбоку.
+  function cover(ral, hitter, nominal) {
+    const s = Math.abs(hitter.x) < 1.2 ? nominal : -Math.sign(hitter.x), x = hitter.x + s * 3.8;
+    return { x: s * clamp(s * x, 0.4, 3.3), z: clamp(hitter.z, 2.6, 7.6) };
+  }
+
+  // Лучшее, что можно сделать с выбранной точки: по каждой фазе и в целом.
+  function fromStand(ral, path) {
+    const out = {}; if (clearance(ral.tr, path).block < 1e8) out.body = true;
+    for (const ph of PHASES) {
+      if (!ral.phases[ph]) continue;
+      const [a, b] = ral.phases[ph]; if (b <= a) continue;
+      const c = bestContact(ral.tr, Math.max(a, path.t0), b, path, ral.handSide);
+      if (c) { c.phase = ph; out[ph] = c; if (allowed(ral, ph) && (!out.best || worth(ral, c) > worth(ral, out.best))) out.best = c; }
+    }
+    return out;
+  }
+  // Чего стоит место: то же, что fromStand().best, но без подробностей. Ниже floor точное значение не важно.
+  function standWorth(ral, path, floor) {
+    let v = 0; const z0 = path.to.z;
+    for (const ph of PHASES) {
+      if (!allowed(ral, ph)) continue; const [a, b] = ral.phases[ph]; if (b <= a) continue;
+      const c = bestContact(ral.tr, Math.max(a, path.t0), b, path, ral.handSide, Math.max(floor, v) / share(ral, ph, ral.back ? Math.min(z0, path.from.z) : z0)); if (c) { c.phase = ph; v = Math.max(v, worth(ral, c)); }
+    }
+    return v;
+  }
+  /* Три точки на выбор: лучшая и две правдоподобные, но заметно хуже. Порядок случайный.
+     В паре среди вариантов есть и место для удара, и место для страховки. */
+  function spots(ral) {
+    const r = rng(ral.seed ^ 0x51ed), far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), out = [];
+    const add = (p, good) => { if (p && out.every(o => far(o, p) >= 1.1)) { out.push({ x: p.x, z: p.z, good: !!good }); return true; } return false; };
+    const cov = ral.pair && ral.paBest ? cover(ral, ral.paBest.stand, ral.sx) : null, hit = ral.best && ral.best.stand;
+    if (ral.pair && ral.who === 'pa') { add(cov, true); if (hit && ral.best.score > 0.15) add(hit); } else { add(hit, true); if (cov) add(cov, ral.who === 'any'); }
+    const main = out[0], top = ral.pair && ral.who === 'pa' ? null : ral.best.score, ok = [];
+    for (let x = -4.4; x <= 4.4; x += 0.4) for (let z = 1.6; z <= 9.3; z += 0.45) {
+      if (!ral.pair && x * ral.sx < -1) continue;
+      const p = { x, z }, d = far(p, main), h = far(p, ral.home); if (d < 1.2 || d > 3.4 || h > 5) continue;
+      if (top) { const q = standWorth(ral, makePath(ral.home, p, ral.read), 0.08 * top) / top; if (q > 0.6) continue; p.w = q > 0.08 ? 1 : 0.35; } else { if (d < 1.7) continue; p.w = 1; }
+      ok.push(p);
+    }
+    if (far(ral.home, main) > 1.3 && (!top || ok.some(p => far(p, ral.home) < 0.6)) && r() < 0.5) add(ral.home);   // «остаться на месте» тоже частый соблазн
+    for (let n = 0; out.length < 3 && n < 300 && ok.length; n++) {
+      const p = ok[Math.floor(r() * ok.length)]; if (r() > p.w) continue;
+      const a = Math.atan2(p.x - main.x, p.z - main.z), same = n < 200 && out.slice(1).some(o => Math.cos(Math.atan2(o.x - main.x, o.z - main.z) - a) > 0.5);
+      if (!same) add(p);
+    }
+    for (const [dx, dz] of [[-1.8, 0], [1.8, 0], [0, -1.9], [0, 1.9], [-1.5, -1.5], [1.5, 1.5]]) if (out.length < 3) add({ x: clamp(main.x + dx, -4.4, 4.4), z: clamp(main.z + dz, 1.4, 9.3) });
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
+  }
+  function phaseAt(ral, t) { for (const ph of PHASES) { const w = ral.phases[ph]; if (w && t >= w[0] - 0.03 && t <= w[1] + 0.03) return ph; } return null; }
+
+  function oppsAt(ral, t) {
+    return ral.opps.map(o => o.to ? makePath(o, o.to, o.delay || 0, 0, { v: o.v, a: 6 }).at(t) : { x: o.x, z: o.z, v: 0, dx: 0, dz: 0 });
+  }
+
+  /* Где соперник встаёт для ответа. Мяч должен быть перед ним и сбоку, со стороны ракетки, а над головой чуть впереди.
+     Из подходящих мест берём ближайшее; если далеко, он стартует раньше и бежит быстрее, но не быстрее 6 м/с. h.t — время от нашего удара. */
+  function replyFrom(o, h, hs) {
+    const over = h.y > OVER, ways = over ? [[0.26, 0.2, true]] : [[0.58, 0.34, true], [-0.56, 0.36, false]]; let best = null;
+    for (const [side, front, fh] of ways) { const x = clamp(h.x + side * hs, -4.65, 4.65), z = clamp(h.z - front, -9.6, -0.5), d = Math.hypot(x - o.x, z - o.z) + (fh ? 0 : 0.35); if (!best || d < best.d) best = { x, z, fh, d }; }
+    const d = Math.hypot(best.x - o.x, best.z - o.z), wait = Math.min(0.3, Math.max(0.08, h.t - 0.1 - d / 3.6 - 0.15)), T = Math.max(0.1, h.t - 0.04 - wait), a = 24, q = a * a * T * T - 2 * a * d;
+    return { x: best.x, z: best.z, fh: best.fh, wait, v: clamp(q > 0 ? a * T - Math.sqrt(q) : 6, 2.4, 6) };      // разгон входит во время пути
+  }
+
+  /* ---------- Ожидаемый результат удара ---------- */
+  const TRY = { maxFloor: 2, tmp: true };
+  function expected(ral, contact, id, target, n) {
+    const shot = plainShot(id, contact.ball, target), opps = oppsAt(ral, contact.t), r = rng(77);
+    let value = 0, inPlay = 0; const codes = {};
+    for (let i = 0; i < n; i++) {
+      const v = withError(shot, id, contact.q, r), j = judge(P.simulate(contact.ball, v, shot.spin, TRY), opps, ral.back);
+      value += j.value; if (j.value > 0) inPlay++; codes[j.code] = (codes[j.code] || 0) + 1;
+    }
+    return { value: value / n, inPlay: inPlay / n, codes, id, target };
+  }
+  const AIMS = {
+    lob: [-4, -2, 0, 2, 4].map(x => ({ x, z: -8.4 })),
+    low: [-4, -2.4, 0, 2.4, 4].flatMap(x => [{ x, z: -3.6 }, { x, z: -5.2 }]),
+    drive: [-3.8, -2, 0, 2, 3.8].map(x => ({ x, z: -7 })),
+    deep: [-4, -2, 0, 2, 4].map(x => ({ x, z: -8 })),
+    short: [-4.2, -2.4, 2.4, 4.2].flatMap(x => [{ x, z: -2.8 }, { x, z: -4 }]),
+    punch: [-3.8, -2, 0, 2, 3.8].map(x => ({ x, z: -7 })),
+    bandeja: [-4, -2, 0, 2, 4].map(x => ({ x, z: -7.8 })),
+    vibora: [-4, -2, 0, 2, 4].map(x => ({ x, z: -7.4 })),
+    smash: [-3.8, 0, 3.8].flatMap(x => [{ x, z: -5 }, { x, z: -7 }]),
+  };
+  function shotOptions(ral, contact, n) { let o; for (o of shotSteps(ral, contact, n)); return o; }
+  // То же по частям: по одной цели за шаг. Так игра считает разбор заранее, пока мяч летит. Готовый ответ запоминается.
+  function* shotSteps(ral, contact, n) {
+    n = n || 24; const m = contact.opts = contact.opts || {}; if (m[n]) { yield m[n]; return; }
+    const res = {}, ids = SETS[setFor(contact)];
+    for (const id of ids) { const a = []; for (const t of AIMS[id]) { a.push(expected(ral, contact, id, t, n)); yield null; } res[id] = a.sort((x, y) => y.value - x.value)[0]; }
+    res.best = ids.map(k => res[k]).sort((a, b) => b.value - a.value)[0];
+    res.ids = ids; yield m[n] = res;
+  }
+  function hitBall(ral, contact, id, target, seed) {
+    const shot = plainShot(id, contact.ball, target), v = withError(shot, id, contact.q, rng(seed));
+    const tr = P.simulate(contact.ball, v, shot.spin, { maxFloor: 4 }), opps = oppsAt(ral, contact.t);
+    return { tr, result: judge(tr, opps, ral.back), opps, id, target };
+  }
+
+  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, setFor, OVER, cover, findBest, AIMS, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
+  root.Drills = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof self !== 'undefined' ? self : globalThis);

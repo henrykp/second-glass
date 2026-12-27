@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Second Glass</title>
+<meta name="claude:search" content="Second Glass, тренажёр падла: трёхмерный корт со стёклами на весь экран, соперники и реальная физика отскоков. Игрок выбирает, куда встать, когда ударить, каким ударом и куда, затем смотрит разбор розыгрыша. Пять упражнений подходами по десять мячей, карта навыков на корте, 11 тем теории с анимированными схемами и квизами. Языки: русский, английский, испанский. Padel trainer, entrenador de pádel, спортивный симулятор.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Sofia+Sans+Extra+Condensed:wght@700;800;900&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/look.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+<nav id="rail" aria-label="Разделы">
+  <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 28V5h20v23"/><circle cx="16" cy="19" r="4.2"/></svg><b translate="no">Second Glass</b></div>
+  <div id="views">
+    <button data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM5 11h14M12 11v10"/></svg><span>Карта</span></button>
+    <button data-view="theory"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.6"/><path d="M8.5 16.5C15 15 10 7.500 18 6M14.500 4.500 18.500 5.800l-2 3.700"/></svg><span>Теория</span></button>
+    <button data-view="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 3.200c3.600 0 6 2.700 6 6.200 0 3.800-3 6.300-6.600 6.300-1.300 0-2.300.3-3.200 1.200L7.300 20.300a1.800 1.800 0 0 1-2.600-2.600l3.400-3.400c.9-.9 1.100-1.800 1.100-3.100 0-4.300 1.900-8 5.300-8z"/><path d="M13.500 8h.01M17 8h.01M13.500 11.500h.01M17 11.500h.01"/></svg><span>Корт</span></button>
+  </div>
+  <div id="tools">
+    <button id="lang" popovertarget="langs" aria-haspopup="menu" aria-expanded="false" title="Язык"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.700 4 5.700 4 9s-1 6.300-4 9c-3-2.700-4-5.700-4-9s1-6.300 4-9z"/></svg><span data-keep>Русский</span></button>
+    <button id="place" popovertarget="places" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 20.500h19M4.500 20.500l5.200-7 3.600 4.500 2.300-2.800 4 5.300"/><g class="i-day"><circle cx="16.500" cy="7" r="2.700"/><path d="M16.500 1.300v.9M16.500 11.800v.9M10.800 7h.9M21.300 7h.9M12.500 3l.6.6M19.900 10.400l.6.6M20.500 3l-.6.6M13.100 10.400l-.6.6"/></g><path class="i-night" d="M19.800 8.900A5.200 5.200 0 1 1 15 2.300a4.100 4.100 0 0 0 4.800 6.600z"/></svg><span></span></button>
+    <button id="level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 18.500C5.500 6 13.500 3.500 17.800 13.500" stroke-dasharray=".1 3.700" stroke-linecap="round" stroke-width="2.600"/><circle cx="19" cy="17.500" r="2.800"/><path class="i-hard" d="M4 3.500 20.500 20.500"/></svg><span></span></button>
+    <button id="eye"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="i-pano"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></g><g class="i-back"><circle cx="12" cy="6.500" r="3.300"/><path d="M5 20.500v-2.200c0-3.200 2.600-5.300 7-5.300s7 2.100 7 5.300v2.200"/></g></svg><span></span></button>
+    <button id="gear" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg><span>Настройки</span></button>
+  </div>
+</nav>
+<main id="main" tabindex="-1">
+  <section id="home" aria-label="Карта навыков" hidden></section>
+
+  <section id="theory" aria-label="Теория" hidden>
+    <nav id="topics" aria-label="Темы"></nav>
+    <div id="board">
+      <svg id="b-top" class="court" role="img" aria-label="Схема корта сверху"></svg>
+      <svg id="b-side" role="img" aria-label="Тот же розыгрыш сбоку: высота мяча"></svg>
+      <ul class="legend" aria-label="Цвета на схеме"><li class="k-me"><i></i>ты и твой удар</li><li class="k-pa"><i></i>партнёр</li><li class="k-opp"><i></i>соперники</li><li class="k-ball"><i class="ln"></i>полёт мяча</li></ul>
+      <p id="b-text" aria-live="polite"></p>
+      <div id="b-ctl"></div>
+    </div>
+    <aside class="sheet"><div id="t-info"></div><footer id="t-acts"></footer></aside>
+  </section>
+
+  <section id="app" aria-label="Корт">
+    <div id="stage">
+      <canvas id="view" aria-label="Корт от первого лица"></canvas>
+      <div id="hud"></div>
+      <div id="mapbox"><svg id="map" role="img" aria-label="Схема корта, цель можно выбрать кликом"></svg><p id="mapcap"></p></div>
+      <div id="dock"></div>
+      <div id="time"></div>
+      <div id="start"></div>
+      <aside id="sheet" class="sheet"><div id="info"></div><footer id="acts"></footer></aside>
+      <div id="load"><svg viewBox="0 0 120 220" aria-hidden="true"><path pathLength="1" d="M4 4h112v212H4zM4 40h112M4 180h112M60 40v140M4 110h112"/></svg><p>Размечаем корт</p></div>
+    </div>
+  </section>
+</main>
+<div id="langs" popover role="menu" aria-label="Язык" data-keep></div>
+<div id="places" popover role="menu" aria-label="Где играем"></div>
+<p id="live" class="sr" role="status" aria-live="polite"></p>
+<div id="scrim" hidden></div>
+<dialog id="settings" role="dialog" aria-modal="true" aria-labelledby="set-h">
+  <form>
+    <h2 id="set-h">Настройки</h2>
+    <fieldset><legend>Уровень</legend><div class="seg"><label><input type="radio" name="level" value="easy"><span>Лёгкий</span></label><label><input type="radio" name="level" value="hard"><span>Тяжёлый</span></label></div><small>На лёгком пунктир показывает, куда полетит мяч, а на подаче ещё и вращение</small></fieldset>
+    <fieldset><legend>Ракетка в руке</legend><div class="seg"><label><input type="radio" name="hand" value="left"><span>Левая</span></label><label><input type="radio" name="hand" value="right"><span>Правая</span></label></div></fieldset>
+    <fieldset><legend>Моя сторона корта</legend><div class="seg"><label><input type="radio" name="side" value="left"><span>Слева</span></label><label><input type="radio" name="side" value="right"><span>Справа</span></label></div></fieldset>
+    <fieldset><legend>Соперник слева от тебя</legend><div class="seg"><label><input type="radio" name="foeL" value="left"><span>Левша</span></label><label><input type="radio" name="foeL" value="right"><span>Правша</span></label></div></fieldset><fieldset><legend>Соперник справа от тебя</legend><div class="seg"><label><input type="radio" name="foeR" value="left"><span>Левша</span></label><label><input type="radio" name="foeR" value="right"><span>Правша</span></label></div></fieldset>
+    <fieldset><legend>Где играем</legend><div class="seg"><label><input type="radio" name="place" value="club"><span>Клуб</span></label><label><input type="radio" name="place" value="sea"><span>Море</span></label><label><input type="radio" name="place" value="roof"><span>Крыша</span></label><label><input type="radio" name="place" value="peaks"><span>Горы</span></label></div></fieldset>
+    <fieldset><legend>Время суток</legend><div class="seg"><label><input type="radio" name="time" value="day"><span>День</span></label><label><input type="radio" name="time" value="night"><span>Ночь</span></label></div><small>Днём светит солнце, ночью прожекторы</small></fieldset>
+    <fieldset><legend>Тема</legend><div class="seg"><label><input type="radio" name="theme" value="auto"><span>Как в системе</span></label><label><input type="radio" name="theme" value="light"><span>Светлая</span></label><label><input type="radio" name="theme" value="dark"><span>Тёмная</span></label></div></fieldset>
+    <label class="row" for="set-more"><span>Повышенный контраст<small class="for"></small></span><input type="checkbox" role="switch" id="set-more"></label>
+    <label class="row" for="set-calm"><span>Приглушённые цвета<small class="for"></small></span><input type="checkbox" role="switch" id="set-calm"></label>
+    <label class="row" for="set-sound"><span>Звук</span><input type="checkbox" role="switch" id="set-sound"></label>
+    <details><summary>Клавиши</summary><dl class="keys">
+      <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>выбрать вариант</dd></div>
+      <div><dt><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd></dt><dd>вид удара без паузы</dd></div>
+      <div><dt><kbd>Пробел</kbd></dt><dd>начать, ударить, дальше</dd></div>
+      <div><dt><kbd>Backspace</kbd></dt><dd>вернуться к выбору места</dd></div>
+      <div><dt><kbd>R</kbd></dt><dd>повторить розыгрыш</dd></div>
+      <div><dt><kbd>V</kbd></dt><dd>сменить вид</dd></div>
+      <div><dt><kbd>L</kbd></dt><dd>сменить уровень</dd></div>
+      <div><dt><kbd>N</kbd></dt><dd>день или ночь</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>выйти к списку упражнений</dd></div>
+    </dl></details>
+    <button type="button" class="main wide">Готово</button>
+  </form>
+</dialog>
+<script src="js/i18n.js"></script>
+<script src="js/lang/en.js"></script>
+<script src="js/lang/es.js"></script>
+<script>I18n.use(I18n.first()); I18n.page();</script>
+<script src="vendor/three.min.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/drills.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/figures.js"></script>
+<script src="js/places.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/map.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/board.js"></script>
+<script src="js/topics.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/theory.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/home.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
