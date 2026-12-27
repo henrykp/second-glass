@@ -18,7 +18,7 @@ function check(file, text) {
   text.split('\n').forEach((raw, n) => {
     if (/^\s*```/.test(raw)) { code = !code; flush(); return; } if (code) return;
     for (const m of raw.matchAll(/\]\(([^)\s]+)\)/g)) if (!/^(https?:|mailto:|#)/.test(m[1]) && !fs.existsSync(path.join(dir, m[1].split('#')[0]))) say(n, `link to a missing file: ${m[1]}`);
-    if (raw.includes('<!--')) note = true; const s = raw.replace(/<!--|-->/g, ''); if (raw.includes('-->')) note = false;
+    if (raw.includes('<!--')) note = true; const s = raw.split('<!--').join(' ').split('-->').join(' '); if (raw.includes('-->')) note = false;
     if (!note && /^\s*(#|\||[-*] |\d+\. |$)/.test(raw)) flush(); else { if (!para.length) from = n; para.push(plain(s)); }
     const steps = /^\s*\d+\. /.test(raw), cells = /^\s*\|/.test(s) ? s.replace(/\\\|/g, '/').split('|') : [s];
     for (const c of cells) for (const q of split(plain(c))) {
