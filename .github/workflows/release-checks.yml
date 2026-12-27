@@ -33,17 +33,15 @@ jobs:
           RESULT: ${{ needs.checks.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-  # The playground is on a different domain than the public site. Thus a candidate cannot damage the saved data of a player.
-  playground:
-    name: Deploy to the playground
-    needs: checks
+  # This job is quick and does not wait for the checks. Thus a problem with the secrets shows immediately.
+  cloudflare:
+    name: Cloudflare project
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: playground-${{ github.ref }}
-    environment:
-      name: playground
-      url: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+    timeout-minutes: 3
+    defaults:
+      run:
+        shell: bash
     env:
       PROJECT: second-glass
     steps:
@@ -63,8 +61,33 @@ jobs:
             code=$(call -X POST -H 'Content-Type: application/json' --data "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" "$projects")
           fi
           if [ "$code" != 200 ]; then
-            echo "::error title=Cloudflare refused the request::HTTP $code: $(jq -c '.errors' "$RUNNER_TEMP/answer.json" 2> /dev/null)"; exit 1
+            echo "::error title=Cloudflare refused the request::HTTP $code: $(jq -c '.errors' "$RUNNER_TEMP/answer.json" 2> /dev/null)"
+            # Find the cause. No message shows a secret.
+            api=https://api.cloudflare.com/client/v4
+            if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+              echo "::error title=Incorrect account ID::CLOUDFLARE_ACCOUNT_ID has ${#CLOUDFLARE_ACCOUNT_ID} characters. It must have 32 characters, 0-9 and a-f."
+            elif [ "$(call "$api/user/tokens/verify")" != 200 ] && [ "$(call "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")" != 200 ]; then
+              echo "::error title=Incorrect token::Cloudflare does not accept CLOUDFLARE_API_TOKEN. Make a new token and save it again."
+            elif [ "$(call "$api/accounts?per_page=50")" = 200 ] && ! jq -e 'any(.result[]; .id == env.CLOUDFLARE_ACCOUNT_ID)' "$RUNNER_TEMP/answer.json" > /dev/null; then
+              echo "::error title=Different account::The token is correct, but it has no access to the account in CLOUDFLARE_ACCOUNT_ID. Compare the account ID and the account of the token."
+            else
+              echo "::error title=No permission::The token is correct. It must have the permission Account, Cloudflare Pages, Edit."
+            fi
+            exit 1
           fi
+
+  # The playground is on a different domain than the public site. Thus a candidate cannot damage the saved data of a player.
+  playground:
+    name: Deploy to the playground
+    needs: [checks, cloudflare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: playground-${{ github.ref }}
+    environment:
+      name: playground
+      url: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+    steps:
       - name: Select the address
         id: address
         run: |
