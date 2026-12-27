@@ -9,6 +9,7 @@ Date of last change: 27 December 2026.
 - **Serve spin** (`SPINS` in `drills.js`): almost none, slice, heavy slice, heavy sidespin and topspin. The drill screen has the selection (`cfg.spin`). The swing of the server shows the spin (`cut` and `wipe` in `figures.js`). The review explains it (`spinNote` in `coach.js`).
 - **Markers.** The numbers are on their points. The "me" marker is a transparent circle. If a number covers the letter, the letter moves (`letter` in `js/map.js`). In the view from behind, your player is translucent during the position decision (`Rig.ghost`).
 - **Locations:** club, beach, rooftop and mountains, by day and by night. Use the `#place` button, the settings or the N key. On phones there is no button. The fields are `cfg.place` and `cfg.night`.
+- **Graphics:** the settings have the levels Basic, Balanced and High, and a switch for each effect. Balanced is the default. The field is `cfg.gfx`. Basic has no effects. Its picture is the same as before, but the floodlight panels now point at the court.
 - **Languages:** Russian, English and Spanish. The button with the globe is in the left menu.
 - **Levels.** The easy level shows the ball path, and the hard level does not. The switch is on the map, in the settings and on the court (`#level`, L key). The field is `cfg.level`.
 - **Settings window.** It does not use `showModal`. The theme attribute is `data-tone`, because `data-theme` belongs to the Claude page.
@@ -36,6 +37,11 @@ To update the artifact:
 | `js/motion.js` | Steps, body turns and split step. The app calculates them one time for each rally |
 | `js/figures.js` | Body and racket: one mesh with bones for each player, and the swing poses |
 | `js/scene.js` | Court, markers, panorama and sharpness |
+| `js/gfx.js` | Graphics effects: quality levels, sequence, slow computers and failures |
+| `js/gfx-materials.js` | PBR surfaces. The app makes the textures in code |
+| `js/gfx-reflect.js` | Mirror images in the glass walls |
+| `js/gfx-light.js` | Visible light from the floodlights and the sun |
+| `js/gfx-post.js` | Bloom, color correction and the output to the screen |
 | `js/map.js` | Court diagram from above (SVG) |
 | `js/board.js` | Animated diagram for the theory |
 | `js/topics.js` | Topic texts and questions |
@@ -93,6 +99,7 @@ The scripts in `tests/browser/` give more detail. Start the server first with `n
 | `lang.js en\|es\|ru [width] [height] [folder]` | Finds text without a translation and text that does not fit. It fails if it finds a problem |
 | `sound.js [folder]` | Contact force and volume. Writes wav files |
 | `places.js ui [chromium\|webkit]`, `places.js ball [place]` | Location menu, memory, and contrast between the ball and the background |
+| `gfx.js file.png '{"bloom":true}' [place] [day\|night] [pano\|back]` | Screenshot with the selected effects, frame time, and the difference from the picture without effects |
 | `labels.js back\|pano [folder]` | Positions of the numbers and the "me" marker |
 | `bench.js` | Calculation time and draw calls |
 | `flow.js`, `sheet.js` | Screenshots of all states |
@@ -110,6 +117,16 @@ We measured these values in a browser without a graphics card.
 | First view of the page | 1.0 s | 0.3 s |
 
 The new locations made a frame slower: 13–32% by day and 43–68% at night.
+
+The graphics effects also make a frame slower. These are the values for the rooftop at 1280 × 720:
+
+| Level | Day | Night |
+|---|---|---|
+| Basic | 98 ms | 111 ms |
+| Balanced | 270 ms | 290 ms |
+| High | 365 ms | 437 ms |
+
+A graphics card is much faster, but we did not measure one. If the computer is too slow, the app stops the effects one at a time (`SHED` in `gfx.js`). After that, it decreases the sharpness.
 
 These methods make the app fast:
 - Static items are in a small number of meshes.

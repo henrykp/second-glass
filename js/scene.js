@@ -47,10 +47,11 @@
       // Днём тени даёт солнце, ночью прожекторы с двух сторон.
       this.suns = [0, 1].map(i => { const s = new T.DirectionalLight('#fff', 1); s.castShadow = true; s.shadow.mapSize.setScalar(i ? 1024 : 2048); Object.assign(s.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 2, far: 60 }); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.02; this.scene.add(s); return s; });
       // lit — всё неподвижное с освещением, front — то же у задней стенки за спиной игрока: её прячем, когда камера снаружи.
-      const lit = this.lit = new Bake(), front = this.frontB = new Bake(); this.court();
+      const lit = this.lit = new Bake(), front = this.frontB = new Bake(), mast = this.mast = new Bake(); this.court();
       const M = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), put = (b, m) => { const o = new T.Mesh(b.geo(), m); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.renderOrder = -2; this.scene.add(o); return o; };   // сначала ближнее, потом земля и небо: закрытое не закрашивается дважды
-      put(lit, M); this.near = [put(front, M), this.wireFront, this.paneFront]; this.lit = this.frontB = null; this.markers(); this.setPlace(place, night);
+      this.solids = [put(lit, M), put(front, M), put(mast, M)]; this.mast = this.solids[2]; this.mast.castShadow = false; this.near = [this.solids[1], this.wireFront, this.paneFront]; this.lit = this.frontB = null; this.markers(); this.setPlace(place, night);
       this.pano = new Panorama(); this.wide = false; this.q = 1; this.slow = this.seen = 0; this.scene.matrixWorldAutoUpdate = true; this.scene.traverse(o => { o.frustumCulled = false; });
+      this.gfx = root.Gfx ? new root.Gfx.Pipeline(this) : null; if (this.gfx) this.gfx.onPlace(place, night, this.placed);
       this.ray = new T.Raycaster(); this.floor = new T.Plane(V(0, 1, 0), 0);
     }
 
@@ -62,6 +63,7 @@
       this.suns.forEach((s, i) => { const l = P.lights[i]; s.visible = !!l; if (l) { s.position.set(l[0], l[1], l[2]).multiplyScalar(28 / Math.hypot(l[0], l[1], l[2])); s.color.set(l[3]); s.intensity = l[4]; } });
       const c = this.turf.geometry.attributes.color, p = this.turf.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const k = night ? root.Places.pool(p.getX(i), -p.getY(i)) : 1; c.setXYZ(i, k, k, k); } c.needsUpdate = true;
       this.glass.color.set(night ? '#8fa3bd' : '#ffffff'); this.wire.color.set(night ? '#8894a6' : '#ffffff');
+      this.placed = P; this.rest(); if (this.gfx) this.gfx.onPlace(place, night, P);
     }
 
     court() {
@@ -69,7 +71,7 @@
       const turf = canvasTex(W * px, L * px, (x, w, h) => {
         x.fillStyle = '#3a76ad'; x.fillRect(0, 0, w, h);
         // ворс рисуется один раз на квадрате и повторяется по корту
-        const c = document.createElement('canvas'), k = 250; c.width = c.height = k; const y = c.getContext('2d'); for (let i = 0; i < 1300; i++) { y.fillStyle = rnd(0, 1) > 0.52 ? `rgba(190,222,246,${rnd(0.04, 0.15)})` : `rgba(8,40,84,${rnd(0.04, 0.16)})`; y.fillRect(rnd(0, k), rnd(0, k), 1.6, rnd(2, 5)); } x.fillStyle = x.createPattern(c, 'repeat'); x.fillRect(0, 0, w, h);
+        const c = document.createElement('canvas'), k = 250; c.width = c.height = k; const y = c.getContext('2d'); for (let i = 0; i < 9000; i++) { y.fillStyle = rnd(0, 1) > 0.52 ? `rgba(190,222,246,${rnd(0.04, 0.16)})` : `rgba(8,40,84,${rnd(0.05, 0.2)})`; y.fillRect(rnd(0, k), rnd(0, k), 0.8, rnd(1, 2.2)); } x.fillStyle = x.createPattern(c, 'repeat'); x.fillRect(0, 0, w, h);
         for (let i = 0; i < 26; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(232,214,178,.12)'); g.addColorStop(1, 'rgba(232,214,178,0)'); x.save(); x.translate(rnd(0, w), rnd(0, h)); x.scale(rnd(70, 240), rnd(70, 190)); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); }
         x.fillStyle = '#f7f9f6'; const lw = 5;
         for (const s of [-1, 1]) { x.fillRect(0, h / 2 + s * COURT.service * px - lw / 2, w, lw); }
@@ -113,13 +115,13 @@
       }
       meshTex.wrapS = meshTex.wrapT = T.RepeatWrapping; const wire = this.wire = new T.MeshBasicMaterial({ map: meshTex, transparent: true, side: T.DoubleSide, depthWrite: false, opacity: 0.8 });
       const show = (b, m) => { const o = new T.Mesh(b.geo(), m); o.renderOrder = 2; S.add(o); return o; }; show(bags.wire, wire); this.wireFront = show(bags.front, wire); show(bags.glass, glass); this.paneFront = show(bags.pane, glass);
-      // столбы с прожекторами
-      for (const p of root.Places.POLES) { solid(new T.CylinderGeometry(0.05, 0.07, p.y, 10), steel, p.x, p.y / 2 - 0.03, p.z); this.lit.add(new T.BoxGeometry(0.62, 1.66, 0.08), steel, { m: root.Places.head(p) }); this.lit.add(new T.PlaneGeometry(0.5, 1.5), '#dfe5e6', { m: root.Places.head(p, 0.043) }); }
+      // Столбы с прожекторами. Тени не отбрасывают: светят они сами, и тёмные прямоугольники на корте только мешали бы.
+      for (const p of root.Places.POLES) { this.mast.add(new T.CylinderGeometry(0.05, 0.07, p.y, 10), steel, { m: new T.Matrix4().makeTranslation(p.x, p.y / 2 - 0.03, p.z) }); this.mast.add(new T.BoxGeometry(0.62, 1.66, 0.08), steel, { m: root.Places.head(p) }); this.mast.add(new T.PlaneGeometry(0.5, 1.5), '#dfe5e6', { m: root.Places.head(p, 0.043) }); }
       // сетка с прогибом к центру
       const nt = canvasTex(64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(20,28,36,.95)'; x.lineWidth = 7; x.strokeRect(0, 0, w, h); }, [230, 20]);
       const bend = (g, base) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0 || base) p.setY(i, p.getY(i) + netHeight(p.getX(i)) - (base || 0)); return g; };
       const ng = new T.PlaneGeometry(9.96, 0.86, 40, 1); { const p = ng.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) > 0 ? netHeight(p.getX(i)) - 0.02 : 0.01); }
-      const net = new T.Mesh(ng, new T.MeshBasicMaterial({ map: nt, transparent: true, side: T.DoubleSide, depthWrite: false })); net.renderOrder = 1; S.add(net);
+      const net = new T.Mesh(ng, new T.MeshBasicMaterial({ map: nt, transparent: true, side: T.DoubleSide, depthWrite: false })); net.renderOrder = 1; S.add(net); this.net = net;
       solid(bend(new T.BoxGeometry(9.96, 0.06, 0.018, 40, 1, 1), 0.03), '#fbfbf8', 0, 0, 0);
       solid(new T.BoxGeometry(0.05, 0.86, 0.02), '#fbfbf8', 0, 0.43, 0);
     }
@@ -193,12 +195,21 @@
       this.box = [w, h]; const ratio = Math.min(2, devicePixelRatio || 1, Math.sqrt(3.7e6 / (w * h))) * this.q; this.r.setPixelRatio(ratio); this.r.setSize(w, h, false);
       this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
     }
-    // Если видеокарта не успевает, особенно на весь экран, снижаем чёткость, а не плавность.
-    adapt(dt) { this.seen++; if (dt > 0.027) this.slow++; if (this.seen < 60) return; if (this.slow > 42 && this.q > 0.5 && this.box) { this.q *= 0.82; this.size(...this.box); } this.seen = this.slow = 0; }
+    // Если видеокарта не успевает, особенно на весь экран, снижаем не плавность, а красоту: сначала дорогие эффекты по одному, потом чёткость.
+    // Очень медленный кадр идёт за два: иначе на слабом компьютере ждать пришлось бы полминуты.
+    adapt(dt) {
+      if (++this.seen <= 0) return; if (dt > 0.027) this.slow += dt > 0.06 ? 2 : 1; const bad = this.slow > 42; if (this.seen < 60 && !bad) return; this.seen = this.slow = 0;
+      if (bad && !(this.gfx && this.gfx.shed()) && this.q > 0.5 && this.box) { this.q *= 0.82; this.size(...this.box); } else if (bad) this.rest();
+    }
+    // После перемены первые кадры не считаются: видеокарта готовит программы. full — ещё и вернуть полную чёткость.
+    rest(full) { this.seen = -20; this.slow = 0; if (full && this.q < 1) { this.q = 1; if (this.box) this.size(...this.box); } }
+    // Подготовить программы заранее, чтобы первый кадр не дёрнулся.
+    compile() { if (this.gfx) this.gfx.compile(); else this.r.compile(this.scene, this.cam); }
     project(p) { this.cam.updateMatrixWorld(); if (this.wide) return this.pano.project(p, this.cam); const q = V(p.x, p.y, p.z).applyMatrix4(this.cam.matrixWorldInverse); return q.z > -0.05 ? null : q.applyMatrix4(this.cam.projectionMatrix); }
     render() {
       const out = this.wide && this.cam.position.z > 9.6; for (const m of this.near) m.visible = !out;   // камера за задней стенкой: стойки не должны закрывать игрока
-      if (this.wide) this.pano.lens(this.cam); this.r.render(this.scene, this.cam);
+      const above = this.above = this.cam.position.y > root.Places.POLES[0].y - 0.6; this.mast.visible = !above; for (const o of this.placed.flood) o.visible = !above;   // при взгляде сверху панели закрывали бы корт, а свет бил бы в камеру
+      if (this.wide) this.pano.lens(this.cam); if (this.gfx && this.gfx.on) this.gfx.render(); else this.r.render(this.scene, this.cam);
     }
   }
   root.World = World;

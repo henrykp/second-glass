@@ -45,7 +45,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 33 | All documents are in English and agree with ASD-STE100 | complete. Refer to [writing.md](writing.md) |
 | 34 | In all strokes, the hand is in front of the elbow, and the free arm balances the body | complete |
 | 35 | The repository is public, and the app is on GitHub Pages | complete |
-| 36 | Better 3D graphics: settings, PBR textures, reflections, bloom, volumetric light and color correction | in progress |
+| 36 | Better 3D graphics: settings, PBR textures, reflections, bloom, volumetric light and color correction | complete. The owner did not see it yet |
 
 ## How to work with the owner
 - First make a plan and discuss it. Then do the work.

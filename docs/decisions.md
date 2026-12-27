@@ -91,6 +91,18 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The location and the time of day do not depend on the theme.**
 - **The steps come from padel guides.** Refer to [footwork.md](footwork.md).
 
+### Graphics
+- **The effects do not hide the ball.** We compared the ball with the background in all locations, by day and by night. On the court, the ball stays as easy to see as before.
+- **Only light sources and the ball have bloom.** White lines, shirts and numbers do not have it. The owner asked for "SO emissive bloom", and we read this as selective bloom.
+- **The court floor does not have a mirror image.** A real court is not a mirror. The floor has only a weak shine from the lamps or the sun.
+- **A maximum of two glass walls show a mirror image.** The app selects the walls that you see best.
+- **The picture for the effects uses screen colors.** Thus the glass, the wire and the fog look the same with the effects and without them.
+- **An effect that fails stops, and the game continues.** The settings then show a message.
+- **The floodlight panels point at the court.** Before this change, they pointed away from it.
+- **The floodlights do not show from above, and they have no shadows.** In the replay, their panels hid the court. Their shadows were large dark rectangles.
+- **The court surface is artificial grass.** The owner did not accept the first texture. Each blade is 7–17 mm long and has a dark root and a light tip. Near the camera, the shader goes into the grass and shows the sides of the blades. The court stays blue, because the ball is easy to see on it.
+- **The ground goes down 0.8 m before the court edge.** The ground mesh has cells of 0.5 m. With a smaller distance, the slope shows at the edge.
+
 ### Sounds
 - **The app plays real recordings.** The owner did not accept synthetic sounds two times. A [study of padel noise](https://journals.francoangeli.it/index.php/ria/article/download/21012/3801/103345) gives the target tone: most energy is at 800–1000 Hz.
 - **Only CC0 recordings are in the app.** The recording and the video from the owner were references.

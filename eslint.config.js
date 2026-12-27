@@ -2,7 +2,7 @@
 const js = require('@eslint/js'), globals = require('globals');
 
 // Приложение состоит из обычных скриптов: каждый файл отдаёт следующим одно или два глобальных имени.
-const app = Object.fromEntries(['THREE', 'I18n', '$t', '$n', 'Physics', 'Drills', 'Motion', 'Figures', 'Places', 'World', 'Sound', 'CourtMap', 'Coach', 'Board', 'BoardCore', 'SideView', 'Topics', 'QuizCore', 'Theory', 'Icons', 'Home', 'Look', 'SAMPLES'].map(n => [n, 'readonly']));
+const app = Object.fromEntries(['THREE', 'I18n', '$t', '$n', 'Physics', 'Drills', 'Motion', 'Figures', 'Places', 'World', 'Gfx', 'GfxMaterials', 'GfxReflect', 'GfxLight', 'GfxPost', 'Sound', 'CourtMap', 'Coach', 'Board', 'BoardCore', 'SideView', 'Topics', 'QuizCore', 'Theory', 'Icons', 'Home', 'Look', 'SAMPLES'].map(n => [n, 'readonly']));
 // Имена, которые проверки в браузере кладут в window сами.
 const probe = Object.fromEntries(['__padel', '__bad', '__scan', '__rec', '__on', '__sr', '__D'].map(n => [n, 'writable']));
 const rules = { 'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }], 'no-useless-assignment': 'warn' };

@@ -15,7 +15,7 @@ Second Glass is a padel trainer for your browser. It trains decisions: where to 
 - **Three tempos and two levels.** In the easy level, you can see the path of the ball.
 - **A review after each rally.** Physics calculates the correct answer.
 - **Settings for left-handed and right-handed players,** and for each opponent.
-- **Four locations,** by day and by night.
+- **Four locations,** by day and by night, with three levels of graphics quality.
 - **Three languages:** English, Spanish and Russian.
 
 ## Start the app
