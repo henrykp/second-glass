@@ -117,10 +117,10 @@
     const p = v(o.x, 0, o.z), at = (a, b, y) => add(add(p, f, a), r, b).setY(y), D = (a, b, y) => v(0, y, 0).addScaledVector(f, a).addScaledVector(r, b);
     const c = v(sw.contact.x, sw.contact.y, sw.contact.z), over = c.y > 1.65, s = over ? hs : sw.s || hs, aim = v(sw.aim.x, 0, sw.aim.z).normalize(), kind = over ? 'over' : sw.air ? 'air' : 'ground', bh = s !== hs ? 0.72 : 1;
     const dir = (over ? D(0.1, 0.25 * s, 1) : D(0.12, 0.9 * s, c.y > 1.1 ? 0.45 : -0.22)).normalize(), n = cp(aim).setY(over ? -0.2 : sw.open || 0.18), hit = add(c, dir, -0.32), K = (u, hand, dir, el, normal) => ({ u, hand, dir, el, normal: normal || n }), rd = u => K(u, ready.hand, ready.dir, ready.el, ready.normal), O = (a, b, y) => D(a, b * hs, y), end = add(aim, r, -0.5 * s);
-    const cut = sw.cut || 0, wipe = sw.wipe || 0, mix = (a, b) => a + (b - a) * wipe; let keys;
-    if (over) keys = [rd(-1), K(-0.5, at(-0.08, 0.38 * s, 1.58), D(-0.3, -0.05 * s, 0.9), O(0.3, 0.9, -0.2)), K(-0.2, at(-0.17, 0.34 * s, 1.74), D(-0.7, 0.2 * s, -0.45), O(0.7, 0.8, 0.2)), K(0, hit, dir, O(0.5, 0.8, -0.3)), K(0.1, add(hit, aim, 0.3).setY(hit.y - 0.16), D(0.85, 0.05 * s, 0.35), O(0, 0.8, -0.6)), K(0.32, at(0.42, -0.22 * s, 1), D(0.45, -0.55 * s, -0.45), O(0, 0.6, -0.7), end), rd(0.95)];
-    else if (sw.air) keys = [rd(-0.7), K(-0.3, at(0.12, 0.46 * s * bh, Math.max(0.95, Math.min(1.5, c.y + 0.2))), D(-0.25, 0.45 * s, 0.8), O(bh < 1 ? 0.5 : -0.1, 0.2, -1)), K(0, hit, dir, O(-0.2, 0.3, -1)), K(0.1, add(hit, aim, 0.2).setY(hit.y - 0.03), D(0.4, 0.72 * s, 0.25), O(-0.1, 0.4, -1)), K(0.28, at(0.5, 0.12 * s, 1.08), D(0.6, 0.25 * s, 0.6), O(0, 0.5, -1), end), rd(0.7)];
-    else keys = [rd(-0.95), K(-0.46, at(bh < 1 ? -0.06 : -0.2, 0.52 * s * bh, Math.max(0.95, Math.min(1.25, c.y + 0.35)) + 0.22 * cut), D(-0.55, 0.35 * s, 0.75), O(bh < 1 ? 0.6 : 0.1, 0.1, -1)), K(-0.17, at(bh < 1 ? -0.14 : -0.28, mix(0.56, 0.3) * s * bh, Math.max(0.42, c.y - 0.1 + (cut > 0 ? 0.45 : 0.3) * cut)), D(-0.78, 0.6 * s, -0.12), O(0.8, 0.1, -0.5)), K(0, hit, dir, O(0, 0.2, -1)), K(0.1, add(add(hit, aim, 0.3 - 0.12 * wipe), r, 0.3 * s * wipe).setY(Math.max(0.3, hit.y + 0.12 - 0.3 * cut)), D(0.55, 0.72 * s, 0.2), O(-0.1, 0.4, -1)), K(0.32, bh < 1 ? at(0.3, 0.5 * s * -1, sw.open > 0.7 ? 1.55 : 1.4) : at(0.4, mix(-0.16, 0.42) * s, (sw.open > 0.7 ? 1.55 : 1.38) - (cut > 0 ? 0.5 : 0.2) * cut), D(0.15, -0.6 * s, 0.65), bh < 1 ? O(0.5, 0.75, -0.45) : O(0.45, 0.5, -0.7), end), rd(0.9)];
+    const lob = sw.open > 0.7, soft = sw.shot === 'low', cut = sw.cut || 0, wipe = sw.wipe || 0, mix = (a, b) => a + (b - a) * wipe; let keys;
+    if (over) keys = [rd(-1), K(-0.5, at(-0.08, 0.38 * s, 1.58), D(-0.3, -0.05 * s, 0.9), O(-0.2, 0.9, -0.3)), K(-0.2, at(-0.08, 0.36 * s, 1.72), D(-0.7, 0.2 * s, -0.2), O(-0.4, 0.9, -0.2)), K(0, hit, dir, O(0.5, 0.8, -0.3)), K(0.1, add(hit, aim, 0.3).setY(hit.y - 0.16), D(0.85, 0.05 * s, 0.35), O(0, 0.8, -0.6)), K(0.32, at(0.42, -0.22 * s, 1), D(0.45, -0.55 * s, -0.45), O(0, 0.6, -0.7), end), rd(0.95)];
+    else if (sw.air) keys = [rd(-0.7), K(-0.3, at(0.12, 0.46 * s * bh, Math.max(0.95, bh < 1 ? Math.min(1.36, c.y + 0.08) : Math.min(1.5, c.y + 0.2))), D(-0.25, 0.45 * s, 0.8), O(bh < 1 ? 0.5 : -0.1, 0.2, -1)), K(0, hit, dir, O(-0.2, 0.3, -1)), K(0.1, add(hit, aim, 0.2).setY(hit.y - 0.03), D(0.4, 0.72 * s, 0.25), O(-0.1, 0.4, -1)), K(0.28, at(0.5, 0.12 * s, 1.08), D(0.6, 0.25 * s, 0.6), O(0, 0.5, -1), end), rd(0.7)];
+    else keys = [rd(-0.95), K(-0.46, at(bh < 1 ? 0.1 : -0.2, (bh < 1 ? 0.45 : 0.52) * s, Math.max(0.95, Math.min(bh < 1 ? 1.12 : 1.25, c.y + 0.35)) + 0.22 * cut), D(-0.55, 0.35 * s, 0.75), O(bh < 1 ? 0.6 : 0.1, 0.1, -1)), K(-0.17, at(bh < 1 ? 0.04 : -0.28, (bh < 1 ? 0.52 : mix(0.56, 0.3)) * s, Math.max(0.42, c.y - 0.1 + (cut > 0 ? 0.45 : 0.3) * cut)), D(-0.78, 0.6 * s, -0.12), bh < 1 ? O(0.8, 0.1, -0.5) : O(-0.4, 0.3, -0.9)), K(0, hit, dir, O(0, 0.2, -1)), K(0.1, add(add(hit, aim, 0.3 - 0.12 * wipe), r, 0.3 * s * wipe).setY(Math.max(0.3, hit.y + 0.12 - 0.3 * cut)), D(0.55, 0.72 * s, 0.2), O(-0.1, 0.4, -1)), ...(bh < 1 ? [K(0.2, at(0.58, 0.06 * s, lob ? 1.24 : soft ? 1.02 : 1.14), D(soft ? 0.75 : 0.5, 0.3 * s, soft ? 0.35 : 0.7), O(0.2, 0.7, -0.8), end)] : []), K(bh < 1 ? 0.38 : 0.32, bh < 1 ? at(lob ? 0.52 : soft ? 0.5 : 0.46, (lob ? -0.2 : soft ? -0.08 : -0.36) * s, lob ? 1.4 : soft ? 1.08 : 1.28) : at(lob ? 0.54 : soft ? 0.52 : 0.5, mix(lob ? 0.16 : soft ? 0.06 : -0.12, 0.42) * s, (lob ? 1.26 : soft ? 1.1 : 1.28) - (cut > 0 ? 0.4 : 0.15) * cut), bh < 1 ? soft ? D(0.65, -0.05 * s, 0.5) : D(0.15, -0.3 * s, 0.9) : soft ? D(0.7, -0.1 * s, 0.5) : D(0.3, -0.45 * s, 0.8), bh < 1 ? O(0.2, 0.7, -0.7) : O(0, 0.4, -1), end), rd(0.9)];
     keys.twist = TWIST[kind][s === hs ? 0 : 1].map(a => a * hs); return { keys, s, kind, over, aim, c };
   }
 
@@ -131,11 +131,19 @@
   }
 
   /* Локоть. Когда рука вытянута вдоль заданного направления локтя, сторона сгиба не определена и локоть может вывернуться.
-     Чем ближе к такому положению, тем сильнее тянем его наружу и назад, как у живой руки. Слишком близкую к плечу кисть отодвигаем. */
-  function elbow(sh, hand, el, tr, tf, e) {
-    let d = cp(hand).sub(sh), L = d.length(); const out = v(0, -0.35, 0).addScaledVector(tr, e * 0.9).addScaledVector(tf, -0.1).normalize();
+     Чем ближе к такому положению, тем сильнее тянем его наружу и назад, как у живой руки. Слишком близкую к плечу кисть отодвигаем.
+     drop — насколько локоть опущен, 0…1: на бегу и при бэкхенде он висит ниже плеча, а не торчит в сторону.
+     Поднимать его можно только руке с ракеткой при форхенде и обеим рукам над головой.
+     ahead — рука заведена через корпус (отведённая ракетка при бэкхенде): локоть перед животом, а не в нём. */
+  const LEAD = 0.03;       // насколько кисть должна быть впереди локтя, м
+  function elbow(sh, hand, el, tr, tf, e, drop, ahead) {
+    let d = cp(hand).sub(sh), L = d.length(); const out = lerp(v(0, -0.35, 0).addScaledVector(tr, e * 0.9).addScaledVector(tf, -0.1), v(0, -0.8, 0).addScaledVector(tr, e * 0.4 * (1 - ahead)).addScaledVector(tf, -0.45 + 1.1 * ahead), drop).normalize();
     if (L < 0.24) { const k = (0.24 - L) / 0.24; hand.addScaledVector(tf, 0.2 * k).addScaledVector(tr, e * 0.06 * k); d = cp(hand).sub(sh); L = d.length(); } d.multiplyScalar(1 / L);
-    const p = cp(el).normalize(), c = p.dot(d); return joint(sh, hand, 0.29, 0.27, p.addScaledVector(out, 0.3 + 1.6 * c * c));
+    const p = cp(el).normalize(), c = p.dot(d), q = joint(sh, hand, 0.29, 0.27, p.addScaledVector(out, 0.3 + 1.6 * c * c));
+    // Локоть никогда не впереди кисти, если смотреть туда, куда смотрит грудь: поворачиваем его вокруг линии «плечо — кисть» назад ровно настолько, насколько нужно.
+    const lead = z => (hand.x - z.x) * tf.x + (hand.z - z.z) * tf.z; if (lead(q) >= LEAD) return q;
+    const o = cp(q).sub(sh), along = o.dot(d), n = add(o, d, -along), R0 = n.length(), back = cp(tf).multiplyScalar(-1); back.addScaledVector(d, -back.dot(d)); if (R0 < 1e-3 || back.length() < 1e-3) return q;
+    n.normalize(); back.normalize(); const at = k => add(add(sh, d, along), lerp(n, back, k).normalize(), R0); let a = 0, b = 1; for (let i = 0; i < 10; i++) { const k = (a + b) / 2; if (lead(at(k)) < LEAD) a = k; else b = k; } return at(b);
   }
 
   const PARTS = ['torso', 'hips', 'trim', 'neck', 'head', 'racket'], LIMB = ['sleeve', 'upper', 'fore', 'elbow', 'hand', 'sh', 'short', 'thigh', 'shin', 'knee', 'sock', 'shoe'];
@@ -159,11 +167,11 @@
        О ходе замаха см. phaseOf. */
     update(p, t, swing, look, hold) {
       const G = this.g, hs = this.hs, yaw = p[6], hipYaw = p[7], run = p[9], F = a => v(Math.sin(a), 0, Math.cos(a)), R = a => v(-Math.cos(a), 0, Math.sin(a)), f = F(yaw), r = R(yaw), at = (a, b, y) => add(add(v(p[0], 0, p[1]), f, a), r, b).setY(y);
-      const breath = Math.sin(t * 3.4 + p[0]) * 0.006, feet = [0, 1].map(k => { const i = 10 + k * 5, on = p[i + 3] > 0 ? 1 - cl(p[i + 2] / 0.05) : 0, up = Math.sin(Math.max(0, p[i + 3])) * 0.15 * on; return { e: k ? 1 : -1, p: v(p[i], 0.075 + p[i + 2] + up, p[i + 1]).addScaledVector(F(p[i + 4]), up * 0.35), pitch: p[i + 3], yaw: p[i + 4] }; });      // пятка поднимается вокруг носка
+      let drop = 1, dropF = 1; const breath = Math.sin(t * 3.4 + p[0]) * 0.006, feet = [0, 1].map(k => { const i = 10 + k * 5, on = p[i + 3] > 0 ? 1 - cl(p[i + 2] / 0.05) : 0, up = Math.sin(Math.max(0, p[i + 3])) * 0.15 * on; return { e: k ? 1 : -1, p: v(p[i], 0.075 + p[i + 2] + up, p[i + 1]).addScaledVector(F(p[i + 4]), up * 0.35), pitch: p[i + 3], yaw: p[i + 4] }; });      // пятка поднимается вокруг носка
       const stride = ((feet[1].p.x - feet[0].p.x) * f.x + (feet[1].p.z - feet[0].p.z) * f.z) / 0.8;       // руки качаются навстречу ногам
       const sway = run * Math.max(-1, Math.min(1, stride));
-      const ready = { hand: at(0.36 - 0.08 * sway * hs, 0.21 * hs, 1 + breath), dir: v(0, 0.8, 0).addScaledVector(f, 0.5).addScaledVector(r, -0.2 * hs), normal: cp(r).multiplyScalar(hs), el: v(0, -1, 0).addScaledVector(r, 0.5 * hs).addScaledVector(f, -0.4) };
-      let u = 9, k = null, w = 0, busy = 0, pose = ready; if (swing) { k = swingKeys({ x: p[0], z: p[1] }, f, r, swing, hs, ready); const [a, b] = SPAN[k.kind]; u = phaseOf(t, swing, a, b); if (u > a && u < b) { w = 1; busy = ease(cl(Math.min((u - a) / 0.24, (b - u) / 0.24))); pose = swingAt(k.keys, u); } else k = null; }
+      const ready = { hand: at(0.37 - 0.08 * sway * hs, 0.14 * hs, 0.97 + breath), dir: v(0, 0.8, 0).addScaledVector(f, 0.5).addScaledVector(r, -0.2 * hs), normal: cp(r).multiplyScalar(hs), el: v(0, -1, 0).addScaledVector(r, 0.5 * hs).addScaledVector(f, -0.4) };
+      let u = 9, k = null, w = 0, busy = 0, pose = ready; if (swing) { k = swingKeys({ x: p[0], z: p[1] }, f, r, swing, hs, ready); const [a, b] = SPAN[k.kind]; u = phaseOf(t, swing, a, b); if (u > a && u < b) { w = 1; busy = ease(cl(Math.min((u - a) / 0.24, (b - u) / 0.24))); pose = swingAt(k.keys, u); if (k.over) { drop = 1 - busy; dropF = 1 - busy * line([[-0.3, 1], [0.35, 0]], u); } else if (k.s === hs) drop = 1 - busy * line([[0, 0.5], [0.2, 0]], u); } else k = null; }
       if (!pose.q) pose = blend(ready, { hand: ready.hand, q: turnOf(ready.dir, ready.normal), el: ready.el }, 0); const top = v(0, 1, 0).applyQuaternion(pose.q);
       const near = k ? Math.exp(-((u + 0.04) ** 2) / 0.045) * w : 0, turn = k ? k.s * w * line(TURN[k.kind], u) : 0, turnHip = k ? k.s * w * 0.45 * line(TURN[k.kind], u + 0.05) : 0, low = k && !k.over ? Math.max(0, 1.02 - k.c.y) * 0.34 * near : 0, coil = k ? w * line([[-0.8, 0], [-0.35, 1], [-0.05, 0.3], [0.2, 0], [0.9, 0]], u) : 0, shift = k ? w * line([[-0.8, 0], [-0.35, -0.07], [0, 0.07], [0.25, 0.1], [0.85, 0]], u) : 0;
 
@@ -191,15 +199,18 @@
         const sh = G[L + 'shoe']; sh.position.copy(ank); sh.position.y -= 0.022; sh.quaternion.setFromAxisAngle(UP, o.yaw).multiply(QH.setFromAxisAngle(AX, o.pitch));
       }
       for (const o of feet) {
-        const e = o.e, L = e < 0 ? 'L' : 'R', sh = add(add(chest, side, e * 0.185), axis, -0.035); let hand, el;
+        const e = o.e, L = e < 0 ? 'L' : 'R', sh = add(add(chest, side, e * 0.185), axis, -0.035), chestF = cp(ms).cross(axis); let hand, el;
         if (e === hs) { hand = pose.hand; el = pose.el; }
         else {
           /* Свободная рука: в стойке держит ракетку за горло, на бегу качается, в замахе показывает на мяч или уходит назад для равновесия.
              Между местами идёт по дуге сбоку от тела, а не сквозь него. */
-          const throat = add(pose.hand, top, 0.17), pump = at(0.24 + 0.2 * sway * -e, e * 0.3, 1.06 + 0.08 * Math.abs(sway)), rn = ease(run) * (1 - busy); hand = lerp(throat, pump, rn); el = lerp(v(0, -0.6, 0).addScaledVector(r, e * 0.7).addScaledVector(f, -0.5), v(0, -0.35, 0).addScaledVector(r, e * 0.5).addScaledVector(f, -0.9), rn);
+          const arm = (a, b, y) => add(add(sh, f, a), r, e * b).addScaledVector(UP, y);      // место кисти от плеча: рука не складывается, когда корпус наклонён
+          const throat = add(pose.hand, top, 0.17), pump = arm(0.17 + 0.2 * sway * -e, 0.07, -0.36 + 0.07 * Math.abs(sway)), rn = ease(run) * (1 - busy); hand = lerp(throat, pump, rn); el = lerp(v(0, -0.6, 0).addScaledVector(r, e * 0.7).addScaledVector(f, -0.5), v(0, -0.35, 0).addScaledVector(r, e * 0.5).addScaledVector(f, -0.9), rn);
           if (k) {
-            const fore = k.s === hs, a = w * (fore ? line(k.kind === 'air' ? [[-0.7, 0], [-0.3, 1], [0.24, 1], [0.68, 0]] : [[-0.88, 0], [-0.44, 1], [0.38, 1], [0.86, 0]], u) : line(k.kind === 'air' ? [[-0.24, 0], [0.06, 1], [0.24, 1], [0.68, 0]] : [[-0.24, 0], [0.08, 1], [0.36, 1], [0.86, 0]], u));
-            const point = k.over ? add(sh, cp(k.c).sub(sh).normalize(), 0.5) : at(0.42, e * 0.2, 1.24), goal = fore ? lerp(point, k.over ? at(0.3, e * 0.22, 1.12) : at(0.3, e * 0.3, 1.14), line([[-0.24, 0], [0.08, 1], [1, 1]], u)) : at(-0.12, e * 0.52, 1.14), via = at(0.34, e * 0.48, 1.12), b = 1 - a;
+            const fore = k.s === hs, a = w * (fore ? line(k.kind === 'air' ? [[-0.7, 0], [-0.3, 1], [0.24, 1], [0.68, 0]] : [[-0.88, 0], [-0.44, 1], [0.38, 1], [0.86, 0]], u) : line(k.kind === 'air' ? [[-0.24, 0], [0.06, 1], [0.24, 1], [0.68, 0]] : [[-0.34, 0], [-0.1, 1], [0.4, 1], [0.86, 0]], u));
+            // При бэкхенде свободная рука — противовес: ракетка идёт вперёд, а она раскрывается в сторону от груди. Корпус в этот момент развёрнут, поэтому со стороны видно, что рука уходит назад.
+            const bal = (a, b, y) => add(add(sh, chestF, a), side, e * b).addScaledVector(axis, y);      // в осях туловища: рука наклоняется вместе с ним
+            const point = k.over ? add(sh, cp(k.c).sub(sh).normalize(), 0.5) : arm(0.44, 0.12, -0.14), goal = fore ? lerp(point, k.over ? at(0.3, e * 0.22, 1.12) : arm(0.28, 0.2, -0.3), line([[-0.24, 0], [0.08, 1], [1, 1]], u)) : bal(0.07, 0.45, -0.2), via = fore ? k.over ? at(0.34, e * 0.48, 1.12) : arm(0.32, 0.26, -0.26) : bal(0.26, 0.42, -0.28), b = 1 - a;
             hand = cp(hand).multiplyScalar(b * b).addScaledVector(via, 2 * a * b).addScaledVector(goal, a * a); el = lerp(el, k.over ? v(0, -0.15, 0).addScaledVector(r, e).addScaledVector(f, -0.1) : v(0, -1, 0).addScaledVector(r, e * 0.35).addScaledVector(f, fore ? -0.1 : 0.3), a);
           }
           if (hold) hand = lerp(hand, hold.p, hold.k);
@@ -210,7 +221,9 @@
            а локоть не проворачивается вокруг руки быстрее 16 рад/с. При перемотке повтора поза ставится сразу. */
         const m = this.mem[e < 0 ? 0 : 1], dt = Math.abs(t - this.mem.t), soft = m.n && dt < 0.07, step = Math.max(dt, 1 / 120), loc = q => v(q.dot(tr), q.y, q.dot(tf)), glob = q => v(0, q.y, 0).addScaledVector(tr, q.x).addScaledVector(tf, q.z);
         if (e !== hs && !hold) { let h = loc(cp(hand).sub(chest)); if (soft && m.h) { const d = cp(h).sub(m.h), l = d.length(); if (l > 9 * step) { h = add(m.h, d, 9 * step / l); hand = glob(h).add(chest); } } m.h = V(h.x, h.y, h.z); } else m.h = null;
-        let elb = elbow(sh, hand, el, tr, tf, e); { const ax = cp(hand).sub(sh).normalize(), o = cp(elb).sub(sh), along = o.dot(ax), n = add(o, ax, -along), R0 = n.length(); n.normalize();
+        const lean = e !== hs && k && !k.over && k.s !== hs ? w * line(k.kind === 'air' ? [[0, 0], [0.1, 1], [0.2, 1], [0.4, 0]] : [[-0.4, 0], [-0.22, 1], [0.15, 1], [0.4, 0]], u) : 0, down = lerp(v(0, -1, 0), cp(axis).multiplyScalar(-1).addScaledVector(chestF, -0.8), lean);      // локоть свободной руки опускается вдоль наклонённого туловища, а не отвесно перед ним
+        let dr = e === hs ? drop : dropF, ahead = e === hs && k && !k.over && k.s !== hs ? w * line([[-0.8, 0], [-0.45, 1], [-0.12, 1], [0.12, 0]], u) : 0,
+          elb = elbow(sh, hand, lerp(el, cp(down).addScaledVector(r, e * 0.15 * (1 - ahead)).addScaledVector(f, -0.35 * (1 - ahead)).addScaledVector(tf, 0.7 * ahead), dr * 0.85), tr, tf, e, dr, ahead); { const ax = cp(hand).sub(sh).normalize(), o = cp(elb).sub(sh), along = o.dot(ax), n = add(o, ax, -along), R0 = n.length(); n.normalize();
           if (soft && R0 > 0.01) { const w = glob(m.n), q = add(w, ax, -w.dot(ax)); if (q.length() > 0.05) { q.normalize(); const th = Math.atan2(cp(q).cross(n).dot(ax), q.dot(n)), lim = 16 * step; if (Math.abs(th) > lim) { n.copy(q).applyAxisAngle(ax, Math.sign(th) * lim); elb = add(add(sh, ax, along), n, R0); } } }
           const l = loc(n); m.n = V(l.x, l.y, l.z); }
         seg(G[L + 'upper'], elb, sh); seg(G[L + 'fore'], hand, elb); G[L + 'elbow'].position.copy(elb); G[L + 'hand'].position.copy(hand); G[L + 'sh'].position.copy(sh); seg(G[L + 'sleeve'], lerp(sh, elb, 0.62), sh);

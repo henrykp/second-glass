@@ -67,6 +67,11 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **At the hit, the racket points at the target.** The user reads this signal. Do not remove it.
 - **The shot calculation gives the side of the swing** (`fh`). The ball position in each frame does not change it.
 - **A late swing is faster, but it is always complete** (`phaseOf` in `figures.js`). Without pauses, the player moves the racket back early (`getReady` in `main.js`).
+- **The backhand after a bounce ends in front of the body.** The free arm stays low and behind. Before this change, the forearm went up at the hit and the racket crossed the face.
+- **A hand is always in front of its elbow.** The owner gave this rule. The front is the direction of the chest. The function `elbow` in `figures.js` turns the elbow back until the rule is true. The smoke test measures 72 strokes.
+- **The free arm balances the racket.** In a backhand, the free hand releases the racket before the hit, and the arm opens to the side. [Padel Addict](https://www.padeladdict.com/consejos-para-hacer-la-volea-de-reves/) also tells the player to extend the free arm for balance. The arm leans with the body. Thus the elbow does not go in front of the chest when the body leans to a low ball.
+- **The arms do not go through the body.** In a backhand, the racket goes back in front of the stomach. The smoke test measures 36 swings.
+- **On the run and in all backhands, the elbows point down** (`drop` in `figures.js`). The owner saw that they were too high at the end of the swing. The lob ends high, the drive ends to the side, and the low ball ends in front of the body.
 - **The opponent keeps the ball in front and to the side** (`replyFrom` in `drills.js`). This changes only the picture, not your score.
 - **`Figure.update` limits the speed** of the free hand, the elbow and the racket. The limit is off when the user moves the replay.
 - **Settings identify the opponents by position:** left of you and right of you. The diagonal opponent always serves. The hand changes the position of the opponent and the racket, but not the power or the accuracy.

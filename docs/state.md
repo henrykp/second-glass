@@ -71,7 +71,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 86 tests of the physics, drills, spin, movement, markers, sound, languages, theory and colors |
+| `npm test` | 87 tests of the physics, drills, spin, movement, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |

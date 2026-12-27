@@ -11,6 +11,16 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 ### Changed
 - All documents are in English and use Simplified Technical English.
 
+### Fixed
+- Backhand after a bounce: the racket goes forward and up, and the free arm stays low behind the body.
+- All backhands: the elbows stay below the shoulders, also when the arms go back to the ready position.
+- In a backhand, the racket arm goes in front of the body. Before this change, it went through the shirt.
+- In all strokes, each hand stays in front of its elbow. Before this change, some elbows were up to 27 cm in front of the hand.
+- In a backhand, the free arm opens to the side and balances the racket.
+- The forehand ends in front of the body. Before this change, the arm folded over the shoulder.
+- On the run and before a forehand, the free arm stays low. Before this change, its elbow went out to the side or its hand went up near the head.
+- The backhand low ball has a short, low finish. Before this change, it was the same as the drive.
+
 ## 1.0.0
 
 The first full version. It does not have a release tag yet.

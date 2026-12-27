@@ -100,9 +100,9 @@
     const r = S.r, L = [], mk = (t, contact, aim, o) => ({ t, contact, aim, ...o });
     if (k === 'o1') L.push(mk(0, r.from, r.v, { cut: r.spinKind ? Drills.clamp(-r.top / 34, -1, 1) : 0, wipe: r.spinKind ? Drills.clamp(Math.abs(r.side) / 32, 0, 1) : 0, open: r.serve ? r.spinKind ? Drills.clamp(0.22 - r.top / 70, 0.05, 0.7) : 0.3 : r.lob ? 0.95 : 0.12, air: !r.back && !r.serve }));
     if (k === 'pa' && S.pre.hit) L.push(mk(-S.pre.T, S.pre.hit, S.pre.v, { air: r.back }));
-    if (k === 'pa' && S.by === 'pa') L.push(mk(S.contact.t, S.contact.ball, dirTo(S.contact.ball, S.target), { air: S.phase === 'air', open: S.shot === 'lob' ? 0.9 : 0.18, fh: S.contact.fh }));
-    if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, dirTo(S.paPlan.ball, o.target), { air: S.paPlan.phase === 'air', open: o.id === 'lob' ? 0.9 : 0.18, fh: S.paPlan.fh })); }
-    if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan; if (c) L.push(mk(c.t, c.ball, dirTo(c.ball, S.target), { air: S.phase === 'air', open: (S.by ? S.shot : Drills.SETS[Drills.setFor(c)][S.slot]) === 'lob' ? 0.9 : 0.18, fh: c.fh, ...(over() ? null : S.go) })); }
+    if (k === 'pa' && S.by === 'pa') L.push(mk(S.contact.t, S.contact.ball, dirTo(S.contact.ball, S.target), { air: S.phase === 'air', shot: S.shot, open: S.shot === 'lob' ? 0.9 : 0.18, fh: S.contact.fh }));
+    if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, dirTo(S.paPlan.ball, o.target), { air: S.paPlan.phase === 'air', shot: o.id, open: o.id === 'lob' ? 0.9 : 0.18, fh: S.paPlan.fh })); }
+    if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan, shot = c && (S.by ? S.shot : Drills.SETS[Drills.setFor(c)][S.slot]); if (c) L.push(mk(c.t, c.ball, dirTo(c.ball, S.target), { air: S.phase === 'air', shot, open: shot === 'lob' ? 0.9 : 0.18, fh: c.fh, ...(over() ? null : S.go) })); }
     const h = S.our && S.our.result.hit; if (h && k === (h.i ? 'o2' : 'o1')) L.push(mk(S.contact.t + h.t, h, S.reply ? dirTo(h, S.replyTo) : DOWNF, { air: /olley|smash|bandeja|Over/.test(h.code), fh: h.fh, start: S.contact.t }));
     // соседние замахи не накладываются: первый успевает закончиться, второй начинается с той же стойки
     for (let i = 1; i < L.length; i++) { const d = L[i].t - L[i - 1].t, m = L[i - 1].t + d * 0.45; if (d < 1.95) L[i - 1].to = m; L[i].start = Math.max(d < 1.95 ? m : L[i].t - 1, L[i].start === undefined ? -99 : L[i].start); }
