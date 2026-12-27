@@ -63,6 +63,11 @@ gh workflow run prepare-release.yml --repo henrykp/second-glass -f change=exact 
 
 To stop a release, close its pull request. You can then prepare the release again.
 
+### The release agent
+Claude Code has a release agent in [.claude/agents/release.md](../.claude/agents/release.md). It examines if a release is ready, prepares it, verifies it and finds the cause of problems. It cannot merge for you. Example: "Use the release agent to examine if we can release".
+
+If you change the pipeline, change this file also.
+
 ### Prepare the repository one time
 GitHub does not let a workflow open a pull request until you change one setting:
 
