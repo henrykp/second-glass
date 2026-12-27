@@ -7,6 +7,7 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 ### Added
 - Open-source documents: license, contribution rules, code of conduct, security rules and templates.
 - A pipeline with code checks, tests in two browser engines, releases and automated code review.
+- A public site on GitHub Pages: https://henrykp.github.io/second-glass/
 
 ### Changed
 - All documents are in English and use Simplified Technical English.

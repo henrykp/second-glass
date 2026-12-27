@@ -7,7 +7,7 @@ The workflows are in `.github/workflows/`.
 | `ci.yml` | Each pull request and each push to `main` | Does all checks. It can also deploy the site |
 | `checks.yml` | `ci.yml` and `release.yml` call it | Contains the checks |
 | `code-review.yml` | Each pull request that is ready for review | Claude reads the change and writes comments |
-| `security.yml` | Pull request, push to `main`, each Monday | CodeQL and dependency review. It operates only in a public repository |
+| `security.yml` | Pull request, push to `main`, each Monday | CodeQL and dependency review |
 | `release.yml` | A tag such as `v1.0.0` | Does all checks and makes a GitHub release |
 
 Dependabot looks for new versions of the npm packages and the actions each month.
@@ -57,16 +57,15 @@ git tag v1.0.0 && git push origin v1.0.0
 The workflow makes sure that the tag agrees with `package.json`. Then it does all checks and adds a zip file and its checksum to the release.
 
 ## Deploy the site
-The deployment to GitHub Pages is off. A site on GitHub Pages is public, also when the repository is private. A private repository must have a paid GitHub plan for this function.
+The site is https://henrykp.github.io/second-glass/. All persons can open it.
 
-1. In the repository settings, open "Pages" and select "GitHub Actions" as the source.
-2. Set the variable with this command:
+The deployment operates only when the repository variable `DEPLOY_PAGES` is `true`. To stop the deployment, use this command:
 
 ```bash
-gh variable set DEPLOY_PAGES --body true --repo henrykp/second-glass
+gh variable set DEPLOY_PAGES --body false --repo henrykp/second-glass
 ```
 
-Each push to `main` that passes the checks then updates the site. The Claude artifact is separate, and the pipeline does not update it.
+Each push to `main` that passes the checks updates the site. The Claude artifact is separate, and the pipeline does not update it.
 
 ## Rules for workflow files
 - Use the full commit hash of each action, and write the version in a comment.

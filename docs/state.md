@@ -15,8 +15,10 @@ Date of last change: 27 December 2026.
 - **Safari.** The owner reported that one click did not operate the settings. We could not reproduce this problem in WebKit on Linux. We removed the possible causes. Wait for the owner to confirm the result.
 
 ## Locations of the project
-- **GitHub:** `henrykp/second-glass`, private, branch `main`. Refer to [ci.md](ci.md) for the pipeline. Commit and push only when the owner asks.
-- **Artifact:** https://claude.ai/artifact/KoLV3chPX8v5dKCEWU1pHz (slug `983cb769-a169-4789-bba8-6860cc360805`). All persons with the link can open it. Version `1798235235-2661` from 25 December 2026 has the same app files as this repository.
+- **GitHub:** `henrykp/second-glass`, public, branch `main`. A rule protects `main`: each change must have a pull request and the status `Checks passed`. Refer to [ci.md](ci.md) for the pipeline. Commit and push only when the owner asks.
+- **Site:** https://henrykp.github.io/second-glass/. The pipeline updates it after each merge into `main`.
+- **Old repository:** `henrykp/second-glass-archive`, private. It has the first two pull requests and the commits with the personal email of the owner. Do not push its branches to the public repository.
+- **Artifact:** https://claude.ai/artifact/KoLV3chPX8v5dKCEWU1pHz (slug `983cb769-a169-4789-bba8-6860cc360805`). All persons with the link can open it. Version `1798235235-2661` is from 25 December 2026. It does not have the new arm movements.
 
 To update the artifact:
 1. Ask the owner for permission. Do this before each update.

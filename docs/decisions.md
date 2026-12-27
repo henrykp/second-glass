@@ -131,9 +131,10 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **Sources.** We read the LTA Padel pages. We know PadelBrowser and The Padel School only from search results. The LTA does not tell who plays the middle ball or when to change sides.
 
 ### Repository and open source
-- **The repository is private.** The owner did not specify the visibility, and it is easy to open the repository later.
+- **The repository is public.** The owner decided this on 27 December 2026. The history shows the name `henrykp` and the no-reply address of GitHub, because the owner did not want to show their name and email. Use this address for new commits.
+- **GitHub Pages is the public site.** The pipeline puts the tested files there.
 - **`drafts/` and the test screenshots are not in git.** They are local copies.
-- **The license is MIT.** It is short and compatible with three.js and the CC0 recordings. The developers selected it, and the owner can change it before the repository is public.
+- **The license is MIT.** It is short and compatible with three.js and the CC0 recordings. The developers selected it.
 - **npm installs only development tools.** The app has no build and no npm packages.
 - **The pipeline does tests on the same files that it releases.** Refer to [ci.md](ci.md).
 - **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.

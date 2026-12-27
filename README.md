@@ -3,6 +3,8 @@
 [![CI](https://github.com/henrykp/second-glass/actions/workflows/ci.yml/badge.svg)](https://github.com/henrykp/second-glass/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+**[Open the app](https://henrykp.github.io/second-glass/)**
+
 Second Glass is a padel trainer for your browser. It trains decisions: where to stand, when to hit the ball, which shot to use and where to aim.
 
 ![A drill on the 3D court: the ball stops, and the player selects one of three positions](docs/images/court.jpg)
@@ -17,7 +19,9 @@ Second Glass is a padel trainer for your browser. It trains decisions: where to 
 - **Three languages:** English, Spanish and Russian.
 
 ## Start the app
-You do not have to install or build the app. Download the repository and open `index.html` with a double click.
+Open https://henrykp.github.io/second-glass/. You do not have to install or build the app.
+
+To use the app without a network, download the repository and open `index.html` with a double click.
 
 You can also use a local server:
 
