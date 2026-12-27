@@ -562,7 +562,7 @@
   function fail(h, p, again) { const l = $('load'); l.className = 'fail'; l.hidden = false; l.innerHTML = `<p>${h}</p><p>${p}</p>${again ? `<button class="main" onclick="location.reload()">${$t('Обновить страницу')}</button>` : ''}`; if (!l.isConnected) $('stage').append(l); }
 
   /* ---------- Запуск ---------- */
-  if (!PLACE[cfg.place]) cfg.place = 'club'; cfg.night = !!cfg.night; cfg.variant = { ...cfg.variant }; cfg.days = { ...cfg.days }; cfg.sets = { ...cfg.sets }; Sound.set(cfg.sound); cfg.vol = Sound.volumes(cfg.vol); if (cfg.out !== 'speakers') cfg.out = 'phones'; Sound.out(cfg.out); if (cfg.hear !== 'focus') cfg.hear = 'court'; Sound.mode(cfg.hear); cfg.ears = { ...cfg.ears }; if (cfg.view === 'ears') cfg.view = 'home'; I18n.use(cfg.lang = I18n.first()); words();
+  if (!PLACE[cfg.place]) cfg.place = 'club'; cfg.night = !!cfg.night; cfg.variant = { ...cfg.variant }; cfg.days = { ...cfg.days }; cfg.sets = { ...cfg.sets }; Sound.set(cfg.sound); cfg.vol = Sound.volumes(cfg.vol); if (cfg.out !== 'speakers') cfg.out = 'phones'; Sound.out(cfg.out); if (cfg.hear !== 'focus') cfg.hear = 'court'; Sound.mode(cfg.hear); cfg.ears = Object.fromEntries(EarsCore.ORDER.filter(k => cfg.ears && Number.isInteger(cfg.ears[k])).map(k => [k, cfg.ears[k]])); if (cfg.view === 'ears') cfg.view = 'home'; I18n.use(cfg.lang = I18n.first()); words();
   setView(['home', 'theory', 'play'].includes(cfg.view) ? cfg.view : 'home');
   // Сначала показываем страницу, потом строим корт: на карте навыков и в теории его ждать не нужно.
   const open = () => {

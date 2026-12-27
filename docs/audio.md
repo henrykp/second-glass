@@ -430,4 +430,4 @@ One of the eight racket sounds in the version before was a turf bounce (sound 16
 - The app does not use an AudioWorklet. The usual audio nodes are sufficient, and a page from a double click cannot load a worklet file.
 - There is no voice of a coach. The mixer has a bus for it.
 - Only the owner listened to the sounds, and nobody listened to them on loudspeakers, a phone or a real court.
-- We did not test the sound in Safari. WebKit does not start on this computer, because it does not have a necessary system library. The pipeline does this test.
+- The pipeline does the app test in WebKit, the engine of Safari, and it passes. Nobody listened to the sound in Safari. The test of the time in six rallies operates only in Chromium.

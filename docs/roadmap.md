@@ -10,7 +10,7 @@ The work has seven phases. All of them are complete on the branch `audio`. The n
 - The artifact in the account of the owner. We compared file checksums and did tests in a similar sandbox.
 - The frame rate on the computer of the owner, also with the graphics effects.
 - The sounds, by ear. This includes the new schedule and the mixer.
-- The sound in Safari and on a phone.
+- The sound by ear in Safari and on a phone. The automatic test in WebKit passes.
 - The translations. A native speaker did not read them.
 
 ## Ideas without a decision
