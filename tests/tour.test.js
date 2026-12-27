@@ -13,7 +13,7 @@ test('the tour waits if the user goes to a different section', () => assert.equa
 // What operates in a step. el: an element that is inside each of these selectors.
 const step = id => T.STEPS[ix(id)], el = (...inside) => ({ closest: q => q.split(',').some(x => inside.includes(x)) || null });
 test('only the controls that the step names operate', () => {
-  assert.ok(T.allows(step('spot'), el('#dock'))); assert.ok(T.allows(step('spot'), el('#mapbox'))); for (const k of ['#gear', '#view', '#views', '#home .level']) assert.ok(!T.allows(step('spot'), el(k)), k);
+  assert.ok(T.allows(step('spot'), el('#dock'))); assert.ok(T.allows(step('spot'), el('#mapbox'))); assert.ok(T.allows(step('start'), el('#start .field')), 'the settings of the set'); assert.ok(!T.allows(step('start'), el('#start')), 'a different drill'); for (const k of ['#gear', '#view', '#views', '#home .level']) assert.ok(!T.allows(step('spot'), el(k)), k);
   assert.ok(!T.allows(step('hello'), el('#home .level')), 'the first card has no control'); assert.ok(!T.allows(step('ball'), el('#view')), 'the user only looks at a bright court'); assert.ok(!T.allows(step('part'), el('#dock', '[data-back]')), 'a button that goes back'); assert.ok(!T.allows(step('review'), el('#sheet', '#acts')), 'the next rally'); assert.ok(!T.allows(step('spot'), {}), 'a target that is not an element');
 });
 test('only the keys of the step operate, and a permitted button keeps its own keys', () => {
