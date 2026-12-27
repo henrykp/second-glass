@@ -1,9 +1,9 @@
-/* Схема корта сверху. Наша половина внизу, координаты совпадают с метрами на корте. */
+/* Court diagram from above. Our half is at the bottom, and the coordinates agree with the metres on the court. */
 (function (root) {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
-  /* Перо: каждый кадр рисует те же фигуры по порядку, но трогает в документе только изменившиеся свойства. */
+  /* A pen: each frame draws the same shapes in order but touches only the changed properties in the document. */
   class Pen {
     constructor(g) { this.g = g; this.pool = []; this.n = 0; }
     start() { this.n = 0; }
@@ -23,7 +23,7 @@
       const W = { stroke: '#fff', 'stroke-width': 0.08 };
       for (const s of [-1, 1]) el('line', { x1: -5, x2: 5, y1: s * 6.95, y2: s * 6.95, ...W }, g);
       el('line', { x1: 0, x2: 0, y1: -7.15, y2: 7.15, ...W }, g);
-      for (const s of [-1, 1]) {        // стекло толстой линией, решётка пунктиром
+      for (const s of [-1, 1]) {        // glass is a thick line, the mesh is a dashed line
         el('path', { d: `M-5.12 ${s * 6}V${s * 10.12}H5.12V${s * 6}`, fill: 'none', stroke: 'var(--glass)', 'stroke-width': 0.24 }, g);
         for (const x of [-5.12, 5.12]) el('line', { x1: x, x2: x, y1: s * 0.9, y2: s * 6, stroke: 'var(--ink)', 'stroke-width': 0.16, 'stroke-dasharray': '.22 .14' }, g);
       }
@@ -33,9 +33,9 @@
       svg.addEventListener('pointerdown', e => { const p = at(e); if (p) cb.pick(p); });
       svg.addEventListener('pointermove', e => cb.hover(at(e))); svg.addEventListener('pointerleave', () => cb.hover(null));
     }
-    // Приглушает половину корта, которая сейчас не нужна.
+    // Dims the half of the court that is not needed now.
     zones(mine, their) { this.mine.setAttribute('opacity', their && !mine ? 0.42 : 0); this.their.setAttribute('opacity', mine && !their ? 0.42 : 0); this.svg.classList.toggle('idle', !mine && !their); }
-    // Где написать «Я»: в центре круга, а если его закрывает номер — рядом, как можно ближе, не на номере, не на линии полёта и не на разметке.
+    // Where to write "me": in the centre of the circle, or, if a number covers it, as near as possible, but not on a number, a flight line or a court line.
     letter(m, nums, lines) {
       const key = [m, ...nums].map(p => p.x.toFixed(2) + ',' + p.z.toFixed(2)).join() + lines.map(l => l.pts.length + l.pts.slice(0, 12)).join(); if (key === this.meKey) return this.meAt; this.meKey = key;
       const far = (q, L) => L.reduce((d, n) => Math.min(d, Math.hypot(n.x - q.x, n.z - q.z)), 9); if (far(m, nums) > 0.9) return this.meAt = m;
@@ -45,7 +45,7 @@
       }
       return this.meAt = best;
     }
-    /* Номера стоят точно на своих местах. «Я» — прозрачный круг размером с партнёра: сквозь него видно корт и полёт мяча. s: {me, partner, opps, stand, ideal, target, hover, lines:[{pts,color}], dots:[{x,z,label}], ball, reach} */
+    /* The numbers are exactly on their places. "Me" is a transparent circle of the partner's size: the court and the ball flight show through it. s: {me, partner, opps, stand, ideal, target, hover, lines:[{pts,color}], dots:[{x,z,label}], ball, reach} */
     draw(s) {
       const P = this.pen = this.pen || new Pen(this.dyn), el = (n, a, t) => P.el(n, a, t); P.start();
       for (const a of s.areas || []) el('rect', { x: Math.min(a[0], a[2]), y: Math.min(a[1], a[3]), width: Math.abs(a[2] - a[0]), height: Math.abs(a[3] - a[1]), fill: '#fff', opacity: 0.26 });

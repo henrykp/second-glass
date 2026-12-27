@@ -1,11 +1,11 @@
-/* Карта навыков: корт в перспективе, упражнения стоят там, где они нужны в игре. */
+/* Skill map: the court in perspective; the drills stand where the game needs them. */
 (function (root) {
   'use strict';
   const W = 1000, H = 760, ZONE = { serve: [0.2, 8.2], double: [3.7, 8.2], net: [2.6, 1.3], over: [2.6, 4.75], pair: [-2.6, 3.1] }, R = 0.95, ORDER = ['serve', 'double', 'net', 'over', 'pair'];
-  // Камера за задним стеклом, чуть выше его края.
+  // A camera behind the back glass, slightly above its edge.
   const EYE = { y: 19, z: 20, c: Math.cos(0.92), s: Math.sin(0.92) };
   function raw(x, y, z) { const dy = y - EYE.y, dz = EYE.z - z, d = dz * EYE.c - dy * EYE.s; return [x / d, -(dy * EYE.c + dz * EYE.s) / d]; }
-  // Вписываем корт со стёклами в рамку.
+  // Fit the court with its glass into the frame.
   const box = [[-5, 3, 10], [5, 3, 10], [5, 0, 10], [-5, 0.92, 0], [5, 3, 6]].map(p => raw(...p)), min = i => Math.min(...box.map(p => p[i])), max = i => Math.max(...box.map(p => p[i])), K = Math.min((W - 20) / (max(0) - min(0)), (H - 20) / (max(1) - min(1)));
   function proj(x, y, z) { const p = raw(x, y, z); return [W / 2 + p[0] * K, H / 2 + (p[1] - (min(1) + max(1)) / 2) * K]; }
   const path = (a, close) => 'M' + a.map(p => proj(...p).map(v => v.toFixed(1)).join(' ')).join('L') + (close ? 'Z' : '');
@@ -13,7 +13,7 @@
   function avg(k) { return k && k.last && k.last.length ? Math.round(k.last.reduce((a, b) => a + b, 0) / k.last.length) : null; }
   const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  // Что делать дальше: сначала то, что ещё не пробовал, затем самое слабое.
+  // What to do next: first what the user has not tried, then the weakest.
   function advise(cfg) {
     const fresh = ORDER.find(d => !cfg.stats[d]); if (fresh) return { d: fresh, first: !Object.keys(cfg.stats).length, fresh: true };
     const d = ORDER.slice().sort((a, b) => avg(cfg.stats[a]) - avg(cfg.stats[b]))[0]; return { d, v: avg(cfg.stats[d]) };
@@ -38,7 +38,7 @@
       <div><h2>${$t('На слух')}</h2><p class="big">${heard ? $t('{n} из {m}', { n: heard, m: root.EarsCore.ORDER.length }) : `${root.EarsCore.ORDER.length} ${$n(root.EarsCore.ORDER.length, 'упражнение|упражнения|упражнений')}`}</p><button class="link" data-view="ears">${heard ? $t('продолжить') : $t('закрыть глаза и слушать')}</button></div></div>`;
     level(box, cfg);
   }
-  // Переключатель меняется на месте: экран не мигает и фокус не теряется.
+  // The switch changes in place: the screen does not blink and the focus stays.
   function level(box, cfg) { const hard = cfg.level === 'hard', w = box.querySelector('.level .what'); if (!w) return; box.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.level === 'hard') === hard)); w.textContent = hard ? $t('Траектория скрыта, читай мяч сам') : $t('Пунктир показывает, куда летит мяч'); }
   root.Home = { render, level, avg, advise, key, TOPIC };
 })(self);

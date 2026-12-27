@@ -1,4 +1,4 @@
-/* Разбор розыгрыша словами. Опирается на посчитанные величины, а не на заготовленные ответы. */
+/* The rally review in words. It uses computed values, not prepared answers. */
 (function (root) {
   'use strict';
   const D = root.Drills || require('./drills.js'), P = root.Physics || require('./physics.js'), I18n = root.I18n || require('./i18n.js'), { $t, num } = I18n;
@@ -26,7 +26,7 @@
   };
   const tip = r => { const t = TIPS[r.pair && r.variant === 'centre' ? 'centre2' : r.variant]; return typeof t === 'function' ? t(r) : $t(t); };
 
-  /* Вращение подачи: что сделала ракетка, насколько мяч сместился по сравнению с такой же подачей без вращения и что с этим делать. */
+  /* Serve spin: what the racket did, how much the ball moved compared with the same serve without spin, and what to do about it. */
   const spinName = r => { const n = Math.round(Math.hypot(r.top, r.side)); return $t(D.SPINS[r.spinKind].name).toLowerCase() + (r.spinKind === 'flat' ? '' : ', ' + $t('{n} об/с', { n }).replace(' ', '\u00a0')); };
   function spinShift(r) {
     const t = r.best.t, base = P.simulate(r.from, P.aimTime(r.from, r.target, r.tr.events[0].t, null).v, null), a = P.at(r.tr, t), b = P.at(base, t); return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
@@ -40,20 +40,20 @@
     return `${$t(how)} ${a.length ? $t('К удобному моменту мяч был {x}, чем без вращения.', { x: a.length > 1 ? a.slice(0, -1).join(', ') + ` ${$t('и')} ` + a[a.length - 1] : a[0] }) + ' ' : ''}${$t(todo)}${more}`;
   }
 
-  function shift(from, to) {                 // «на 1,2 м ближе к сетке и на 0,6 м левее»
+  function shift(from, to) {                 // "1.2 m nearer to the net and 0.6 m more to the left"
     const dz = to.z - from.z, dx = to.x - from.x, a = [];
     if (Math.abs(dz) > 0.3) a.push($t(dz < 0 ? 'на {n} ближе к сетке' : 'на {n} дальше от сетки', { n: m(dz) }));
     if (Math.abs(dx) > 0.3) a.push($t(dx < 0 ? 'на {n} левее' : 'на {n} правее', { n: m(dx) }));
     return a.join(` ${$t('и')} `);
   }
-  // Куда идти от исходного места, коротко: для кнопок выбора.
+  // Where to go from the initial position, short: for the choice buttons.
   function steps(from, to) {
     const dz = to.z - from.z, dx = to.x - from.x, a = [];
     if (Math.abs(dz) > 0.35) a.push($t(dz < 0 ? 'вперёд {n}' : 'назад {n}', { n: m(dz) })); if (Math.abs(dx) > 0.35) a.push($t(dx < 0 ? 'влево {n}' : 'вправо {n}', { n: m(dx) }));
     return a.join(', ') || $t('остаться на месте');
   }
   const goodSpot = a => { const i = (a.spots || []).findIndex(s => s.good); return i < 0 ? '' : $t('точка {n}', { n: i + 1 }); };
-  function why(c, ph, body) {                      // что сильнее всего мешало удару
+  function why(c, ph, body) {                      // what disturbed the hit the most
     if (!c) return $t(body ? 'Ты стоишь на пути мяча: он попал бы в тебя.' : 'Отсюда до мяча не дотянуться.');
     const p = c.parts, k = Object.keys(p).filter(x => x !== 'hand').sort((a, b) => p[a] - p[b])[0];
     if (p[k] > 0.82) return '';
@@ -79,7 +79,7 @@
     const ok = r.who === 'any' || r.who === by, me = r.best ? r.best.score : 0, pa = r.paBest ? r.paBest.score : 0, v = ok ? 1 : by === 'none' ? 0 : D.clamp((by === 'me' ? me / (pa || 1) : pa / (me || 1)) * 0.7, 0, 0.6);
     return { name: 'Чей мяч', v, text: $t(r.who === 'any' ? 'Мяч общий, удобно обоим. Главное, чтобы бил кто-то один: назовите мяч голосом.' : r.who === 'me' ? ok ? 'Верно, мяч твой.' : 'Мяч твой: тебе до него ближе и удобнее.' : ok ? 'Верно, мяч партнёра.' : 'Мяч партнёра: партнёр берёт его удобнее.') };
   }
-  // Бил партнёр (или никто, хотя мяч оставили ему): оцениваем, правильно ли ты его подстраховал.
+  // The partner hit (or nobody did, although the ball was theirs): score how well you covered them.
   function reviewPartner(a) {
     const r = a.ral, hit = a.paHit, ideal = hit ? D.cover(r, hit.player, r.sx) : a.stand, me = a.meAt, d = hit ? Math.hypot(me.x - ideal.x, me.z - ideal.z) : 9, rows = [whoRow(r, 'pa')];
     const pos = hit ? D.clamp(1 - (d - 0.7) / 3.2, 0, 1) : 0, off = shift(me, ideal);
@@ -119,7 +119,7 @@
       const mine = D.expected(r, a.contact, a.shotId, a.target, 40), opt = D.shotOptions(r, a.contact, 24); best = opt.best;
       sv = D.clamp((mine.value + 0.05) / best.value, 0, 1);
       const chance = $t('Из такого положения в корт попадают {n} из 10.', { n: ten(mine.inPlay) });
-      // Варианты с близкой ценностью считаем равноправными.
+      // Options with a similar value are equal.
       const equal = opt.ids.filter(k => opt[k].value > best.value - 0.07).map(k => aimText(k, opt[k].target, r));
       const luck = sv > 0.87 && a.our.result.value < 0.32 ? $t('Решение верное, подвело исполнение.') : '';
       st = `${$t(RES[a.our.result.code])} ${luck} ${chance} ` + (sv > 0.87 ? (equal.length > 1 ? $t('Здесь годились: {x}.', { x: equal.join(', ') }) : '') : $t('Надёжнее: {x}.', { x: equal.join(` ${$t('или')} `) }));

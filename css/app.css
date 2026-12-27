@@ -1,8 +1,8 @@
-/* Цвет несёт смысл, поэтому у каждого одно значение во всём приложении.
-   Синий акцент: то, что можно нажать, и текущий шаг. Зелёный, охра, розовый: оценка, всегда вместе со значком или словом.
-   Цвета корта одинаковы на схемах, на карте и на трёхмерном корте: жёлтый — мяч и его полёт, белый — ты, твоё место и твой удар,
-   голубой — партнёр, оранжевый — соперники. Всё остальное нейтральное.
-   Пары цветов проверяет tests/color.test.js. */
+/* Each color has one meaning in the whole app.
+   Blue accent: what you can press, and the current step. Green, ochre, pink: a score, always together with an icon or a word.
+   The court colors are the same in the diagrams, on the map and on the 3D court: yellow is the ball and its flight, white is you, your place and your shot,
+   light blue is the partner, orange is the opponents. All the rest is neutral.
+   tests/color.test.js checks the color pairs. */
 :root,[data-tone=light]{color-scheme:light;
   --bg:#f3f4f5;--surface:#ffffff;--sunken:#eaecee;--hover:#dfe2e5;--text:#22262b;--soft:#565d65;--line:#d9dcdf;--edge:#858c94;
   --accent:#1f5fc4;--accent-h:#184da1;--on-accent:#ffffff;--tint:#e5edf9;
@@ -40,7 +40,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .zone:focus-visible{outline-color:#fff}
 kbd{font:600 13px/1 var(--body);display:inline-block;padding:4px 6px;border-radius:4px;border:1.500px solid currentColor;opacity:.8;white-space:nowrap}.main kbd{opacity:1}
 
-/* кнопки */
+/* buttons */
 .main,.line{min-height:52px;padding:0 20px;font-weight:600;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:12px;transition:background .15s,transform .15s var(--ease),border-color .15s}
 .main{background:var(--accent);color:var(--on-accent)}@media(hover:hover){.main:hover{background:var(--accent-h)}}
 .line{border:2px solid var(--edge)}@media(hover:hover){.line:hover{border-color:currentColor}}
@@ -49,7 +49,7 @@ kbd{font:600 13px/1 var(--body);display:inline-block;padding:4px 6px;border-radi
 .link{text-decoration:underline;text-decoration-thickness:1.500px;text-underline-offset:4px;font-weight:500;min-height:44px;padding:0 4px;display:inline-flex;align-items:center}@media(hover:hover){.link:hover{text-decoration-thickness:3px}}
 .disc{flex:none;width:38px;height:38px;border-radius:50%;background:var(--surface);color:var(--text);box-shadow:inset 0 0 0 2px var(--edge);display:grid;place-items:center;font:800 27px/1 var(--head)}
 
-/* рельс */
+/* rail */
 #rail{background:var(--surface);border-right:1px solid var(--line);color:var(--text);display:flex;flex-direction:column;align-items:stretch;padding:22px 8px 14px;z-index:6}
 .brand{display:grid;justify-items:center;gap:7px;margin:0 0 26px}.brand b{font:800 19px/.92 'Sofia Sans Extra Condensed',Impact,sans-serif;text-align:center;width:min-content}
 .logo{width:40px;height:40px;stroke-width:3.200;stroke-linecap:square;stroke-linejoin:miter}.logo circle{fill:var(--ball);stroke:currentColor;stroke-width:1.5}
@@ -60,13 +60,13 @@ kbd{font:600 13px/1 var(--body);display:inline-block;padding:4px 6px;border-radi
 #rail button[aria-current=page]{color:var(--accent);background:var(--tint);font-weight:600}
 #level[data-now=easy] .i-hard,#eye:not([data-now=pano]) .i-pano,#eye:not([data-now=back]) .i-back{display:none}
 
-/* выбор языка: список открывается рядом с кнопкой */
+/* language menu: the list opens adjacent to the button */
 #langs,#places{position:fixed;inset:auto auto 14px calc(var(--rail) + 8px);margin:0;padding:6px;width:208px;border:1px solid var(--edge);border-radius:var(--r);background:var(--surface);color:var(--text)}
 #langs button,#places button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;font-weight:500}@media(hover:hover){#langs button:hover,#places button:hover{background:var(--sunken)}}
 #langs svg,#places svg{width:22px;height:22px;visibility:hidden}#langs [aria-checked=true],#places [aria-checked=true]{color:var(--accent);font-weight:600}#langs [aria-checked=true] svg,#places [aria-checked=true] svg{visibility:visible}
 #places [role=group]+[role=group]{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}#place[data-now=day] .i-night,#place[data-now=night] .i-day{display:none}
 
-/* корт */
+/* court */
 #stage{position:absolute;inset:0;overflow:hidden;background:var(--court);user-select:none}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;filter:var(--view)}#view.aim{cursor:crosshair}
 #stage.review #view{cursor:grab}
@@ -76,7 +76,7 @@ kbd{font:600 13px/1 var(--body);display:inline-block;padding:4px 6px;border-radi
 @keyframes mark{from{stroke-dashoffset:1}}
 #load.fail{background:var(--bg);color:var(--text);max-width:none;text-align:center;padding:24px}#load.fail p:last-of-type{font:400 17px/1.500 var(--body);max-width:46ch}
 
-/* счёт подхода */
+/* score of the set */
 #hud{position:absolute;left:24px;top:22px;background:var(--surface);padding:12px 16px 13px;border-radius:var(--r);display:grid;gap:9px;pointer-events:none}
 #hud:empty{display:none}#hud b{font:800 26px/1 var(--head)}#hud span{font-size:14px;color:var(--soft);margin-left:10px;font-weight:400;font-family:var(--body)}
 .set{display:flex;gap:4px;align-items:flex-end;height:26px}
@@ -84,7 +84,7 @@ kbd{font:600 13px/1 var(--body);display:inline-block;padding:4px 6px;border-radi
 .set i[style]{background:var(--c)}.set i.now{background:var(--accent);animation:beat 1.600s infinite}
 @keyframes beat{50%{opacity:.35}}
 
-/* схема */
+/* diagram */
 #mapbox{position:absolute;left:24px;bottom:24px;width:clamp(140px,11.5vw,196px);background:var(--surface);border-radius:var(--r);padding:8px;transition:opacity .2s,box-shadow .2s}
 #map{display:block;width:100%;aspect-ratio:11.4/21.4;touch-action:none;cursor:pointer}#map.idle{cursor:default}
 #mapcap{font-size:14px;line-height:1.300;text-align:center;padding:8px 2px 4px}#mapcap:empty{display:none}
@@ -92,10 +92,10 @@ kbd{font:600 13px/1 var(--body);display:inline-block;padding:4px 6px;border-radi
 .court,#map,#b-side{stroke:none;stroke-linecap:butt;stroke-linejoin:miter}
 .court text,#map text{font:700 .52px var(--body);text-anchor:middle;pointer-events:none;stroke:none}
 
-[data-side=left] #mapbox{left:auto;right:24px}   /* схема стоит у дальней от мяча стороны */
+[data-side=left] #mapbox{left:auto;right:24px}   /* the diagram is on the side away from the ball */
 #stage:has(#start:not(:empty)) #mapbox{left:auto;right:24px}
 
-/* решение: всегда в одном месте, под мячом */
+/* the decision: always in one place, below the ball */
 #dock{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:min(900px,calc(100% - 2*clamp(140px,11.5vw,196px) - 110px));background:var(--surface);border-radius:var(--r);padding:16px 18px 18px}
 #dock:empty{display:none}
 #dock .ask{display:flex;align-items:baseline;gap:18px;justify-content:space-between;margin-bottom:12px}
@@ -117,7 +117,7 @@ kbd{font:600 13px/1 var(--body);display:inline-block;padding:4px 6px;border-radi
 #dock .pick+.row2{margin-top:var(--g)}
 .wait{font-weight:500}
 
-/* старт */
+/* start */
 #start{position:absolute;left:0;top:0;bottom:0;width:min(440px,100%);background:var(--surface);padding:32px 30px 26px;overflow-y:auto;display:flex;flex-direction:column}
 #start:empty{display:none}
 #start>h1{font-size:19px;font-family:var(--body);font-weight:600;letter-spacing:0;margin-bottom:12px;color:var(--soft)}
@@ -132,7 +132,7 @@ select{min-height:48px;width:100%;background:var(--surface);color:var(--text);bo
 .seg button,.seg span{min-height:42px;display:grid;place-items:center;text-align:center;font-weight:600;font-size:15px;border-radius:4px;color:var(--text);cursor:pointer;transition:background .15s}
 @media(hover:hover){.seg button:hover{background:var(--hover)}}.seg [aria-pressed=true],.seg input:checked+span{background:var(--surface);color:var(--accent);box-shadow:0 0 0 2px var(--accent)}@media(hover:hover){.seg [aria-pressed=true]:hover{background:var(--surface);color:var(--accent);box-shadow:0 0 0 2px var(--accent)}}
 
-/* лист: разбор и урок */
+/* sheet: review and lesson */
 .sheet{background:var(--surface);color:var(--text);display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain}
 .sheet>div{padding:28px 28px 20px}.sheet>footer{position:sticky;bottom:0;margin-top:auto;background:var(--surface);padding:14px 28px 22px;border-top:2px solid var(--line)}.sheet>footer:empty{display:none}
 .muted{color:var(--soft);font-size:15px}
@@ -151,13 +151,13 @@ select{min-height:48px;width:100%;background:var(--surface);color:var(--text);bo
 .good{--c:var(--ok)}.fair{--c:var(--fair)}.weak{--c:var(--weak)}.mark{width:22px;height:22px;color:var(--c);stroke-width:2.600}
 .keep{margin-top:20px;font-size:17px;line-height:1.450}.keep b{display:block;font:800 25px/1 var(--head);margin-bottom:6px}
 .below{display:flex;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
-/* итог подхода */
+/* result of the set */
 .bars{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;align-items:end;height:150px;margin:24px 0 8px;border-bottom:2px solid var(--edge)}
 .bars i{background:var(--c);height:var(--h);min-height:3px;transform-origin:bottom;animation:grow .6s var(--ease) both;animation-delay:calc(var(--n)*45ms);position:relative}
 @keyframes grow{from{transform:scaleY(0)}}
 .bars i span{position:absolute;bottom:100%;left:0;right:0;text-align:center;font:800 18px/1.200 var(--head);font-style:normal}
 
-/* лента повтора */
+/* replay timeline */
 #time{position:absolute;left:24px;bottom:22px;right:calc(min(424px,100%) + 24px);background:var(--surface);border-radius:var(--r);padding:12px 18px 10px 12px;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}#time:empty{display:none}
 #play{width:48px;height:48px;display:grid;place-items:center;background:var(--sunken)}@media(hover:hover){#play:hover{background:var(--hover)}}#play svg{width:22px;height:22px;fill:currentColor;stroke:none}
 .track{position:relative;height:50px}
@@ -168,7 +168,7 @@ select{min-height:48px;width:100%;background:var(--surface);color:var(--text);bo
 .track span{position:absolute;top:7px;left:var(--x);transform:translateX(-50%);font-size:13px;line-height:1.200;padding-top:20px;color:var(--soft);white-space:nowrap;pointer-events:none}
 .track span::before{content:"";position:absolute;left:50%;top:0;width:2px;height:12px;background:var(--edge)}.track .you{color:var(--accent);font-weight:700}.track .you::before{background:var(--accent)}
 
-/* карта навыков */
+/* skill map */
 #home{overflow-y:auto;background:var(--bg);display:grid;grid-template-columns:minmax(330px,.62fr) 1fr;grid-template-rows:minmax(0,1fr) auto}
 .next{padding:clamp(28px,5vh,60px) 0 28px clamp(24px,4vw,64px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:20px;z-index:1}
 .next h1{font-size:clamp(58px,7vw,112px);line-height:.84;font-weight:900}.next h1 small{display:block;font:600 18px/1.300 var(--body);margin-bottom:14px;letter-spacing:0}
@@ -185,7 +185,7 @@ select{min-height:48px;width:100%;background:var(--surface);color:var(--text);bo
 .log h2{font:600 15px/1.300 var(--body);color:var(--soft);letter-spacing:0;margin-bottom:9px}.log .big{font:800 40px/.95 var(--head)}.log .link{margin-left:-4px;margin-bottom:-10px}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;max-width:380px}.week div{display:grid;gap:6px;justify-items:center;font-size:13px;color:var(--soft)}.week i{width:100%;height:44px;background:var(--sunken);display:flex;align-items:flex-end}.week i::before{content:"";width:100%;height:var(--h);background:var(--accent)}.week .today{color:var(--text);font-weight:600}
 
-/* теория */
+/* theory */
 #theory{display:grid;grid-template-columns:268px minmax(0,1fr) 432px;background:var(--bg)}
 #topics{padding:26px 12px 20px 20px;overflow-y:auto}
 #topics h2{font:600 15px/1.300 var(--body);color:var(--soft);margin:20px 10px 6px;letter-spacing:0}#topics h2:first-child{margin-top:0}
@@ -217,7 +217,7 @@ select{min-height:48px;width:100%;background:var(--surface);color:var(--text);bo
 .qbar{display:flex;gap:4px;margin:0 0 22px}.qbar i{flex:1;height:6px;background:var(--hover)}.qbar i.y{background:var(--ok)}.qbar i.n{background:var(--weak)}.qbar i.c{background:var(--accent)}
 .final{font:900 118px/.8 var(--head);display:block;margin:6px 0 14px}.final small{font-size:46px;font-weight:800;color:var(--soft)}
 
-/* настройки */
+/* settings */
 button,summary,label,select,input{touch-action:manipulation}
 #scrim{position:fixed;inset:0;z-index:30;background:var(--scrim)}
 dialog{position:fixed;inset:0;margin:auto;height:fit-content;overflow:auto;z-index:31;border:0;border-radius:var(--r);padding:30px;width:min(460px,calc(100vw - 32px));max-height:calc(100% - 32px);color:var(--text);background:var(--surface)}
@@ -228,7 +228,7 @@ dialog fieldset small{display:block;margin-top:8px;font-size:14px;line-height:1.
 [role=switch]{appearance:none;flex:none;width:52px;height:30px;border-radius:15px;background:var(--edge);margin:0;position:relative;cursor:pointer;transition:background .18s}[role=switch]::before{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:var(--surface);left:4px;top:4px;transition:transform .18s var(--ease)}[role=switch]:checked{background:var(--accent)}[role=switch]:checked::before{transform:translateX(22px);background:var(--on-accent)}
 dialog details{border-top:2px solid var(--line);border-bottom:2px solid var(--line);margin-bottom:22px}dialog summary{min-height:56px;display:flex;align-items:center;font-weight:600;cursor:pointer}.keys{display:grid;gap:9px;padding-bottom:16px;font-size:15px}.keys div{display:grid;grid-template-columns:128px 1fr}
 
-/* графика: набор эффектов, под ним по желанию каждый отдельно */
+/* graphics: a set of effects, and below it each effect on request */
 dialog .seg.four{grid-auto-flow:row;grid-template-columns:1fr 1fr}dialog .seg.four label:nth-child(5){grid-column:1/-1}
 fieldset details{margin:10px 0 0}fieldset details>small{margin:0 0 12px}fieldset .row small{margin:0;line-height:1.35}fieldset .row{padding:8px 0}fieldset .row .why{color:var(--text);font-weight:600}.why:empty{display:none}
 [role=switch]:disabled{opacity:.45;cursor:default}.row:has(:disabled){cursor:default}
@@ -238,7 +238,7 @@ fieldset details{margin:10px 0 0}fieldset details>small{margin:0 0 12px}fieldset
 #gfx-note{margin-top:12px;padding:12px 14px;background:var(--sunken);border-radius:var(--r);font-size:15px;line-height:1.4}#gfx-note .link{padding:0;margin-bottom:-8px}
 dialog summary{justify-content:space-between;list-style:none}dialog summary::-webkit-details-marker{display:none}dialog summary::after{content:"";width:9px;height:9px;margin:-5px 6px 0 0;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s var(--ease)}dialog [open]>summary::after{margin-top:5px;transform:rotate(225deg)}
 
-/* появление */
+/* appearance */
 .in{animation:rise .32s var(--ease) both}@keyframes rise{from{opacity:0;transform:translateY(12px)}}
 #dock.in{animation-name:risec}@keyframes risec{from{opacity:0;transform:translate(-50%,14px)}}
 #sheet.in{animation:slide .38s var(--ease) both}@keyframes slide{from{transform:translateX(48px);opacity:0}}
@@ -260,14 +260,14 @@ dialog summary{justify-content:space-between;list-style:none}dialog summary::-we
   kbd{display:none}#start{width:100%;padding:18px 18px 16px}.drill>button{font-size:26px;padding:9px 0}.drill>button[aria-expanded=true]{font-size:38px;padding:12px 0 4px}
   #hud{left:12px;top:12px}#mapbox{right:12px;top:12px;bottom:auto;width:104px}#mapcap{display:none}
   #dock{bottom:12px;width:calc(100% - 24px);max-width:none;padding:12px}#dock .ask{flex-wrap:wrap;gap:4px 12px;margin-bottom:9px}#dock h2{font-size:29px}.pick{grid-auto-columns:minmax(0,1fr)}.pick button{padding:9px 8px;gap:7px;font-size:14px}.pick .disc{width:30px;height:30px;font-size:21px}.pick .arrow{display:none}.pick.tall{grid-auto-flow:row;grid-template-columns:1fr 1fr}.pick.tall.three{grid-template-columns:repeat(3,minmax(0,1fr))}.pick.tall button{min-width:0}.pick.tall svg{height:34px}
-  #sheet{top:auto;height:58%;width:100%;border-radius:1px}   /* 1px: непрозрачный прямоугольник внизу заставляет Chromium выбросить слой холста целиком */
+  #sheet{top:auto;height:58%;width:100%;border-radius:1px}   /* 1px: an opaque rectangle at the bottom makes Chromium remove the full canvas layer */
   #time{right:12px;left:12px;bottom:calc(58% + 10px)}.score b{font-size:84px}
   #home{display:block}.next{padding:28px 18px 8px}.field3d{width:100%}.log{grid-template-columns:1fr;padding:0 18px}.log>*+*{border-left:0;border-top:2px solid var(--line);padding-left:0}.zone{font-size:14px}.zone small{font-size:13px}
   #dock .row2{grid-template-columns:1fr}#theory{display:block;overflow-y:auto}#topics{padding:8px 10px;display:flex;gap:4px;overflow-x:auto}#topics h2,#topics hr{display:none}#topics button{width:auto;flex:none;white-space:nowrap}#board{height:66vh;padding:8px 14px}#theory .sheet{overflow:visible}
   #theory.quiz #topics,#theory.quiz #b-side,#theory.quiz #b-text{display:none}#theory.quiz #board{height:44vh}
   .hide-s{display:none}
 }
-/* на телефоне семь кнопок с подписями не помещаются: на корте у инструментов остаются значки, названия читает экранный диктор */
+/* seven buttons with labels do not fit on a phone: on the court the tools keep their icons, and a screen reader reads the names */
 @media(min-width:861px) and (max-height:700px){#rail{padding-block:12px 8px}#rail .brand{margin-bottom:8px}#views,#tools{gap:0}#rail button{padding:7px 2px 6px;gap:3px;font-size:12.500px}#rail button svg{width:23px;height:23px}}
 @media(max-width:520px){#place{display:none!important}#tools:has(#level:not([hidden])) button{min-width:44px;padding-inline:2px}#tools:has(#level:not([hidden])) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#views:has(+#tools #level:not([hidden])) button{min-width:50px;padding-inline:2px}#views:has(+#tools #level:not([hidden])),#tools:has(#level:not([hidden])){gap:2px}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}}
@@ -277,7 +277,7 @@ dialog summary{justify-content:space-between;list-style:none}dialog summary::-we
 ul.yes>li,ul.no>li{color:var(--text)}.yes svg,svg.yes{color:var(--ok)}.no svg,svg.no{color:var(--weak)}
 @media(max-width:1180px),(max-height:760px){.zone small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(hover:none){kbd{display:none}}
-/* условные цвета: подпись под схемой и термины в тексте шага */
+/* symbolic colors: the caption below the diagram and the terms in the step text */
 .legend{display:flex;gap:4px 18px;flex-wrap:wrap;justify-content:center;font-size:14px;color:var(--soft);list-style:none;padding:0}.legend li{display:flex;align-items:center;gap:7px}
 .legend i{width:16px;height:16px;border-radius:50%;background:var(--k);border:2px solid var(--ink)}[data-tone=dark] .legend i{border-color:var(--edge)}.legend .ln{height:4px;width:22px;border-radius:0;border:0;background:var(--k);box-shadow:0 0 0 1.5px var(--ink)}
 #b-text mark{background:none;color:inherit;text-decoration:underline;text-decoration-thickness:5px;text-underline-offset:4px;text-decoration-color:var(--k);text-decoration-skip-ink:none}
@@ -286,7 +286,7 @@ ul.yes>li,ul.no>li{color:var(--text)}.yes svg,svg.yes{color:var(--ok)}.no svg,sv
 @media(max-height:700px),(max-width:860px){.legend{display:none}}
 .vol{padding-block:5px}
 #vol-more .row{margin-top:8px}
-/* тренировка слуха */
+/* exercises for the ear */
 #ears{display:grid;grid-template-columns:minmax(0,1fr) 460px;background:var(--bg)}#e-pic{display:grid;place-items:center;padding:28px;min-height:0;min-width:0}#e-court{height:100%;max-width:100%;max-height:min(100%,860px);min-height:0}
 #e-court .fl{fill:var(--court)}#e-court path{fill:none}#e-court .ln{stroke:#fff;stroke-width:4}#e-court .nt{stroke:#fff;stroke-width:7}#e-court .gl{stroke:var(--glass);stroke-width:11}#e-court .ms{stroke:var(--mesh);stroke-width:5;stroke-dasharray:4 7}#e-court .look{fill:#fff;fill-opacity:.2}
 #e-court circle{stroke:var(--ink);stroke-width:3}#e-court .you{fill:var(--me)}#e-court .opp{fill:var(--opp)}#e-court .bl{fill:var(--ball)}#e-court .fly{stroke:var(--ball);stroke-width:5;stroke-dasharray:3 9;stroke-linecap:round}#e-court .wave{fill:none;stroke:#fff;stroke-width:4;transform-box:fill-box;transform-origin:center;animation:wave 1.1s 2 var(--ease) both}@keyframes wave{from{opacity:.95;transform:scale(.8)}to{opacity:0;transform:scale(4)}}
