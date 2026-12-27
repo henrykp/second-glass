@@ -7,6 +7,8 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 ### Added
 - A public playground for release candidates, on a different domain than the public site.
 - A release agent for Claude Code.
+- A public preview of each pull request, and rules for the status of the work in GitHub issues.
+- A skill for Claude Code that takes a pull request through its checks and review comments. `node tools/pr.js` shows the state.
 
 ### Changed
 - The tour makes the screen dark except for the control that it describes, and the other controls do not operate. On a phone, the card does not cover the diagram or the replay control.

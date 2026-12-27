@@ -332,11 +332,11 @@ Other sources:
 | Surroundings | 7 kinds | temporary: seven different places | a padel club after sunset |
 
 ### How to record on a court
-This is the best source, because one session gives all necessary sounds with a clear license. A phone is sufficient for a first test.
+This is the best source, because one session gives all necessary sounds with a clear license. A phone is sufficient for a first test. The full plan with all series and file names is in [issue 17](https://github.com/henrykp/second-glass/issues/17).
 
 1. Select an outdoor court at a quiet time without wind.
 2. Use WAV at 48 kHz and set the level by hand. Do not use automatic level or noise reduction.
-3. Put the microphone 1–2 m from the contact and a minimum of 3 m from the glass.
+3. Put the microphone 1–2 m from the contact. For all sounds that are not glass, put it also a minimum of 3 m from the glass.
 4. Record ten weak, ten medium and ten strong contacts for each surface.
 5. Record ten hits for each shot: flat, slice, topspin, volley, bandeja, víbora and smash.
 6. Record ten hits near the edge of the racket and ten on the frame.

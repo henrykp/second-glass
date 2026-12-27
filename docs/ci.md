@@ -7,6 +7,7 @@ The workflows are in `.github/workflows/`.
 | `ci.yml` | Each pull request and each push to `main` | Does all checks |
 | `checks.yml` | `ci.yml`, `release-checks.yml` and `release.yml` call it | Contains the checks |
 | `code-review.yml` | Each pull request that is ready for review | Claude reads the change and writes comments |
+| `preview.yml` | Each pull request from a branch of this repository | Puts the pull request on the playground |
 | `security.yml` | Pull request, push to `main`, each Monday | CodeQL and dependency review |
 | `prepare-release.yml` | A person starts it | Changes the version and opens the release pull request |
 | `release-checks.yml` | `prepare-release.yml` starts it on the release branch | Does all checks, reports `Checks passed` and puts the candidate on the playground |
@@ -28,7 +29,9 @@ ESLint shows its messages on the changed lines of the pull request.
 ## Automated code review
 Claude reviews each pull request from a branch of this repository. It does not review pull requests from forks or from Dependabot, because GitHub does not give them an identity token. A person must review those.
 
-The review cannot approve, change or merge code. It is not part of `Checks passed`.
+The review cannot approve, change or merge code. It is not part of `Checks passed`. But an open conversation stops the merge, because the protection of `main` has the rule "Require conversation resolution".
+
+The skill [pull-request](../.claude/skills/pull-request/SKILL.md) tells an agent how to answer the comments and how to take a pull request to the merge. `node tools/pr.js` shows the checks, the open conversations, the comments and the next step.
 
 The review does not use a stored key. GitHub gives the job an identity token, and the action exchanges it for a short access token of the [Claude Console](https://platform.claude.com/). The name of this method is [Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions). Each review uses the credits of the Console organization. A Claude Max plan includes [monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans).
 
@@ -127,24 +130,38 @@ git fetch origin && git tag v1.2.3 <commit> && git push origin v1.2.3
 ```
 
 ## The playground
-The playground is a public address on Cloudflare Pages for versions that are not released. All persons with the link can open it, and search engines do not show it.
+The playground is a group of public addresses on Cloudflare Pages for versions that are not released. All persons with the link can open it, and search engines do not show it.
 
 | Version | Address |
 |---|---|
 | Release candidate | `next.<project>.pages.dev`. Each new candidate replaces the previous one |
+| Pull request | `pr-<number>.<project>.pages.dev`, such as `pr-12.<project>.pages.dev`. Each new commit replaces the previous one |
 | A different branch | The branch name, such as `my-branch.<project>.pages.dev` |
 
-The pull request shows the full address as the deployment `playground`. The pipeline puts a version there only after all checks pass. A failure of the playground does not stop a release.
+The name of the project is `second-glass`. A failure of the playground does not stop a merge or a release.
 
-The playground is on its own domain. The browser keeps the progress of a player separately for each domain. Thus an error in a candidate cannot damage the progress on the public site.
+### The preview of a pull request
+`preview.yml` puts each pull request on the playground, also a draft. It writes the address in one comment, and each new commit updates this comment.
 
-To try a different branch, start the same workflow on it:
+The preview does not wait for the checks. Thus you can try a change that has a failed check. Look at `Checks passed` before you merge.
+
+Pull requests from forks and from Dependabot have no preview, because GitHub does not give them the secrets. A release pull request uses the address `next`.
+
+The address continues to operate after the merge. Cloudflare keeps the 100 newest deployments and deletes the others after 30 days.
+
+### Release candidates and other branches
+`release-checks.yml` puts a version on the playground only after all checks pass. The pull request shows the full address as the deployment `playground`.
+
+Each address of the playground is a separate domain. The browser keeps the progress of a player separately for each domain. Thus an error in a candidate cannot damage the progress on the public site. A new address starts without progress.
+
+To try a branch without a pull request, start the same workflow on it:
 
 ```bash
 gh workflow run release-checks.yml --repo henrykp/second-glass --ref my-branch
 ```
 
-The workflow uses two secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The token must have only the permission "Account, Cloudflare Pages, Edit". If the token has an end date, make a new token before that date.
+### Secrets
+The two workflows use two secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The token must have only the permission "Account, Cloudflare Pages, Edit". If the token has an end date, make a new token before that date.
 
 ## Deploy the site
 The site is https://henrykp.github.io/second-glass/. All persons can open it.
@@ -157,7 +174,7 @@ gh variable set DEPLOY_PAGES --body false --repo henrykp/second-glass
 
 The site shows only the newest release. A merge into `main` without a release does not change the site. Versions such as `1.2.0-beta.1` are not possible, thus each release is a stable version.
 
-If you release an older version, the site does not change. The Claude artifact is separate, and the pipeline does not update it.
+If you release an older version, the site does not change.
 
 The environment `github-pages` accepts deployments only from `main`. This is sufficient for the usual release. If you push a tag yourself, the pipeline publishes the release, but GitHub stops the deployment. To permit deployments from tags, do this command one time:
 

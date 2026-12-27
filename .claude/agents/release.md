@@ -32,8 +32,8 @@ Run `git fetch origin --tags`. Then read `git show origin/main:docs/ci.md`. If i
 | Item | Place |
 |---|---|
 | Public site, only stable releases | https://henrykp.github.io/second-glass/ |
-| Playground | Cloudflare Pages, project `second-glass`. Candidates use the name `next`, and other branches use the branch name |
-| Address of a playground version | The newest deployment of the GitHub environment `playground` |
+| Playground | Cloudflare Pages, project `second-glass`. Candidates use the name `next`, pull requests use `pr-<number>`, and other branches use the branch name |
+| Address of a release candidate | The newest deployment of the GitHub environment `playground` |
 | Rules of `main` | A pull request and the status `Checks passed` are mandatory. No person can bypass them |
 
 Only versions such as `1.2.3` are possible. A merge without a new date in `CHANGELOG.md` does not release and does not change the site.

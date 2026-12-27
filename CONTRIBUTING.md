@@ -45,7 +45,7 @@ Then open http://localhost:8123.
 | `npm test` | Physics, drills, theory, translations and colors |
 | `npm run test:smoke` | The full app in a browser |
 
-The [pipeline](docs/ci.md) does the same checks on each pull request. A maintainer then reads the change and merges it.
+The [pipeline](docs/ci.md) does the same checks on each pull request. If your branch is in this repository, a comment shows the address of a preview. A maintainer then reads the change and merges it.
 
 ## Rules for the code
 - The app uses plain scripts without a build and without modules. A double click on `index.html` must open it.

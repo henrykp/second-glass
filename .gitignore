@@ -4,6 +4,7 @@ tests/browser/shots/
 
 node_modules/
 .claude/settings.local.json
+.claude/worktrees/
 .DS_Store
 *.log
 _site/

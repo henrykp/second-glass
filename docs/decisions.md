@@ -178,8 +178,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The storage key stays `padel.v1`,** so that users keep their scores.
 
 ### Artifact
-- **The Claude artifact has separate files.** This makes an update easy. Only the owner can share it.
-- **The theme in the app settings has priority** over the theme of the Claude page.
+- **The Claude artifact is not in use.** The public site and the previews replace it. The owner decided this on 27 December 2026.
+- **The theme in the app settings has priority** over the theme of a page that contains the app.
 
 ### Levels
 - **The app ignores the old "off" value of the ball path,** because it was the default for all users.
@@ -226,6 +226,11 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **GitHub Pages is the public site.** It shows only stable releases. The owner decided this on 27 December 2026. The pipeline puts the tested files of the newest release there.
 - **A release agent has the knowledge of the releases.** It uses Sonnet 5.6 with medium effort, because the work is a fixed procedure. The owner decided this on 27 December 2026.
 - **Release candidates are on Cloudflare Pages.** GitHub Pages has one domain for all projects of an account, and the browser keeps the progress for each domain. Thus a candidate on the same domain can damage the progress of a player.
+- **The status of the work is in GitHub issues.** Several agents can work at the same time, and a file in git shows the status only after a merge. The owner asked for this on 27 December 2026. Refer to [issues.md](issues.md).
+- **A skill, not an agent, takes a pull request to the merge.** The corrections need the conversation about the change, and an agent does not have it. The owner asked for the skill on 27 December 2026.
+- **A script finds the next step of a pull request.** GitHub has the comments in three locations, and a green check does not show an open conversation. `tools/pr.js` reads all of them and has tests.
+- **The preview of a pull request does not wait for the checks.** The checks take approximately 7 minutes, and the owner wants to try the change. The preview is not a release.
+- **A comment shows the address of a preview, not a GitHub environment.** In one environment, a new deployment makes the deployments of the other pull requests inactive.
 - **`drafts/` and the test screenshots are not in git.** They are local copies.
 - **The license is MIT.** It is short and compatible with three.js and the CC0 recordings. The developers selected it.
 - **npm installs only development tools.** The app has no build and no npm packages.
