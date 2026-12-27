@@ -42,6 +42,11 @@
     <aside class="sheet"><div id="t-info"></div><footer id="t-acts"></footer></aside>
   </section>
 
+  <section id="ears" aria-label="Тренировка слуха" hidden>
+    <div id="e-pic"><svg id="e-court" viewBox="0 0 448 848" role="img"></svg></div>
+    <aside class="sheet"><div id="e-info"></div><footer id="e-acts"></footer></aside>
+  </section>
+
   <section id="app" aria-label="Корт">
     <div id="stage">
       <canvas id="view" aria-label="Корт от первого лица"></canvas>
@@ -86,6 +91,19 @@
     <label class="row" for="set-more"><span>Повышенный контраст<small class="for"></small></span><input type="checkbox" role="switch" id="set-more"></label>
     <label class="row" for="set-calm"><span>Приглушённые цвета<small class="for"></small></span><input type="checkbox" role="switch" id="set-calm"></label>
     <label class="row" for="set-sound"><span>Звук</span><input type="checkbox" role="switch" id="set-sound"></label>
+    <fieldset id="set-out"><legend>Как ты слушаешь</legend><div class="seg"><label><input type="radio" name="out" value="phones"><span>Наушники</span></label><label><input type="radio" name="out" value="speakers"><span>Колонки</span></label></div><small>В наушниках слышно, где мяч: спереди или сзади, выше или ниже. Из колонок слышно только лево и право</small></fieldset>
+    <fieldset id="set-hear"><legend>Режим звука</legend><div class="seg"><label><input type="radio" name="hear" value="court"><span>Как на корте</span></label><label><input type="radio" name="hear" value="focus"><span>Фокус</span></label></div><small>В фокусе всё вокруг и отзвук тише, а мяч и соперники слышны лучше</small></fieldset>
+    <details id="vol-more"><summary>Громкость</summary>
+        <label class="vol" for="vol-master"><span>Общая</span><input type="range" id="vol-master" min="0" max="100" step="5"><output></output></label>
+        <label class="vol" for="vol-racket"><span>Ракетки</span><input type="range" id="vol-racket" min="0" max="100" step="5"><output></output></label>
+        <label class="vol" for="vol-ball"><span>Мяч<small>Пол, стекло, решётка и сетка</small></span><input type="range" id="vol-ball" min="0" max="100" step="5"><output></output></label>
+        <label class="vol" for="vol-steps"><span>Шаги</span><input type="range" id="vol-steps" min="0" max="100" step="5"><output></output></label>
+        <label class="vol" for="vol-people"><span>Дыхание</span><input type="range" id="vol-people" min="0" max="100" step="5"><output></output></label>
+        <label class="vol" for="vol-room"><span>Отзвук корта</span><input type="range" id="vol-room" min="0" max="100" step="5"><output></output></label>
+        <label class="vol" for="vol-around"><span>Вокруг корта<small>Ветер, море, сверчки, терраса</small></span><input type="range" id="vol-around" min="0" max="100" step="5"><output></output></label>
+        <label class="vol" for="vol-ui"><span>Сигналы<small>Хороший розыгрыш и верный ответ</small></span><input type="range" id="vol-ui" min="0" max="100" step="5"><output></output></label>
+        <label class="row" for="set-courts"><span>Соседние корты<small>Далёкие розыгрыши в клубе</small></span><input type="checkbox" role="switch" id="set-courts"></label>
+    </details>
     <details><summary>Клавиши</summary><dl class="keys">
       <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>выбрать вариант</dd></div>
       <div><dt><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd></dt><dd>вид удара без паузы</dd></div>
@@ -129,12 +147,21 @@
 <script src="js/head.js"></script>
 <script src="js/warm.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/sound-court.js"></script>
+<script src="js/sound-space.js"></script>
+<script src="js/sound-impact.js"></script>
+<script src="js/sound-events.js"></script>
+<script src="js/sound-move.js"></script>
+<script src="js/sound-mixer.js"></script>
+<script src="js/sound-assets.js"></script>
+<script src="js/sound-around.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/map.js"></script>
 <script src="js/coach.js"></script>
 <script src="js/board.js"></script>
 <script src="js/topics.js"></script>
 <script src="js/quiz.js"></script>
+<script src="js/ears.js"></script>
 <script src="js/theory.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/home.js"></script>

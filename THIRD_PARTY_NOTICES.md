@@ -3,7 +3,7 @@
 | Part | Location | License |
 |---|---|---|
 | [three.js](https://threejs.org/) r160 | `vendor/three.min.js` | MIT, refer to `vendor/three.LICENSE` |
-| Sound recordings from Freesound | `js/samples.js` | Creative Commons 0. The full list is in `docs/sounds.md` in the repository |
+| Sound recordings from Freesound | `js/samples.js`, `js/samples-move.js`, `js/samples-around.js` | Creative Commons 0. The full list is in `docs/sounds.md` in the repository |
 | Sky photographs [Aarfontein Dawn](https://polyhaven.com/a/aarfontein_dawn) and [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) from Poly Haven, by Greg Zaal and Jarod Guest | `js/sky/` | Creative Commons 0 |
 | Player models Sports_Male_02, Sports_Male_03, Sports_Male_04 and Male_Adult_01 from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), Copyright (c) 2020 Microsoft. We changed the format, the texture size and the colors, and we removed the numbers and the logos | `js/people/` | MIT, refer to `vendor/rocketbox.LICENSE` |
 | Materials [Fabric004](https://ambientcg.com/view?id=Fabric004), [Rubber004](https://ambientcg.com/view?id=Rubber004) and [Leather026](https://ambientcg.com/view?id=Leather026) from ambientCG. We put them on the racket and changed the size and the colors | `js/people/racket.js` | Creative Commons 0 |

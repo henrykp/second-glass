@@ -1,5 +1,5 @@
 // Собирает js/samples.js из записей Freesound (все CC0). node tools/samples.js <папка с номер.f32: моно, 44,1 кГц, float32> [папка для wav]
-// Откуда что взято и почему: docs/sounds.md
+// Откуда что взято и почему: docs/sounds.md. Если исходника стекла, решётки, сетки или пола нет, берётся готовая запись из bank.js в той же папке: это прежний js/samples.js.
 const fs = require('fs'), path = require('path'), [dir, out] = process.argv.slice(2), SR = 44100, PI = Math.PI, db = v => 10 ** (v / 20), cache = {};
 const load = id => cache[id] || (cache[id] = (b => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))(fs.readFileSync(path.join(dir, id + '.f32'))));
 function fft(re, im, inv) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let l = 2; l <= n; l <<= 1) { const a = (inv ? 2 : -2) * PI / l; for (let k = 0; k < l / 2; k++) { const c = Math.cos(a * k), s = Math.sin(a * k); for (let i = k; i < n; i += l) { const v = i + l / 2, tr = re[v] * c - im[v] * s, ti = re[v] * s + im[v] * c; re[v] = re[i] - tr; im[v] = im[i] - ti; re[i] += tr; im[i] += ti; } } } if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; } }
@@ -14,27 +14,73 @@ function biquad(x, type, f, q, g = 0) { const w = 2 * PI * f / SR, c = Math.cos(
 const norm = x => { let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); return x.map(v => v / (m || 1)); };
 // s: {id, t — примерное начало, len, eq, tau — дополнительное затухание, noise — секунды тишины перед ударом}
 function cut(s) {
-  const x = load(s.id), a = Math.round((s.t - 0.03) * SR), z = Math.round(0.075 * SR); let m = 0, k = a; for (let i = a; i < a + z; i++) m = Math.max(m, Math.abs(x[i + 1] - x[i])); while (k < a + z && Math.abs(x[k + 1] - x[k]) < m * 0.22) k++;
+  const x = load(s.id), a = Math.round((s.t - (s.lead === undefined ? 0.03 : s.lead)) * SR), z = Math.round(0.075 * SR); let m = 0, k = a; for (let i = a; i < a + z; i++) m = Math.max(m, Math.abs(x[i + 1] - x[i])); while (k < a + z && Math.abs(x[k + 1] - x[k]) < m * 0.22) k++;
   const from = k - 90, len = Math.round(s.len * SR), nz = Math.round((s.noise || 0.1) * SR); let o = clean(x, from, len, from - nz - 200, nz);
   for (const e of s.eq || []) o = biquad(o, ...e); const fade = Math.round(SR * Math.min(0.06, s.len * 0.35)); for (let i = 0; i < len; i++) o[i] *= Math.min(1, i / 60) * Math.exp(-i / SR / (s.tau || 9)) * (i > len - fade ? 0.5 + 0.5 * Math.cos(PI * (i - len + fade) / fade) : 1); return norm(o);
 }
-const mix = (...L) => { const o = new Float32Array(Math.max(...L.map(l => l[0].length))); for (const [x, g] of L) for (let i = 0; i < x.length; i++) o[i] += x[i] * g; return norm(o); };
 
 // ракетка: тренировка на открытом корте, микрофон у площадки; звон в 4 кГц ослаблен до уровня двух записей пользователя
 const HIT = [['hp', 210, 0.7], ['pk', 950, 0.9, 3], ['pk', 3900, 0.8, -15], ['pk', 5200, 1.2, -4]];
 const over = (o, hz) => { const lev = c => { let s = 0; for (let j = -4; j <= 4; j++) { const w = 2 * PI * c * 2 ** (j / 27) / SR; let a = 0, b = 0; for (let i = 0; i < o.length; i++) { a += o[i] * Math.cos(w * i); b += o[i] * Math.sin(w * i); } s += a * a + b * b; } return 10 * Math.log10(s); }; return lev(hz) - Math.max(...[400, 630, 800, 1000, 1250].map(lev)); };
-// у каждого удара 4 кГц доводятся до −16 дБ от пика: столько в видео, на которое указал пользователь; гул на 250 Гц не громче −5 дБ
-const hit = (t, len = 0.24) => { let o = cut({ id: 790875, t, len, eq: HIT, tau: 0.13, noise: 0.16 }); for (const [hz, q, top] of [[4000, 1.1, -16], [250, 1.2, -5]]) for (let n = 0; n < 6 && over(o, hz) > top + 0.5; n++) o = norm(biquad(o, 'pk', hz, q, top - over(o, hz))); return o; };
-const FLOOR = [['hp', 85, 0.7], ['pk', 1150, 0.7, 5]], floor = (id, t, g = 0) => cut({ id, t, len: 0.15, eq: [...FLOOR, ['pk', 130, 1, g]] });
-const ball = (id, t) => cut({ id, t, len: 0.12, eq: [['hp', 160, 0.7], ['pk', 1300, 0.7, 7], ['pk', 3000, 0.8, 6]] }), pane = (id, t, tau) => cut({ id, t, len: 0.34, eq: [['hp', 130, 0.7], ['pk', 480, 0.8, 4]], tau, noise: 0.06 });
-const mesh = t => cut({ id: 662261, t, len: 0.36, eq: [['hp', 150, 0.7]], tau: 0.16 }), net = (t, len) => cut({ id: 788265, t, len, eq: [['hp', 110, 0.7], ['lp', 4200, 0.7]] });
-const BANK = {
-  hit: [8.67, 18.57, 24.57, 12.39, 1.48, 31.76, 22.34, 10.61].map(t => hit(t, t === 8.67 ? 0.085 : 0.24)),
-  floor: [floor(788264, 0.13, -3), floor(788264, 0.64, -3), floor(788264, 1.21, -3), floor(533410, 0.73), floor(533410, 2.56), floor(533410, 4.57)],
-  glass: [mix([ball(788264, 0.64), 1], [pane(376607, 4.14, 0.075), 0.62]), mix([ball(533410, 5.15), 1], [pane(376607, 0.10, 0.07), 0.55]), mix([ball(788264, 1.21), 1], [pane(396289, 2.22, 0.07), 0.6]), mix([ball(533410, 4.57), 1], [pane(376607, 4.14, 0.05), 0.75])],
-  mesh: [0.27, 2.84, 6.5, 10.51, 14.41, 18.5].map(mesh),
-  net: [net(0.66, 0.088), net(2.01, 0.095)],
-};
+// Все касания этой записи звенят на 4 кГц одинаково, и ракетка, и пол: это окраска микрофона. 4 кГц доводятся до −16 дБ от пика, столько в видео владельца; гул ниже 300 Гц не громче −5…−8 дБ.
+const calm = (o, L) => { for (const [hz, q, top] of L) for (let n = 0; n < 8 && over(o, hz) > top + 0.5; n++) o = norm(biquad(o, 'pk', hz, q, Math.max(-12, top - over(o, hz)))); return o; };
+// Через 0,10 с после удара в записи слышно эхо от стены, поэтому каждый удар кончается раньше: отражения корта добавляет сама игра.
+const DRY = 0.088, hit = ([t, lead]) => calm(cut({ id: 790875, t, lead, len: DRY, eq: HIT, tau: 0.09, noise: 0.12 }), [[4000, 1.1, -16], [250, 1.2, -5], [150, 1, -8]]);
+const turf = ([t, lead]) => calm(cut({ id: 790875, t, lead, len: DRY, eq: [['hp', 85, 0.7], ['pk', 3900, 0.8, -18], ['pk', 5200, 1.2, -6]], tau: 0.06, noise: 0.12 }), [[4000, 1.1, -20], [5000, 1.2, -22]]);
+// яркость: доля верха. По ней записи стоят от глухой к звонкой, и сильный удар берёт более звонкие
+const lev = (o, c) => { let s = 0; for (let j = -4; j <= 4; j++) { const w = 2 * PI * c * 2 ** (j / 27) / SR; let a = 0, b = 0; for (let i = 0; i < o.length; i++) { a += o[i] * Math.cos(w * i); b += o[i] * Math.sin(w * i); } s += a * a + b * b; } return 10 * Math.log10(s * c + 1e-12); }, sum = (o, F) => 10 * Math.log10(F.reduce((s, f) => s + 10 ** (lev(o, f) / 10), 0)), bright = o => sum(o, [1600, 2000, 2500, 3150]) - sum(o, [315, 400, 500, 630, 800, 1000]);
+// подгоняет тон замены к настоящим записям: не больше 8 дБ в каждой полосе
+const BAND = [160, 315, 630, 1250, 2500, 5000], match = (o, R) => { for (let n = 0; n < 3; n++) { const want = BAND.map(f => R.reduce((s, r) => s + lev(r, f), 0) / R.length), have = BAND.map(f => lev(o, f)), m = BAND.reduce((s, f, i) => s + want[i] - have[i], 0) / BAND.length; BAND.forEach((f, i) => { o = biquad(o, 'pk', f, 1.1, Math.max(-8, Math.min(8, want[i] - have[i] - m)) * 0.5); }); } for (let i = 0; i < 60; i++) { o[i] *= i / 60; } const e = Math.round(SR * 0.012); for (let i = 0; i < e; i++) o[o.length - 1 - i] *= i / e; return norm(o); };
+const old = k => require(path.resolve(dir, 'bank.js'))[k].map(s => { const b = Buffer.from(s, 'base64'); return Float32Array.from(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), v => v / 32000); });
+// Подписано владельцем на слух 27.12.2026, docs/audio.md. Не взяты 5, 6 и 28 (шумно) и 33 (пол сразу после другого удара).
+// у двух касаний за 25–35 мс до удара слышен тихий щелчок: они начинаются с самого удара (второе число — запас перед ним)
+const RACKET = [[1.478], [2.887], [9.946], [11.677, 0.004], [12.393], [14.359], [15.329], [19.645], [22.346], [33.509]], TURF = [[10.607], [21.681, 0.004], [27.242]], real = TURF.map(turf);
+const BANK = { hit: RACKET.map(r => { const x = hit(r); return { t: r[0], x, b: bright(x) }; }).sort((a, b) => a.b - b.b).map(o => { console.log('ракетка', o.t, 'яркость', o.b.toFixed(1)); return o.x; }), floor: [...real, ...old('floor').slice(2).map(x => match(x, real))], glass: old('glass'), mesh: old('mesh'), net: old('net') };
 const enc = x => { const p = new Int16Array(x.length); for (let i = 0; i < x.length; i++) p[i] = Math.round(x[i] * 32000); return Buffer.from(p.buffer).toString('base64'); };
 fs.writeFileSync(path.join(__dirname, '../js/samples.js'), `/* Настоящие записи ударов: моно, 44,1 кГц, 16 бит, base64. Файл собран tools/samples.js, руками не править. Источники (все CC0): docs/sounds.md */\n(function (root) { root.SAMPLES = {\n${Object.entries(BANK).map(([k, a]) => `${k}: [\n${a.map(x => `'${enc(x)}'`).join(',\n')}]`).join(',\n')}\n}; if (typeof module !== 'undefined' && module.exports) module.exports = root.SAMPLES; })(typeof self !== 'undefined' ? self : globalThis);\n`);
 if (out) { fs.mkdirSync(out, { recursive: true }); for (const k in BANK) BANK[k].forEach((x, i) => { const q = Buffer.from(Int16Array.from(x, v => v * 32000).buffer), h = Buffer.alloc(44); h.write('RIFF'); h.writeUInt32LE(36 + q.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(SR, 24); h.writeUInt32LE(SR * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(q.length, 40); fs.writeFileSync(`${out}/${k}${i}.wav`, Buffer.concat([h, q])); fs.writeFileSync(`${out}/${k}${i}.f32`, Buffer.from(Float32Array.from([...new Float32Array(4410), ...x, ...new Float32Array(17000)]).buffer)); }); }
+
+/* ---------- Движение: шаги, скольжение, мяч у головы, дыхание → js/samples-move.js ---------- */
+// t — начало, len — длина, eq — фильтры, tau — затухание, quiet — [начало, длина] тишины для вычитания фона, half — хватит 22 кГц
+if (fs.existsSync(path.join(dir, '705748.f32'))) {
+  const part = s => {
+    const len = Math.round(s.len * SR), from = Math.round(s.t * SR); let o = clean(load(s.id), from, len, Math.round(s.quiet[0] * SR), Math.round(s.quiet[1] * SR)); for (const e of s.eq) o = biquad(o, ...e);
+    const a = Math.round((s.rise || 0.002) * SR), z = Math.round((s.fall || s.len * 0.4) * SR); for (let i = 0; i < len; i++) o[i] *= Math.min(1, i / a) * Math.exp(-i / SR / (s.tau || 9)) * (i > len - z ? 0.5 + 0.5 * Math.cos(PI * (i - len + z) / z) : 1);
+    return s.half ? Float32Array.from({ length: len >> 1 }, (_, i) => (o[2 * i] + o[2 * i + 1]) / 2) : o;
+  };
+  // одинаковая громкость на слух, а не по пику: у шага бывает случайный щелчок камешка
+  const even = L => { const E = L.map(o => Math.sqrt(o.reduce((a, v) => a + v * v, 0))), Q = L.map((o, i) => { const c = 4 * E[i] / Math.sqrt(o.length); return o.map(v => c * Math.tanh(v / c) / E[i]); }), m = Math.max(...Q.map(o => o.reduce((a, v) => Math.max(a, Math.abs(v)), 0))); return Q.map(o => o.map(v => v / m)); };
+  // начало шага: где энергия за 4 мс впервые превышает 12 % наибольшей
+  const onset = (id, t) => { const x = load(id), n = Math.round(0.004 * SR), E = []; for (let i = Math.round((t - 0.09) * SR); i < (t + 0.12) * SR; i += n >> 1) { let e = 0; for (let j = 0; j < n; j++) e += x[i + j] ** 2; E.push([i, e]); } const m = Math.max(...E.map(q => q[1])); return E.find(q => q[1] > m * 0.12)[0] / SR - 0.003; };
+  // Кроссовки на песке с гравием: гравий убран сверху, хвост укорочен. Остаются удар подошвы и песок: так ближе к траве с песком.
+  const STEP = [160.3, 162.62, 163.74, 164.96, 166.13, 167.35, 170.75, 174.28, 176.53, 198.24, 225.24, 227.4, 249.38].map(t => part({ id: 705748, t: onset(705748, t), len: 0.17, tau: 0.055, eq: [['hp', 70, 0.7], ['pk', 150, 0.9, 5], ['pk', 1300, 0.8, -5], ['pk', 4200, 0.7, -9], ['lp', 7000, 0.7]], quiet: [173.9, 0.3] }));
+  const SCUFF = [[61.13, 0.4], [82.95, 0.32], [85.98, 0.42], [98.95, 0.4], [101.42, 0.36], [114.0, 0.42], [117.45, 0.42]].map(([t, len]) => part({ id: 479289, t, len, rise: 0.04, eq: [['hp', 650, 0.7], ['hp', 500, 0.7], ['pk', 5200, 0.7, -5], ['lp', 9000, 0.7]], quiet: [t - 0.35, 0.3] }));
+  // свист бадминтонной ракетки: игра замедляет его, и он служит мячом, который пролетел у головы. Пик каждой записи — на 0,13 с.
+  const peak = t => { const x = biquad(load(651857).slice(Math.round((t - 0.2) * SR), Math.round((t + 0.2) * SR)), 'hp', 1500, 0.7), n = 660; let b = 0, m = 0; for (let i = 0; i + n < x.length; i += 110) { let e = 0; for (let j = 0; j < n; j++) e += x[i + j] ** 2; if (e > m) { m = e; b = i + n / 2; } } return t - 0.2 + b / SR; };
+  const SWING = [1.84, 3.25, 4.83, 6.38, 8.72, 10.0, 12.02, 13.74].map(t => part({ id: 651857, t: peak(t) - 0.13, len: 0.26, rise: 0.06, fall: 0.09, half: true, eq: [['hp', 300, 0.7], ['hp', 300, 0.7], ['pk', 3600, 0.8, -4]], quiet: [7.0, 0.5] }));
+  const air = (L, more) => L.map(([t, len]) => part({ id: 512741, t, len, rise: 0.04, half: true, eq: [['hp', 160, 0.7], ['lp', 7500, 0.7]], quiet: [2.38, 0.16], ...more }));
+  const MOVE = { step: even(STEP), scuff: even(SCUFF), pass: even(SWING), inhale: even(air([[0.2, 0.86], [2.6, 0.9], [4.94, 0.88]])), exhale: even(air([[1.22, 0.85], [3.64, 0.85], [6.03, 0.85]])), pantIn: even(air([[12.12, 0.25], [12.68, 0.25], [13.78, 0.25], [14.33, 0.25]])), pantOut: even(air([[11.85, 0.26], [12.4, 0.26], [12.95, 0.26], [13.5, 0.26], [14.59, 0.26], [15.14, 0.26]])) };
+  fs.writeFileSync(path.join(__dirname, '../js/samples-move.js'), `/* Настоящие записи движения: шаги, скольжение, мяч у головы, дыхание. Моно, 16 бит, base64, частота в SoundAssets. Файл собран tools/samples.js, руками не править. Источники (все CC0): docs/sounds.md */\n(function (root) { root.SAMPLES_MOVE = {\n${Object.entries(MOVE).map(([k, a]) => `${k}: [\n${a.map(x => `'${enc(x)}'`).join(',\n')}]`).join(',\n')}\n}; if (typeof module !== 'undefined' && module.exports) module.exports = root.SAMPLES_MOVE; })(typeof self !== 'undefined' ? self : globalThis);\n`);
+}
+
+/* ---------- Окружение: ветер, терраса, море, город, сверчки, птицы, сова → js/samples-around.js ---------- */
+if (fs.existsSync(path.join(dir, '384550.f32'))) {
+  const { Adpcm } = require('../js/sound-assets.js'), rms = o => Math.sqrt(o.reduce((a, v) => a + v * v, 0) / o.length);
+  // step — во сколько раз реже отсчёты: 2 → 22 кГц, 4 → 11 кГц. Верх срезан заранее. level — громкость: длинные записи ровняются по среднему, а не по пику
+  const bed = s => { let o = load(s.id).slice(Math.round(s.t * SR), Math.round((s.t + s.len) * SR)); if (s.quiet) o = clean(load(s.id), Math.round(s.t * SR), o.length, Math.round(s.quiet[0] * SR), Math.round(s.quiet[1] * SR)); for (const e of s.eq) o = biquad(o, ...e); const n = Math.floor(o.length / s.step), q = new Float32Array(n), z = Math.round((s.fade || 0.02) * SR / s.step); for (let i = 0; i < n; i++) { let a = 0; for (let j = 0; j < s.step; j++) a += o[i * s.step + j]; q[i] = a / s.step * Math.min(1, i / z, (n - i) / z); } const k = 0.12 / rms(q); return q.map(v => 0.95 * Math.tanh(v * k / 0.95)); };
+  const LOW = f => [['lp', f, 0.54], ['lp', f, 1.31]], call = (id, t, len, eq, quiet) => bed({ id, t, len, step: 2, fade: 0.12, eq: [...eq, ...LOW(9000)], quiet });
+  const AROUND = {
+    wind: [bed({ id: 384550, t: 3, len: 18, step: 2, eq: [['hp', 140, 0.7], ['hp', 140, 0.7], ...LOW(7000)] })],
+    terrace: [bed({ id: 529796, t: 3.5, len: 20, step: 2, eq: [['hp', 190, 0.7], ['hp', 190, 0.7], ...LOW(5000)] })],
+    sea: [bed({ id: 163696, t: 26, len: 18, step: 2, eq: [['hp', 160, 0.7], ...LOW(8000)] })],
+    town: [bed({ id: 371250, t: 62, len: 18, step: 4, eq: [['hp', 60, 0.7], ['pk', 110, 0.7, -6], ...LOW(3500)] })],
+    crickets: [bed({ id: 861413, t: 7.2, len: 10, step: 2, eq: [['hp', 1500, 0.7], ...LOW(8000)] })],
+    birds: [[2.2, 2.3], [7.4, 1.5], [9.4, 1.9], [11.2, 2.3], [21.0, 2.0], [31.9, 2.6]].map(([t, len]) => call(855953, t, len, [['hp', 1400, 0.7], ['hp', 1400, 0.7]])),
+    owl: [2.5, 8.7, 14.95].map(t => call(266898, t, 1.25, [['hp', 700, 0.7]], [1.0, 1.2])),
+  };
+  const pack = x => { const q = new Adpcm(), b = Buffer.alloc(x.length >> 1), v = i => Math.round(x[i] * 32000); for (let i = 0; i < b.length; i++) { const lo = q.code(v(2 * i)); b[i] = lo | q.code(v(2 * i + 1)) << 4; } return b.toString('base64'); };
+  fs.writeFileSync(path.join(__dirname, '../js/samples-around.js'), `/* Окружение корта: моно, IMA ADPCM 4 бита, base64, частота в SoundAssets. Файл собран tools/samples.js, руками не править. Источники (все CC0): docs/sounds.md */\n(function (root) { root.SAMPLES_AROUND = {\n${Object.entries(AROUND).map(([k, a]) => `${k}: [\n${a.map(x => `'${pack(x)}'`).join(',\n')}]`).join(',\n')}\n}; if (typeof module !== 'undefined' && module.exports) module.exports = root.SAMPLES_AROUND; })(typeof self !== 'undefined' ? self : globalThis);\n`);
+  // насколько сжатие исказило запись, дБ ниже сигнала
+  const { unpack } = require('../js/sound-assets.js'); for (const k in AROUND) { const x = AROUND[k][0], b = Buffer.from(pack(x), 'base64'), y = new Float32Array(b.length * 2); unpack(i => b[i], b.length, y); let e = 0, s = 0; for (let i = 0; i < y.length; i++) { e += (x[i] - y[i]) ** 2; s += x[i] ** 2; } console.log(k, AROUND[k].length, (y.length * (k === 'town' ? 4 : 2) / SR).toFixed(1) + ' с', 'шум сжатия', (10 * Math.log10(e / s)).toFixed(0), 'дБ'); }
+}
+

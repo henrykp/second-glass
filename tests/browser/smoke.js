@@ -29,6 +29,55 @@ const err = [];
       await p.waitForFunction(l => __padel.cfg.level === l && __padel.cfg.hand === 'right', level, { timeout: 3000 });      // браузер сообщает о закрытии окна чуть позже щелчка
     }
   });
+  await step('changes the volume and loads every recording', async () => {
+    await p.click('#gear'); await p.click('#vol-more summary'); await p.focus('#vol-ball'); for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowLeft'); assert.equal(await p.inputValue('#vol-ball'), '80');
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('padel.v1')).vol.ball), 80); await p.evaluate(() => Sound.boot()); await p.waitForFunction(() => Sound.ready().length >= 12);
+    await p.click('#set-sound'); assert.ok(!await p.isVisible('#vol-more')); assert.equal(await p.evaluate(() => __padel.cfg.sound), false); await p.click('#set-sound'); await p.click('#settings button.main'); await p.waitForFunction(() => !document.querySelector('#settings').open);
+    return p.evaluate(() => 'audio ' + Sound.stats().state);
+  });
+  await step('shapes the rendered sound from the physics', async () => {
+    const q = await p.context().newPage(); q.on('pageerror', e => err.push(e.message)); await q.goto(url); await q.waitForFunction(() => window.__padel);
+    const r = await q.evaluate(async () => {
+      // одна и та же запись при разных условиях касания: уровень, дБ, ниже 700 Гц и выше 2,5 кГц
+      const render = async e => {
+        const c = new OfflineAudioContext(2, 22050, 44100); Sound.boot(c); Sound.volumes({ room: 0 }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10));
+        Sound.play(e.kind, { event: { seed: 5, nth: 1, id: 'x', slip: 0, ...e }, take: 0, dist: 1, turn: 0, at: 0.02 }); const a = (await c.startRendering()).getChannelData(0);
+        const band = F => 10 * Math.log10(F.reduce((s, f) => { let A = 0, B = 0; const w = 2 * Math.PI * f / 44100; for (let i = 800; i < 6000; i++) { A += a[i] * Math.cos(w * i); B += a[i] * Math.sin(w * i); } return s + A * A + B * B; }, 1e-9)); return { low: band([160, 220, 300, 400, 520, 640]), high: band([2600, 3000, 3500, 4000, 4600, 5200]) };
+      };
+      const hit = (vn, q) => render({ kind: 'hit', vn, q }), mesh = z => render({ kind: 'mesh', vn: 12, vt: 0, x: 5, y: 1.5, z }), glass = x => render({ kind: 'glass', vn: 6, vt: 0, x, y: 1.3, z: 10 });
+      return { soft: await hit(7, 1), hard: await hit(24, 1), clean: await hit(15, 1), off: await hit(15, 0.1), wire: await mesh(1), post: await mesh(2), middle: await glass(0), edge: await glass(0.97) };
+    }); await q.close(); const tilt = k => r[k].high - r[k].low;
+    assert.ok(r.hard.low - r.soft.low > 9 && tilt('hard') - tilt('soft') > 5, 'a hard hit is louder and brighter'); assert.ok(tilt('clean') - tilt('off') > 4, 'an off-center hit is duller'); assert.ok(tilt('wire') - tilt('post') > 4, 'a post is heavier than the wire'); assert.ok(r.middle.low - r.edge.low > 2.5, 'the middle of the glass has more low sound');
+    return `hard/soft ${(r.hard.low - r.soft.low).toFixed(0)} dB`;
+  });
+  await step('puts the sound where the ball is', async () => {
+    const q = await p.context().newPage(); q.on('pageerror', e => err.push(e.message)); await q.goto(url); await q.waitForFunction(() => window.__padel && __padel.world && __padel.S);
+    const r = await q.evaluate(async () => {
+      const A = __padel, go = async (out, pos, head) => {
+        const c = new OfflineAudioContext(2, 22050, 44100); Sound.out(out); Sound.boot(c); Sound.volumes({ room: 0 }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10)); if (head) Sound.listen(head);
+        Sound.play('hit', { pos, take: 3, power: 0.7, at: 0.05 }); const a = await c.startRendering(), e = k => 10 * Math.log10(a.getChannelData(k).reduce((s, v) => s + v * v, 1e-12)), x = a.getChannelData(0); let hi = 0, lo = 0; for (let i = 1; i < x.length; i++) { hi += (x[i] - x[i - 1]) ** 2; lo += x[i] ** 2; }
+        const m = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0); return { l: e(0), r: e(1), tilt: 10 * Math.log10(hi / lo), at: x.findIndex(v => Math.abs(v) > m * 0.2) / 44.1 };
+      }, o = {};
+      for (const m of ['phones', 'speakers']) o[m] = { left: await go(m, { x: -3, y: 0, z: 0 }), right: await go(m, { x: 3, y: 0, z: 0 }), front: await go(m, { x: 0, y: 0, z: -3 }), back: await go(m, { x: 0, y: 0, z: 3 }), far: await go(m, { x: 0, y: 0, z: -14 }) };
+      // настоящая камера игры: соперник, который на экране слева, слышен слева
+      A.stop(); A.setView('play'); A.stop(); A.newRally(7); A.draw(1 / 60); const h = A.listener(0), v = new THREE.Vector3(-4, 1, -7).applyMatrix4(A.world.cam.matrixWorldInverse); o.game = await go('phones', { x: -4, y: 1, z: -7 }, h); o.screen = v.x; return o;
+    }); await q.close();
+    for (const m of ['phones', 'speakers']) { const x = r[m]; assert.ok(x.left.l - x.left.r > 4 && x.right.r - x.right.l > 4, m + ': left and right'); assert.ok(Math.abs(x.front.l - x.front.r) < 1, m + ': front is in the center'); assert.ok(Math.abs(x.front.tilt - x.back.tilt) > 0.8, `${m}: front and rear are different, ${x.front.tilt} ${x.back.tilt}`); assert.ok(x.front.l - x.far.l > 5, m + ': distance'); assert.ok(Math.abs(x.far.at - x.front.at - 11 / 0.343) < 3, m + ': time of travel ' + (x.far.at - x.front.at)); }
+    assert.ok(Math.abs(r.phones.front.l - r.speakers.front.l) < 2.5, 'the two modes have the same volume'); assert.ok(r.screen < 0 && r.game.l - r.game.r > 2, 'the picture and the sound agree');
+    return `left/right ${(r.phones.left.l - r.phones.left.r).toFixed(0)} dB, far ${(r.phones.far.l - r.phones.front.l).toFixed(0)} dB`;
+  });
+  await step('adds the echo of the glass walls', async () => {
+    const q = await p.context().newPage(); q.on('pageerror', e => err.push(e.message)); await q.goto(url); await q.waitForFunction(() => window.__padel);
+    const r = await q.evaluate(async () => {
+      const head = SoundSpace.head([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], { x: -2, y: 1.64, z: 7 }), go = async (pos, room) => {
+        const c = new OfflineAudioContext(2, 44100, 44100); Sound.out('phones'); Sound.boot(c); Sound.volumes({ room }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10)); Sound.listen(head); Sound.log.length = 0; Sound.play('hit', { pos, walls: true, take: 3, power: 0.7, at: 0.05 }); const a = await c.startRendering();
+        return { x: [a.getChannelData(0), a.getChannelData(1)], n: Sound.log.filter(e => e.echo).length };
+      }, sum = x => x.reduce((s, c) => s + c.reduce((t, v) => t + v * v, 0), 0), o = {};
+      for (const [k, pos] of [['own', { x: -1.5, y: 1, z: 6.4 }], ['foe', { x: 2, y: 1, z: -7 }], ['high', { x: 2, y: 6, z: -7 }]]) { const dry = await go(pos, 0), wet = await go(pos, 100); let end = 0; wet.x[0].forEach((v, i) => { if (Math.abs(v) > 1e-4) end = i; }); o[k] = { more: 10 * Math.log10(sum(wet.x) / sum(dry.x)), n: wet.n, end: end / 44100 }; } return o;
+    }); await q.close();
+    assert.ok(r.foe.n >= 2 && r.foe.more > 2 && r.foe.more < 6.5, `the court returns sound of a far hit: ${r.foe.n}, ${r.foe.more}`); assert.ok(r.own.more < 1.5, 'your own hit stays clear: ' + r.own.more); assert.ok(r.high.n < r.foe.n, 'no echo from the air above the glass'); assert.ok(r.foe.end < 0.7, 'the echo is short: ' + r.foe.end);
+    return `far hit +${r.foe.more.toFixed(1)} dB, own hit +${r.own.more.toFixed(1)} dB`;
+  });
   await step('plays every drill', async () => {
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, o = []; A.stop(); A.setView('play'); A.stop();
@@ -212,6 +261,18 @@ const err = [];
       W.cam.position.y = y; return { low, seen };
     });
     assert.ok(r.low > -0.04, `the ground goes down to ${r.low}`); assert.deepEqual(r.seen, [false, true, false, true, false, true, false, true]);
+  });
+  await step('plays every listening exercise and keeps the result', async () => {
+    const r = await p.evaluate(async () => {
+      const A = __padel, wait = ms => new Promise(f => setTimeout(f, ms)), out = {}, was = A.cfg.sound; A.cfg.sound = true; Sound.set(true); Sound.mode('focus'); const mix = Sound.mixer && Sound.mixer.level('ambience'); Sound.mode('court'); A.setView('home'); document.querySelector('#home [data-view=ears]').click(); const quiet = !Sound.stats().around || !Sound.stats().around.on;
+      for (const k of EarsCore.ORDER) {
+        document.querySelector(`[data-ear=${k}]`).click(); let hidden = true; await wait(150);
+        for (let i = 0; i < EarsCore.SIZE; i++) { hidden = hidden && !document.querySelector('#e-court .src'); document.querySelector(`[data-e="${i % 2}"]`).click(); if (!document.querySelector('#e-court .src') || !document.querySelector('#ears .ok')) hidden = false; document.querySelector('[data-next]').click(); }
+        out[k] = [hidden, A.cfg.ears[k], +document.querySelector('#ears .final').firstChild.data]; dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+      }
+      const menu = document.querySelectorAll('[data-ear]').length, saved = JSON.parse(localStorage.getItem('padel.v1')).ears; A.setView('home'); A.cfg.sound = was; Sound.set(was); return { out, menu, saved, quiet, mix };
+    });
+    assert.equal(r.menu, 6); assert.ok(r.quiet, 'surroundings play in the exercises'); assert.ok(!(r.mix > 0.25), 'focus: ' + r.mix); for (const k in r.out) { assert.ok(r.out[k][0], k + ': the answer is visible too early'); assert.equal(r.out[k][1], r.out[k][2]); assert.equal(r.saved[k], r.out[k][1]); } return Object.values(r.out).map(q => q[2]).join(' ');
   });
   for (const lang of ['ru', 'es', 'en']) await step(`shows all theory in ${lang}`, async () => {
     await p.click('#lang'); await p.click(`#langs [lang=${lang}]`);

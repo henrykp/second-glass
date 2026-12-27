@@ -47,6 +47,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 35 | The repository is public, and the app is on GitHub Pages | complete |
 | 36 | Better 3D graphics: settings, PBR textures, reflections, bloom, volumetric light and color correction | complete. The owner did not see it yet |
 | 37 | A realistic picture that is near to modern sports games: light, court, players, surroundings, view and speed | phases 1–6 of 6 are complete. Phones and a mid-range graphics card are not tested. The owner saw a free hand in a racket, and we corrected it. Refer to [graphics.md](graphics.md) |
+| 38 | Realistic spatial sound: events, mixer, impacts, reflections, steps, surroundings and modes for the user | all 7 phases complete. The owner accepted phases 2, 3, 5 and 6. Refer to [audio.md](audio.md) |
 
 ## How to work with the owner
 - First make a plan and discuss it. Then do the work.

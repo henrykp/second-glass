@@ -3,6 +3,8 @@
 *.png binary
 vendor/** linguist-vendored -diff
 js/samples.js linguist-generated -diff
+js/samples-move.js linguist-generated -diff
+js/samples-around.js linguist-generated -diff
 js/people/*.js linguist-generated -diff
 js/court-maps.js linguist-generated -diff
 js/land/*.js linguist-generated -diff
