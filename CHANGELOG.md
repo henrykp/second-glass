@@ -11,6 +11,7 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 - A skill for Claude Code that takes a pull request through its checks and review comments. `node tools/pr.js` shows the state.
 
 ### Changed
+- The tour makes the screen dark except for the control that it describes, and the other controls do not operate. On a phone, the card does not cover the diagram or the replay control.
 - The automated code review signs in with an identity token of GitHub. It does not use a stored key.
 
 ## [1.0.0] - 2026-12-27

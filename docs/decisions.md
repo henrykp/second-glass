@@ -196,7 +196,10 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 
 ### Tour
 - **The user plays a real rally in the tour.** A step ends when the user does the action. A text without an action is easy to forget.
-- **The tour blocks nothing.** The card stays away from the ball and the decision panel.
+- **The tour makes the screen dark and blocks what the step does not name.** The owner asked for this. Before, the tour blocked nothing, and a new user could leave the step by accident.
+- **The court stays bright when the user must read the ball.** In these steps the court does not operate. In the steps with a decision, only the panel and the diagram are bright.
+- **The shortcuts obey the same rule as the mouse.** The Tab key moves only between the permitted controls and the card. The Esc key always stops the tour, but it closes an open menu first.
+- **A step back and the next rally are blocked in the tour.** After them, the rally does not agree with the text on the card.
 - **Users from before the tour do not see it.** They know the app, and the settings can start the tour.
 - **The tour does not start when a script drives the browser** (`navigator.webdriver`). The browser tests use an empty storage, but they are not new users.
 

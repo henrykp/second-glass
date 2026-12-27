@@ -12,7 +12,7 @@ All six phases are complete. Refer to [graphics.md](graphics.md) for the results
 The work has seven phases. All of them are complete. The glass, the fence, the net and the steps need recordings from a padel court. Refer to [audio.md](audio.md).
 
 ## Levels, target and tour
-The levels, the hints about the ball, the target parts and the tour are complete. Wait for feedback from the owner.
+The levels, the hints about the ball, the target parts and the tour are complete. The tour now makes the screen dark and blocks the other controls. Wait for feedback from the owner.
 
 ## Not verified
 The [open issues](https://github.com/henrykp/second-glass/issues) show the items that nobody verified.

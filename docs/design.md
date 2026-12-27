@@ -67,6 +67,7 @@ The owner asked for low mental load, stable color meanings and a link between th
 | Light blue | partner | `--pa` |
 | Orange | opponents | `--opp` |
 | Green, ochre, pink | good, fair, weak. An icon, a word or a number is always near the color | `--ok --fair --weak` |
+| Dark layer with a white ring | the control that the tour names | `--veil --halo --glow` |
 
 **Current step.** The theory diagram dims the players that are not part of the step. The court diagram makes the unused half darker. The step text underlines the first mention of each player and the ball in its color.
 

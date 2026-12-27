@@ -26,7 +26,7 @@ Date of last change: 27 December 2026.
 
 - **Hints about the ball.** "Full path" shows the flight line. "Direction" shows an arrow on the court and on the diagram. The two hints also show the speed and the spin in a label (`#ball`) and an arc that turns with the ball (`World.setHint`).
 - **Target.** The user selects the shot, then one of six parts of the opponents' half (`PARTS` in `drills.js`). A click on the court still selects an exact point. Without pauses, the keys are A, S, D, Z, X and C.
-- **Tour** (`js/tour.js`). It starts at the first visit. The settings can start it again. The field is `cfg.tour`.
+- **Tour** (`js/tour.js`). It starts at the first visit. The settings can start it again. The field is `cfg.tour`. A dark layer (`#tour-dark`) has holes for the controls of the step, and all other controls and shortcuts do not operate. Each step in `STEPS` lists its controls and keys.
 - **Settings window.** It does not use `showModal`. The theme attribute is `data-tone`, because `data-theme` belongs to the Claude page.
 - **Sound:** all 7 phases are complete. The glass, the fence, the net, the players and the surroundings have temporary recordings. Refer to [audio.md](audio.md). The fields are `cfg.vol`, `cfg.out` (headphones or speakers), `cfg.courts` (far rallies), `cfg.hear` (sound mode) and `cfg.ears` (best results of the exercises).
 - **Safari.** The owner reported that one click did not operate the settings. We could not reproduce this problem in WebKit on Linux. We removed the possible causes. Wait for the owner to confirm the result.
@@ -44,7 +44,7 @@ Date of last change: 27 December 2026.
 | `js/drills.js` | Rallies, contact score, best point, three options (`spots`), shots, replies of the opponents |
 | `js/levels.js` | Levels, custom level, history of the sets for each level, and old saves |
 | `js/flight.js` | Speed, direction and spin of the ball at one moment |
-| `js/tour.js` | The tour: steps, card and ring |
+| `js/tour.js` | The tour: steps, card, ring, dark layer and the block of other controls |
 | `js/coach.js` | The rally review in words |
 | `js/places.js` | Sky, ground, buildings, plants and light. The app makes a location in 20–70 ms |
 | `js/motion.js` | Steps, body turns and split step. The app calculates them one time for each rally |
@@ -122,7 +122,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 209 tests. Tools: the release script and the state of a pull request. App: physics, drills, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | 216 tests. Tools: the release script and the state of a pull request. App: physics, drills, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |
