@@ -15,11 +15,7 @@ The work has seven phases. All of them are complete. The glass, the fence, the n
 The levels, the hints about the ball, the target parts and the tour are complete. Wait for feedback from the owner.
 
 ## Not verified
-- The artifact in the account of the owner. We compared file checksums and did tests in a similar sandbox.
-- The graphics effects in motion, on a mid-range graphics card and on a phone.
-- The sounds, by ear. This includes the new schedule and the mixer.
-- The sound by ear in Safari and on a phone. The automatic test in WebKit passes.
-- The translations. A native speaker did not read them.
+The items that nobody verified are in the issues with the label [`status: needs owner`](https://github.com/henrykp/second-glass/issues?q=is%3Aopen+label%3A%22status%3A+needs+owner%22).
 
 ## Ideas without a decision
 - Move the progress between localhost and the artifact. The browser keeps separate scores for each address.
