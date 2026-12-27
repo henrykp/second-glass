@@ -55,7 +55,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 43 | An interactive tour for new users that they can stop at any time | complete, no feedback yet |
 | 44 | A public playground for release candidates | complete. Refer to [ci.md](ci.md) |
 | 45 | Agents use GitHub issues to show the current status | complete. Refer to [issues.md](issues.md) |
-| 46 | A preview of each pull request on Cloudflare | the workflow is ready. The first pull request must show that it operates. Refer to [ci.md](ci.md) |
+| 46 | A preview of each pull request on Cloudflare | complete. Refer to [ci.md](ci.md) |
 
 ## How to work with the owner
 - First make a plan and discuss it. Then do the work.
