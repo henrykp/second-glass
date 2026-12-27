@@ -68,10 +68,10 @@ jobs:
               echo "::error title=Incorrect account ID::CLOUDFLARE_ACCOUNT_ID has ${#CLOUDFLARE_ACCOUNT_ID} characters. It must have 32 characters, 0-9 and a-f."
             elif [ "$(call "$api/user/tokens/verify")" != 200 ] && [ "$(call "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")" != 200 ]; then
               echo "::error title=Incorrect token::Cloudflare does not accept CLOUDFLARE_API_TOKEN. Make a new token and save it again."
-            elif [ "$(call "$api/accounts?per_page=50")" = 200 ] && ! jq -e 'any(.result[]; .id == env.CLOUDFLARE_ACCOUNT_ID)' "$RUNNER_TEMP/answer.json" > /dev/null; then
-              echo "::error title=Different account::The token is correct and shows $(jq '.result | length' "$RUNNER_TEMP/answer.json") accounts, but not the account in CLOUDFLARE_ACCOUNT_ID. Compare the account ID and the account of the token."
+            elif [ "$(call "$api/accounts?per_page=50")" = 200 ] && jq -e '(.result | length > 0) and all(.result[]; .id != env.CLOUDFLARE_ACCOUNT_ID)' "$RUNNER_TEMP/answer.json" > /dev/null; then
+              echo "::error title=Different account::The token is correct, but it is for a different account than CLOUDFLARE_ACCOUNT_ID."
             else
-              echo "::error title=No permission::The token is correct. It must have the permission Account, Cloudflare Pages, Edit."
+              echo "::error title=No access::The token is correct, but it cannot use this account. Make sure that CLOUDFLARE_ACCOUNT_ID is the account ID, not a zone ID. The token must have the permission Account, Cloudflare Pages, Edit for this account."
             fi
             exit 1
           fi
