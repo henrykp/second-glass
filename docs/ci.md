@@ -29,7 +29,9 @@ ESLint shows its messages on the changed lines of the pull request.
 ## Automated code review
 Claude reviews each pull request from a branch of this repository. It does not review pull requests from forks or from Dependabot, because GitHub does not give them an identity token. A person must review those.
 
-The review cannot approve, change or merge code. It is not part of `Checks passed`.
+The review cannot approve, change or merge code. It is not part of `Checks passed`. But an open conversation stops the merge, because the protection of `main` has the rule "Require conversation resolution".
+
+The skill [pull-request](../.claude/skills/pull-request/SKILL.md) tells an agent how to answer the comments and how to take a pull request to the merge. `node tools/pr.js 14` shows the checks, the open conversations, the comments and the next step.
 
 The review does not use a stored key. GitHub gives the job an identity token, and the action exchanges it for a short access token of the [Claude Console](https://platform.claude.com/). The name of this method is [Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions). Each review uses the credits of the Console organization. A Claude Max plan includes [monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans).
 

@@ -56,6 +56,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 44 | A public playground for release candidates | complete. Refer to [ci.md](ci.md) |
 | 45 | Agents use GitHub issues to show the current status | complete. Refer to [issues.md](issues.md) |
 | 46 | A preview of each pull request on Cloudflare | complete. Refer to [ci.md](ci.md) |
+| 47 | A skill for the full cycle of a pull request, also for the review comments | complete, not used for a full cycle yet. Refer to [the skill](../.claude/skills/pull-request/SKILL.md) |
 
 ## How to work with the owner
 - First make a plan and discuss it. Then do the work.

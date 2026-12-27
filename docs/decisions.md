@@ -224,6 +224,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A release agent has the knowledge of the releases.** It uses Sonnet 5.6 with medium effort, because the work is a fixed procedure. The owner decided this on 27 December 2026.
 - **Release candidates are on Cloudflare Pages.** GitHub Pages has one domain for all projects of an account, and the browser keeps the progress for each domain. Thus a candidate on the same domain can damage the progress of a player.
 - **The status of the work is in GitHub issues.** Several agents can work at the same time, and a file in git shows the status only after a merge. The owner asked for this on 27 December 2026. Refer to [issues.md](issues.md).
+- **A skill, not an agent, takes a pull request to the merge.** The corrections need the conversation about the change, and an agent does not have it. The owner asked for the skill on 27 December 2026.
+- **A script finds the next step of a pull request.** GitHub has the comments in three locations, and a green check does not show an open conversation. `tools/pr.js` reads all of them and has tests.
 - **The preview of a pull request does not wait for the checks.** The checks take approximately 7 minutes, and the owner wants to try the change. The preview is not a release.
 - **A comment shows the address of a preview, not a GitHub environment.** In one environment, a new deployment makes the deployments of the other pull requests inactive.
 - **`drafts/` and the test screenshots are not in git.** They are local copies.

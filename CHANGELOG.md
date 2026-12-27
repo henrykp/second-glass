@@ -8,6 +8,7 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 - A public playground for release candidates, on a different domain than the public site.
 - A release agent for Claude Code.
 - A public preview of each pull request, and rules for the status of the work in GitHub issues.
+- A skill for Claude Code that takes a pull request through its checks and review comments. `node tools/pr.js` shows the state.
 
 ### Changed
 - The automated code review signs in with an identity token of GitHub. It does not use a stored key.
