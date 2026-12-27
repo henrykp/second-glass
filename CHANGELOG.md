@@ -4,7 +4,18 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-27
+
+The first full version.
+
 ### Added
+- Five drills on a 3D court with three tempos and two levels.
+- Theory with 11 topics and 51 questions.
+- A skill map, sets of 10 rallies and a review of each rally.
+- Serves with five types of spin.
+- Settings for the hand and the side of each player.
+- Four locations, by day and by night.
+- English, Spanish and Russian.
 - Open-source documents: license, contribution rules, code of conduct, security rules and templates.
 - A pipeline with code checks, tests in two browser engines, releases and automated code review.
 - A release pipeline. One action prepares a release pull request, and its merge publishes the release.
@@ -52,17 +63,5 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 - On the run and before a forehand, the free arm stays low. Before this change, its elbow went out to the side or its hand went up near the head.
 - The backhand low ball has a short, low finish. Before this change, it was the same as the drive.
 
-## 1.0.0
-
-The first full version.
-
-### Added
-- Five drills on a 3D court with three tempos and two levels.
-- Theory with 11 topics and 51 questions.
-- A skill map, sets of 10 rallies and a review of each rally.
-- Serves with five types of spin.
-- Settings for the hand and the side of each player.
-- Four locations, by day and by night.
-- English, Spanish and Russian.
-
-[Unreleased]: https://github.com/henrykp/second-glass/commits/main
+[Unreleased]: https://github.com/henrykp/second-glass/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/henrykp/second-glass/releases/tag/v1.0.0
