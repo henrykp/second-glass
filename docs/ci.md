@@ -26,26 +26,25 @@ Dependabot looks for new versions of the npm packages and the actions each month
 ESLint shows its messages on the changed lines of the pull request.
 
 ## Automated code review
-Claude reviews each pull request from a branch of this repository. It does not review pull requests from forks or from Dependabot, because GitHub does not give them the secret. A person must review those.
+Claude reviews each pull request from a branch of this repository. It does not review pull requests from forks or from Dependabot, because GitHub does not give them an identity token. A person must review those.
 
 The review cannot approve, change or merge code. It is not part of `Checks passed`.
 
-The review must have a secret. Without the secret, the job shows a notice and stops without an error. To add the secret:
+The review does not use a stored key. GitHub gives the job an identity token, and the action exchanges it for a short access token of the [Claude Console](https://platform.claude.com/). The name of this method is [Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions). Each review uses the credits of the Console organization. A Claude Max plan includes [monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans).
 
-1. If you have a Claude Max plan, use an API key. The plan includes [monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans) for it. Connect the plan to an organization of the [Claude Console](https://platform.claude.com/) and make the key in that organization.
-2. If you have a Claude Pro plan, run `claude setup-token` in a terminal. It gives you a token that uses the limits of your plan.
-3. Without a plan, make an API key in the Claude Console. Each review then has a cost.
-4. Add one secret with the applicable command. The command asks for the value. Do not add the two secrets together.
+- The four identifiers in `code-review.yml` are not secrets. They have no value without the identity token.
+- The job must have the permission `id-token: write`.
+- Do not add the secret `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` to the action. The action then uses that key and not the identity token.
 
-```bash
-gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo henrykp/second-glass
+The federation rule in the Console must accept the subject of a pull request in this repository. GitHub puts numbers in it:
+
+```text
+repo:henrykp@26636958/second-glass@1513729043:pull_request
 ```
 
-```bash
-gh secret set ANTHROPIC_API_KEY --repo henrykp/second-glass
-```
+The rule also has two claims: `repository_owner` is `henrykp`, and `workflow` is `Code review`. If you change the name of the workflow, change the rule also. Do not add the claim `ref`, because each pull request has a different value.
 
-Do not write the value in a file, an issue or a chat.
+If the job stops with `Authentication failed`, open the [authentication history](https://platform.claude.com/keys/workload-identity?tab=history) in the Console. It shows the reason. The reason `match_subject_prefix` tells you that the rule has a different subject. The reason `match_claim_value_mismatch` tells you that a claim has a different value.
 
 ## Make a release
 You start the release and you merge one pull request. The pipeline does all other work.
