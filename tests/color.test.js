@@ -15,6 +15,11 @@ for (const [name, t] of Object.entries(THEMES)) test('contrast: ' + name, () => 
   for (const [a, b] of PART) { const r = ratio(t[a], t[b]); if (r < 3) bad.push(`${a} near ${b}: ${r.toFixed(2)} < 3`); }
   assert.deepStrictEqual(bad, []);
 });
+// The ring of the tour is on the dark layer, so its outer line must be clear on each surface below that layer.
+for (const [name, t] of Object.entries(THEMES)) test('the ring of the tour on the dark layer: ' + name, () => {
+  const veil = css.slice(css.indexOf(name.startsWith('light') ? ':root,[data-tone=light]{' : '[data-tone=dark]{')).match(/--veil:#([0-9a-f]{6})([0-9a-f]{2})/), k = parseInt(veil[2], 16) / 255, at = (h, i) => parseInt(h.slice(i, i + 2), 16);
+  for (const b of ['bg', 'surface', 'court']) { const under = '#' + [0, 2, 4].map(i => Math.round(at(veil[1], i) * k + at(t[b], i + 1) * (1 - k)).toString(16).padStart(2, '0')).join(''), r = ratio(t.halo, under); assert.ok(r >= 3, `halo on dark ${b}: ${r.toFixed(2)} < 3`); }
+});
 // Matrices of Machado, Oliveira and Fernandes (2009) for a complete loss of a cone type.
 const CVD = { normal: [1, 0, 0, 0, 1, 0, 0, 0, 1], protanopia: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998], deuteranopia: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881], tritanopia: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039] };
 const lab = c => { const [r, g, b] = c.map(v => Math.max(0, v)), l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b); return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]; };
