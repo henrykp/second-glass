@@ -228,5 +228,6 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A release has one start and one approval.** The owner starts "Prepare release" and merges its pull request. The pipeline then makes the tag and the release. Refer to [ci.md](ci.md).
 - **The release pipeline uses no personal token.** A personal token has more permissions and an end date. Thus the workflow reports its checks as a commit status. GitHub does not count the jobs of a manual workflow for the rule of `main`.
 - **A new date in `CHANGELOG.md` starts the release.** The workflow compares the file before and after the merge. It does not use the title or the branch name of the pull request.
+- **The code review signs in without a stored key.** It uses the identity token of GitHub. Thus no key can leak, and no key has an end date. The owner selected this on 27 December 2026.
 - **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.
 - **Only the text that a user of the app sees stays in Russian.** It is the translation key. Comments, logs, error messages, test names and developer pages are in English. The owner decided this on 27 December 2026. ESLint finds Russian comments.
