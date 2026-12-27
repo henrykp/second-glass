@@ -426,7 +426,7 @@ One of the eight racket sounds in the version before was a turf bounce (sound 16
 - The figures take short, fast steps, up to nine in one second for the two feet. The sound agrees with them, but a real player takes fewer steps.
 - A ball near the head has one position. It has no Doppler effect and does not move during the sound.
 - The clubhouse is a restaurant in France at 11 a.m., and the birds are from the Alps. A person who knows the sounds can hear the difference.
-- There are no neighbour courts in the picture of the club.
+- The courts near you in the picture of the club are empty. The far rallies come from positions 40 m away, where the picture shows no players.
 - The app does not use an AudioWorklet. The usual audio nodes are sufficient, and a page from a double click cannot load a worklet file.
 - There is no voice of a coach. The mixer has a bus for it.
 - Only the owner listened to the sounds, and nobody listened to them on loudspeakers, a phone or a real court.
