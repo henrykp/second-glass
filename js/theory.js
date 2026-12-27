@@ -1,13 +1,13 @@
-/* Раздел теории: темы, схема с шагами, квиз. */
+/* The theory section: topics, a diagram with steps, a quiz. */
 function Theory(app) {
   'use strict';
   const $ = id => document.getElementById(id), T = Topics, all = T.TOPICS.flatMap(t => t.quiz), byId = id => T.TOPICS.find(t => t.id === id), KEY = 'padel.theory', MIX = 12;
   const mem = { q: {}, best: {}, topic: 'serve' };
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) Object.assign(mem, o); } catch (e) { /* хранилище может быть закрыто */ }
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) Object.assign(mem, o); } catch (e) { /* the storage can be closed */ }
   if (!byId(mem.topic)) mem.topic = 'serve';
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* не страшно */ } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* not a problem */ } };
   const sx = () => app.cfg.side === 'left' ? -1 : 1, ctx = () => T.context(app.cfg.hand, app.cfg.side), say = x => T.say(x, ctx()), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const I = Icons, put = (id, h) => I.html($(id), h), text = t => {              // первое упоминание мяча, партнёра и соперника подчёркнуто его цветом со схемы
+  const I = Icons, put = (id, h) => I.html($(id), h), text = t => {              // the first mention of the ball, the partner and the opponent is underlined with their color from the diagram
     const b = $('b-text'); if (b.dataset.t === t) return; b.dataset.t = t; let h = esc(t);
     const W = (I18n.DICT[I18n.lang] || {}).words; for (const [k, s] of [['ball', 'мяч[а-яё]*'], ['opp', 'соперник[а-яё]*'], ['pa', 'партнёр[а-яё]*']]) h = h.replace(new RegExp(`(^|[^\\p{L}])(${W ? W[k] : s})(?!\\p{L})`, 'iu'), `$1<mark class="k-${k}">$2</mark>`);
     b.innerHTML = `<span>${h}</span>`;
@@ -15,7 +15,7 @@ function Theory(app) {
   let topic = byId(mem.topic), quiz = null, mode = 'lesson', sit = null, raf = 0, last = 0, on = false;
   const board = new Board($('b-top'), $('b-side'), { step: mark, state: controls, pick: p => { if (!sit || !sit.spots || quiz.picked !== null) return; let k = -1, m = 1.6; sit.spots.forEach((s, i) => { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < m) { m = d; k = i; } }); if (k >= 0) answer(k); } });
 
-  /* ---------- Урок ---------- */
+  /* ---------- Lesson ---------- */
   function open(id) { topic = byId(id); mem.topic = id; save(); quiz = null; sit = null; mode = 'lesson'; board.load(topic.scene, sx()); draw(); $('b-top').classList.remove('pickable'); }
   function mark(i) { if (mode === 'lesson') { text(say(topic.scene.steps[Math.max(0, i)].text)); controls(); } }
   function controls() {
@@ -35,9 +35,9 @@ function Theory(app) {
     put('t-acts', `<div class="two"><button class="line" data-court>${$t('На корт')}</button><button class="main" data-quiz>${b === undefined ? $t('Квиз, {x}', { x: t.quiz.length + ' ' + $n(t.quiz.length, 'вопрос|вопроса|вопросов') }) : b === t.quiz.length ? $t('Квиз ещё раз') : $t('Квиз: {n} из {m}, улучшить', { n: b, m: t.quiz.length })}</button></div>`); $('t-info').parentNode.scrollTop = $('theory').scrollTop = 0; mark(board.last);
   }
 
-  /* ---------- Квиз ---------- */
+  /* ---------- Quiz ---------- */
   function begin(qs, m, due) { quiz = new QuizCore.Quiz(qs, mem.q); quiz.due = due; mode = m; ask(); }
-  // Положение на схеме для текущего вопроса.
+  // The position on the diagram for the current question.
   function situation(q) {
     const t = byId(q.topic), s = sx(), pt = a => ({ x: a[0] * s, z: a[1] });
     if (q.rally) {
@@ -78,7 +78,7 @@ function Theory(app) {
     put('t-acts', m === 'mix' ? `<div class="two"><button class="line" data-topic="${topic.id}">${$t('К темам')}</button><button class="main" data-mix>${$t('Ещё квиз')}</button></div>` : `<div class="two"><button class="line" data-topic="${topic.id}">${$t('К схеме')}</button><button class="main" data-court>${$t('На корт')}</button></div>`); $('t-info').parentNode.scrollTop = $('theory').scrollTop = 0; board.show({ me: { x: 2.4 * sx(), z: 8.2 }, partner: { x: -2.5 * sx(), z: 8 }, opps: [{ x: -2, z: -3.1 }, { x: 2.2, z: -3 }] }); controls();
   }
 
-  /* ---------- Схема в квизе ---------- */
+  /* ---------- Diagram in the quiz ---------- */
   let run = null;
   function still() { run = sit.tr ? { t: 0, end: sit.hold, tr: sit.tr, from: 0 } : null; paint(run ? 0 : undefined); }
   function reveal() {
@@ -99,7 +99,7 @@ function Theory(app) {
     if (run) { if (run.t < run.end) { run.t = Math.min(run.end, run.t + dt * BoardCore.RATE); paint(run.t); } } else if (sit.until && board.playing) { board.tick(dt); if (board.t >= sit.until) board.playing = false; }
   }
 
-  /* ---------- Управление ---------- */
+  /* ---------- Controls ---------- */
   $('theory').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.topic) open(d.topic); else if (d.nav) { board.go(board.last + +d.nav); controls(); } else if (d.step) { board.go(+d.step); controls(); } else if ('toggle' in d) toggle(); else if ('quiz' in d) begin(topic.quiz, 'quiz'); else if (d.a) answer(+d.a); else if ('next' in d) next(); else if ('replay' in d) reveal();
@@ -113,7 +113,7 @@ function Theory(app) {
   });
   return {
     open, due() { begin(QuizCore.due(all, mem.q).slice(0, MIX), 'mix', true); }, show() { if (on) return; on = true; if (mode === 'lesson') open(topic.id); last = performance.now(); raf = requestAnimationFrame(tick); }, hide() { on = false; cancelAnimationFrame(raf); },
-    // Сменился язык: перерисовываем слова, не трогая шаг, вопрос и ответ.
+    // The language changed: we draw the words again and do not touch the step, the question or the answer.
     words() { if (!on) return; if (mode === 'lesson') { draw(); board.draw(); } else if (!quiz || !quiz.q) finish(); else { list(); question(); if (quiz.picked !== null) verdict(); controls(); run ? paint(run.t) : sit.replay && quiz.picked !== null ? board.draw() : paint(); } },
     refresh() { if (on) open(topic.id); else { mode = 'lesson'; quiz = null; } }, advance, get state() { return { mode, quiz, sit, board, topic, mem, run }; },
   };

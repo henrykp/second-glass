@@ -22,8 +22,9 @@ STE permits the technical names and technical verbs of a subject. In this projec
 - Names on the screen, such as "Settings".
 
 ## Exceptions
+- A text that the owner wrote keeps its words. Put it between `<!-- owner text: start -->` and `<!-- owner text: end -->`. The document check then ignores it.
 - Legal texts keep their official words: `LICENSE`, `vendor/three.LICENSE` and `CODE_OF_CONDUCT.md`.
-- The app text, the code comments and the test names stay in Russian. Refer to [CONTRIBUTING.md](../CONTRIBUTING.md).
+- The text that a user of the app sees is Russian in the code, because it is the translation key. Refer to [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Automatic check
 `npm run lint:docs` finds long sentences, long paragraphs, contractions, semicolons and some words that STE does not permit. It also finds links to files that do not exist. It does not know the full STE dictionary. Thus a reviewer must also read the text.

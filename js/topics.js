@@ -1,8 +1,8 @@
-/* Темы теории. Координаты даны для игрока справа, для левой стороны x отражается.
-   Текст может быть функцией от c: { wall, mid, wallBy, midBy, both } — какой стороной игрок бьёт у бокового стекла и в центре.
-   Вопрос: { q, opts, a:[верные], why, step } — выбор ответа, после ответа показывается шаг схемы step;
-           { q, rally:[упражнение, вариант], why } — куда встать, розыгрыш и точки считает drills.js;
-           { q, aim:{ pos, from, id, to, back }, a, why } — куда бить, to: три точки на чужой половине. */
+/* Theory topics. The coordinates are for a player on the right, for the left side x is mirrored.
+   A text can be a function of c: { wall, mid, wallBy, midBy, both }: which side the player hits with at the side glass and in the centre.
+   A question: { q, opts, a:[correct ones], why, step }: a choice of answers, after the answer the diagram shows the step step;
+           { q, rally:[drill, variant], why }: where to stand, drills.js calculates the rally and the points;
+           { q, aim:{ pos, from, id, to, back }, a, why }: where to hit, to: three points on the other half. */
 (function (root) {
   'use strict';
   const LTA = 'https://www.ltapadel.org.uk/play/padel-tips-and-techniques/';
@@ -190,11 +190,11 @@
   for (const t of TOPICS) t.quiz.forEach((q, i) => { q.id = t.id + '.' + i; q.topic = t.id; if (!q.opts) q.fixed = true; });
 
   function context(hand, side) {
-    const midFh = (hand === 'left') === (side === 'right'), paMidFh = side === 'right';   // партнёр в приложении правша
+    const midFh = (hand === 'left') === (side === 'right'), paMidFh = side === 'right';   // the partner in the app is right-handed
     return { midFh, both: midFh && paMidFh, wall: midFh ? 'бэкхенд' : 'форхенд', mid: midFh ? 'форхенд' : 'бэкхенд', wallBy: midFh ? 'бэкхендом' : 'форхендом', midBy: midFh ? 'форхендом' : 'бэкхендом' };
   }
   const say = (x, c) => typeof x === 'function' ? x(c) : x;
-  /* Переводы лежат в js/lang/ в том же порядке. Подставляем их в те же объекты: открытая тема и начатый квиз меняют язык на месте. */
+  /* The translations are in js/lang/ in the same order. We put them into the same objects: an open topic and a started quiz change the language in place. */
   const RU = TOPICS.map(t => ({ name: t.name, lead: t.lead, steps: t.scene.steps.map(s => s.text), key: t.key, bad: t.bad, quiz: t.quiz.map(q => [q.q, q.opts || null, q.why]) }));
   function use(lang) {
     const D = lang === 'ru' ? null : (root.I18n || require('./i18n.js')).DICT[lang];

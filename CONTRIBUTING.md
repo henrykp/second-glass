@@ -52,6 +52,7 @@ The [pipeline](docs/ci.md) does the same checks on each pull request. A maintain
 - Do not add a package to the app. npm packages are only for development.
 - Theory and drills must give the same advice. If you change a score in `js/drills.js`, do the test `tests/theory.test.js`.
 - Use only the color variables from `css/app.css`. Refer to [docs/design.md](docs/design.md).
+- Write comments, logs, error messages and test names in English. `npm run lint` finds Russian comments.
 - Do not break the data that users saved in the browser.
 - Do not add sounds, pictures or text without a clear free license. Write the source in [docs/sounds.md](docs/sounds.md) or [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

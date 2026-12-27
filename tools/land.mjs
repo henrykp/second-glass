@@ -1,15 +1,15 @@
 /* global window */
-// Собирает js/land/*.js — растения, даль, покрытия и мебель вокруг корта.
-// node tools/land.mjs папка_с_исходниками [имя, …]. Нужны playwright, видеокарта, пакеты three@0.160 и meshoptimizer: папка node_modules с ними — в THREE. Программа браузера: CHROME.
-// В папке: gltf/<модель>/ (Poly Haven, glTF 1k, рядом карта прозрачности листвы), pano/<снимок>.jpg (Poly Haven, Tonemapped JPG 8k), mats/<материал>/ (ambientCG, 1K-JPG), palm/Oasis.jpg (Wikimedia Commons).
-/* Дерево из миллионов треугольников браузеру не нужно: оно стоит в десятке метров за оградой. Каждое снимается один раз ортогональной камерой:
-   цвет без света, покрытие, наклон поверхности и доля открытого неба. В игре это плоскость, повёрнутая к камере, но освещённая настоящими лампами и солнцем. */
+// Builds js/land/*.js: plants, distant view, surfaces and furniture around the court.
+// node tools/land.mjs source_folder [name, …]. It needs playwright, a graphics card and the packages three@0.160 and meshoptimizer: THREE is the node_modules folder with them. Browser program: CHROME.
+// The folder has: gltf/<model>/ (Poly Haven, glTF 1k, with the alpha map of the leaves), pano/<photo>.jpg (Poly Haven, Tonemapped JPG 8k), mats/<material>/ (ambientCG, 1K-JPG), palm/Oasis.jpg (Wikimedia Commons).
+/* The browser does not need a tree of millions of triangles: it stands more than ten metres away behind the fence. An orthographic camera takes each one once:
+   color without light, coverage, surface tilt and the share of the open sky. In the game it is a plane that turns to the camera, but real lamps and the sun light it. */
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [src, only = ''] = process.argv.slice(2), out = path.join(path.dirname(fileURLToPath(import.meta.url)), '../js/land'), libs = path.resolve(process.env.THREE || path.join(src, 'node_modules'));
-if (!src) { console.error('Укажите папку с исходниками'); process.exit(1); }
+if (!src) { console.error('Give the folder with the sources'); process.exit(1); }
 
-// Растения: [модель, файл прозрачности, { часть материала: порог }, высота картинки, виды: [узел, поворот в градусах]]
+// Plants: [model, alpha file, { part of the material: threshold }, picture height, views: [node, turn in degrees]]
 const PLANTS = {
   olive: [[['island_tree_01', 'leaves_alpha.png', 'leaves', [['', 20], ['', 150]]], ['island_tree_02', 'leaves_alpha.png', 'leaves', [['', -60]]]], 576],
   jacaranda: [[['jacaranda_tree', 'leaves_alpha.png', 'leaves', [['', 0], ['', 115]]]], 640],
@@ -17,9 +17,9 @@ const PLANTS = {
   bush: [[['othonna_cerarioides', 'Alpha.png', 'leaves', [['_a', 0], ['_b', 80], ['_c', 0]]], ['searsia_lucida', 'Alpha.png', 'leaves|twigs', [['_a_', 0], ['_b_', 70], ['_c_', 0]]]], 448],
   pot: [[['potted_plant_01', 'leaves_alpha.png', 'leaves', [['', 0], ['', 120]]]], 448],
 };
-// Пальмы на снимке: рамка [x0, y0, x1, y1] и строка cut, где кончается крона. Ниже неё берётся один ствол: он прослеживается строка за строкой, и соседние стволы и кусты в вырез не попадают.
+// Palms in the photo: the frame [x0, y0, x1, y1] and the row cut where the crown ends. Below it we take only the trunk: it is followed row by row, so the neighbour trunks and bushes do not get into the cutout.
 const PALMS = { file: 'palm/Oasis.jpg', px: 1088, list: [[1790, 140, 2310, 1780, 850], [2255, 1160, 2540, 1885, 1440], [1345, 690, 1598, 1800, 1035], [590, 1045, 822, 1760, 1390]] };
-// Даль: верх и низ полосы в градусах над горизонтом; blue — насколько синим бывает небо на снимке, light — насколько светлым.
+// Distant view: top and bottom of the strip in degrees above the horizon; blue: how blue the sky in the photo can be, light: how light.
 const PANOS = { sierra: ['kiara_5_noon', 9.5, -2, 26], bay: ['spiaggia_di_mondello', 20, -2.2, 38], valley: ['alps_field', 27, -2.5, 34, 140], skyline: ['homecoming_center_rooftop', 13.5, -4.5, 30] };
 const SURFACES = { grit: 'Ground079S', slabs: 'PavingStones136', stone: 'PavingStones128', lawn: 'Grass004', meadow: 'Ground037', plaster: 'PaintedPlaster017', clay: 'RoofingTiles006', slate: 'RoofingTiles003', planks: 'Planks037A', siding: 'WoodSiding008', sand: 'Ground080', thatch: 'ThatchedRoof001A', brick: 'Facade018A', office: 'Facade019A' };
 const PROPS = {
@@ -33,10 +33,10 @@ import * as T from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLT
 const R = new T.WebGLRenderer({ antialias: false }); R.outputColorSpace = T.LinearSRGBColorSpace; const L = new T.TextureLoader(), cv = (w, h) => new OffscreenCanvas(w, h);
 const url = async (c, q) => { const b = await c.convertToBlob({ type: 'image/webp', quality: q }), f = new FileReader(); await new Promise(r => { f.onload = r; f.readAsDataURL(b); }); return f.result; };
 const put = (w, h, f) => { const c = cv(w, h), x = c.getContext('2d'), d = x.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = f(i); d.data[i * 4] = v[0]; d.data[i * 4 + 1] = v[1]; d.data[i * 4 + 2] = v[2]; d.data[i * 4 + 3] = 255; } x.putImageData(d, 0, 0); return c; };
-// Плоскости чисел кладутся рядом в серую картинку: так цветность webp их не размывает.
+// The planes of numbers are side by side in a gray picture: this way the webp chroma does not blur them.
 const planes = (w, h, list) => put(w * list.length, h, i => { const x = i % (w * list.length), y = (i - x) / (w * list.length), k = Math.floor(x / w), v = list[k][y * w + x % w]; return [v, v, v]; });
 const read = async (u, w, h, s) => { const b = await createImageBitmap(await (await fetch(u)).blob()), W = w || b.width, H = h || b.height, c = cv(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; if (s) x.drawImage(b, ...s, 0, 0, W, H); else x.drawImage(b, 0, 0, W, H); return { w: W, h: H, d: x.getImageData(0, 0, W, H).data }; };
-// Цвет под прозрачным местом берётся у ближайшей листвы, иначе по краям была бы тёмная кайма.
+// The color under a transparent spot comes from the nearest leaves, otherwise the edges would have a dark border.
 function bleed(w, h, c, a) { const lv = [[w, h, c, a]]; while (lv.at(-1)[0] > 1 || lv.at(-1)[1] > 1) { const [W, H, C, A] = lv.at(-1), w2 = Math.max(1, W >> 1), h2 = Math.max(1, H >> 1), C2 = new Float32Array(w2 * h2 * 3), A2 = new Float32Array(w2 * h2); for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { let s = 0; const o = y * w2 + x; for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const q = Math.min(H - 1, y * 2 + j) * W + Math.min(W - 1, x * 2 + i), k = A[q]; s += k; for (let n = 0; n < 3; n++) C2[o * 3 + n] += C[q * 3 + n] * k; } if (s > 0) for (let n = 0; n < 3; n++) C2[o * 3 + n] /= s; A2[o] = Math.min(1, s); } lv.push([w2, h2, C2, A2]); }
   for (let l = lv.length - 2; l >= 0; l--) { const [W, H, C, A] = lv[l], [w2, h2, C2] = lv[l + 1]; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = y * W + x, k = Math.min(1, A[o] * 1.6), q = Math.min(h2 - 1, y >> 1) * w2 + Math.min(w2 - 1, x >> 1); for (let n = 0; n < 3; n++) C[o * 3 + n] = C[o * 3 + n] * k + C2[q * 3 + n] * (1 - k); } } }
 
@@ -50,7 +50,7 @@ async function plant([list, H]) {
     const tops = g.children;
     for (const [node, az] of views) {
       const S = new T.Scene(), G = new T.Group(); for (const o of tops) if (o.name.includes(node)) { const q = o.clone(true); q.position.x = q.position.z = 0; G.add(q); } G.rotation.y = az * Math.PI / 180; S.add(G); S.updateMatrixWorld(true);
-      // рамка по самим вершинам: у части деревьев крона сильно смещена от ствола
+      // the frame comes from the vertices themselves: some trees have a crown that is far to the side of the trunk
       const b = new T.Box3(), v = new T.Vector3(); G.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position, st = Math.max(1, Math.floor(p.count / 60000)); for (let i = 0; i < p.count; i += st) b.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); }); b.expandByScalar(0.01 * (b.max.y - b.min.y)); b.min.y = Math.max(b.min.y, 0);
       const X = b.max.x - b.min.x, Y = b.max.y - b.min.y, w = Math.round(H * X / Y), h = H, K = 3, cam = new T.OrthographicCamera(b.min.x, b.max.x, b.max.y, b.min.y, 0.1, 200); cam.position.set(0, 0, 100); cam.updateMatrixWorld();
       const rt = new T.WebGLRenderTarget(w * K, h * K, { magFilter: T.NearestFilter, minFilter: T.NearestFilter }), mode = m => mats.forEach(q => { q.uniforms.mode.value = m; }), shot = m => { mode(m); R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(S, cam); const a = new Uint8Array(w * K * h * K * 4); R.readRenderTargetPixels(rt, 0, 0, w * K, h * K, a); return a; };
@@ -65,7 +65,7 @@ async function plant([list, H]) {
   }
   return sheet(cells);
 }
-// Клетки в один ряд. meta: доли ширины листа, размеры в метрах, где ствол.
+// Cells in one row. meta: fractions of the sheet width, sizes in metres, where the trunk is.
 async function sheet(cells) {
   const pad = 6, h = Math.max(...cells.map(c => c.h)), w = cells.reduce((s, c) => s + c.w + pad * 2, 0), C = new Float32Array(w * h * 3), A = new Float32Array(w * h), P = [128, 128, 160].map(v => new Float32Array(w * h).fill(v)), meta = []; let at = 0;
   for (const c of cells) { at += pad; for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) { const o = (y + h - c.h) * w + at + x, q = y * c.w + x; A[o] = c.A[q]; for (let n = 0; n < 3; n++) C[o * 3 + n] = c.C[q * 3 + n]; P.forEach((p, i) => { p[o] = c.P[i][q]; }); } meta.push([at / w, (at + c.w) / w, c.h / h, c.W, c.H, c.cx].map(v => +v.toFixed(4))); at += c.w + pad; }
@@ -80,7 +80,7 @@ async function palms(o) {
       for (let x = 0; x < w; x++) { const q = y * w + x, d = [0, 1, 2].map(i => p.d[q * 4 + i]), far = Math.hypot(d[0] - s[0], d[1] - s[1], d[2] - s[2]); let e = Math.min(1, Math.max(0, (far - 22) / 40)); if (e > 0 && e < 0.3 && (x < 4 || x > w - 5)) e = 0; A[q] = e; for (let i = 0; i < 3; i++) C[q * 3 + i] = e > 0.05 ? Math.min(255, Math.max(0, (d[i] - s[i] * (1 - e)) / e)) : 0; }
       if (y0 + y / k > cut) { const at = x => A[y * w + x] > 0.5; if (!run) { let best = [0, 0], x = 0; while (x < w) { if (!at(x)) { x++; continue; } const q = x; while (x < w && at(x)) x++; if (x - q > best[1] - best[0]) best = [q, x]; } run = best; } else { const m = Math.round((run[0] + run[1]) / 2); let a = m, b = m; while (a > run[0] - 2 && at(a - 1)) a--; while (b < run[1] + 2 && at(b)) b++; if (b - a > 4) run = [run[0] * 0.7 + a * 0.3, run[1] * 0.7 + b * 0.3]; } for (let x = 0; x < w; x++) if (x < run[0] - 2 || x > run[1] + 1) A[y * w + x] = 0; }
     }
-    // крона — шар, ствол — цилиндр: наклон поверхности восстанавливается по форме
+    // the crown is a sphere, the trunk is a cylinder: the surface tilt is restored from the shape
     const crown = (cut - y0) * k; for (let y = 0; y < h; y++) { let lo = w, hi = 0; for (let x = 0; x < w; x++) if (A[y * w + x] > 0.5) { lo = Math.min(lo, x); hi = Math.max(hi, x); } for (let x = 0; x < w; x++) { const q = y * w + x, u = hi > lo ? Math.max(-1, Math.min(1, (x - lo) / (hi - lo) * 2 - 1)) : 0, v = y < crown * 0.7 ? 1 - y / (crown * 0.7) * 1.5 : 0; P[0][q] = 128 + 110 * u; P[1][q] = 128 + 90 * v; P[2][q] = y < crown ? 255 * (0.95 - 0.55 * Math.min(1, Math.max(0, y / crown - 0.25) * 1.3)) : 190; } }
     let sx = 0, sn = 0; for (let y = h - 30; y < h - 5; y++) for (let x = 0; x < w; x++) if (A[y * w + x] > 0.5) { sx += x; sn++; } cells.push({ w, h, C, A, P, W: (x1 - x0) / (y1 - y0), H: 1, cx: sx / sn / w });
   }
@@ -91,7 +91,7 @@ async function pano([name, top, bot, blue, light = 0]) {
   const L1 = q => [d[q * 4], d[q * 4 + 1], d[q * 4 + 2]], near = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 15; for (let x = 0; x < W; x++) if (d[x * 4 + 2] - d[x * 4] > blue * 0.5) { sky[x] = 1; stack.push(x); }
   while (stack.length) { const q = stack.pop(), x = q % W, y = (q - x) / W, c = L1(q); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = (x + i + W) % W, Y = y + j; if (Y < 0 || Y >= hor) continue; const o = Y * W + X; if (sky[o]) continue; const e = L1(o); if (e[2] - e[0] > blue * 0.3 && e[1] > light && near(c, e)) { sky[o] = 1; stack.push(o); } } }
   for (let q = 0; q < W * (hor - 6); q++) { const e = L1(q); if (e[2] - e[0] > blue * 2.2 && e[2] > 120 && e[1] > light) sky[q] = 1; }
-  // облака и обрывки, не связанные с землёй, — тоже небо
+  // clouds and scraps that are not connected to the ground are also sky
   { const land = new Uint8Array(W * h); for (let x = 0; x < W; x++) { const q = (h - 1) * W + x; land[q] = 1; stack.push(q); } while (stack.length) { const q = stack.pop(), x = q % W, y = (q - x) / W; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const Y = y + j, o = Y * W + (x + i + W) % W; if (Y < 0 || Y >= h || land[o] || sky[o]) continue; land[o] = 1; stack.push(o); } } for (let q = 0; q < land.length; q++) if (!land[q]) sky[q] = 1; }
   const C = new Float32Array(W * h * 3), A = new Float32Array(W * h); for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) { const q = y * W + x; let s = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const Y = Math.min(h - 1, Math.max(0, y + j)); s += sky[Y * W + (x + i + W) % W]; } A[q] = s >= 8 ? 0 : s >= 4 ? 0.5 * (1 - (s - 4) / 4) : 1; for (let n = 0; n < 3; n++) C[q * 3 + n] = d[q * 4 + n]; }
   const solid = A.map(v => v > 0.99 ? 1 : 0); bleed(W, h, C, solid); const half = W / 2, at = i => { const x = i % half, y = (i - x) / half; return y < h ? y * W + x : (y - h) * W + x + half; };
@@ -128,6 +128,6 @@ const p = await b.newPage(); p.on('pageerror', e => console.log('ERR', e.message
 const jobs = [...Object.entries(PLANTS).map(([n, v]) => [n, 'plant', v]), ['palm', 'palms', PALMS], ...Object.entries(PANOS).map(([n, v]) => [n, 'pano', v]), ...Object.entries(SURFACES).map(([n, v]) => [n, 'surface', v]), ...Object.entries(PROPS).map(([n, v]) => [n, 'prop', v])];
 for (const [name, how, v] of jobs) {
   if (only && !only.split(',').includes(name)) continue; const t = Date.now();
-  try { const r = await p.evaluate(([h, x]) => window.make[h](x), [how, v]), text = `/* Собрано tools/land.mjs, руками не править. */\n(self.LAND = self.LAND || {}).${name} = ${JSON.stringify(r)};\n`; fs.writeFileSync(path.join(out, name + '.js'), text); console.log(name, Math.round(text.length / 1024) + ' КБ', r.w ? `${r.w}×${r.h}` : `${r.tri} треугольников`, ((Date.now() - t) / 1000).toFixed(1) + ' с'); } catch (e) { console.log('НЕ ВЫШЛО', name, e.message.slice(0, 500)); process.exitCode = 1; }
+  try { const r = await p.evaluate(([h, x]) => window.make[h](x), [how, v]), text = `/* Built by tools/land.mjs, do not edit by hand. */\n(self.LAND = self.LAND || {}).${name} = ${JSON.stringify(r)};\n`; fs.writeFileSync(path.join(out, name + '.js'), text); console.log(name, Math.round(text.length / 1024) + ' KB', r.w ? `${r.w}×${r.h}` : `${r.tri} triangles`, ((Date.now() - t) / 1000).toFixed(1) + ' s'); } catch (e) { console.log('FAILED', name, e.message.slice(0, 500)); process.exitCode = 1; }
 }
 await b.close(); server.close();

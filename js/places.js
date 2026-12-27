@@ -1,5 +1,5 @@
-/* Места, где стоит корт: клуб, море, крыша, горы. У каждого есть день с солнцем и ночь с прожекторами.
-   Окрестности неподвижны и склеены в три-четыре сетки. Ночью цвет вершин темнеет с расстоянием от корта и фонарей: отдельные лампы видеокарта не считает. */
+/* The locations of the court: club, sea, roof, mountains. Each has a day with the sun and a night with floodlights.
+   The surroundings do not move and are merged into three or four meshes. At night the vertex color gets darker with the distance from the court and the lanterns: the graphics card does not calculate separate lamps. */
 (function (root) {
   'use strict';
   const T = THREE, { V, Bake } = root.Figures, PI = Math.PI;
@@ -7,31 +7,31 @@
   const at = (x, y, z, ry, sx, sy, sz, rx) => new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx || 0, ry || 0, 0, 'YXZ')), V(sx || 1, sy || 1, sz || 1));
   const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
   const box = (w, h, d) => new T.BoxGeometry(w, h, d), dist = (x, z) => Math.hypot(Math.max(0, Math.abs(x) - 5), Math.max(0, Math.abs(z) - 10)), mix = (a, b, k) => new T.Color(a).lerp(new T.Color(b), Math.max(0, Math.min(1, k)));
-  // az — вправо от взгляда на сетку, el — вверх, в градусах
+  // az is to the right of the view at the net, el is up, in degrees
   const aim = (az, el, r) => { const a = az * PI / 180, e = el * PI / 180; return V(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, -Math.cos(a) * Math.cos(e) * r); };
 
-  /* day и night: sky — цвета неба от зенита к горизонту, fog, hemi [небо, земля, сила]; sun — где солнце светит, disc — где его видно; night.disc — луна. */
+  /* day and night: sky: sky colors from the zenith to the horizon, fog, hemi [sky, ground, strength]; sun: where the sun shines from, disc: where you see it; night.disc: the moon. */
   const SETS = {
     club: { day: { sky: ['#4f93c9', '#8fc3e2', '#dcebe6'], fog: ['#d5e4e2', 45, 150], hemi: ['#dcefff', '#c9a27c', 1.6], sun: [-15, 16, -10, '#fff0d2', 2.9], disc: [-25, 18] }, night: { sky: ['#0a1330', '#152449', '#33456a'], fog: ['#1b2947', 40, 150], disc: [27, 17] } },
     sea: { day: { sky: ['#4f98cf', '#9bcde6', '#e9f0e2'], fog: ['#cfe4ea', 70, 260], hemi: ['#dff2ff', '#d9bd92', 1.6], sun: [15, 16, -10, '#fff1d0', 2.9], disc: [25, 15] }, night: { sky: ['#081230', '#12264f', '#31507a'], fog: ['#16294a', 60, 260], disc: [-26, 17] } },
     roof: { day: { sky: ['#4e93cd', '#93c4e4', '#e3ebe6'], fog: ['#d3e0e6', 70, 260], hemi: ['#e2efff', '#c4b6a4', 1.6], sun: [-15, 15, -10, '#ffecc8', 3], disc: [-24, 19] }, night: { sky: ['#0c1231', '#1d2550', '#59496a'], fog: ['#2a2c4c', 45, 230], disc: [26, 19] } },
     peaks: { day: { sky: ['#3f86c6', '#86bce2', '#dcebf0'], fog: ['#cfe0e8', 60, 220], hemi: ['#d8ecff', '#a9b384', 1.6], sun: [15, 17, -10, '#fff4dc', 2.9], disc: [30, 21] }, night: { sky: ['#070f2a', '#0f1f45', '#2a4066'], fog: ['#14233f', 45, 200], disc: [-27, 20] } },
   };
-  // Прожекторы: столбы у боковых стенок. Ночью по одному направлению с каждой стороны, поэтому у игроков две тени.
+  // Floodlights: posts at the side walls. At night there is one direction from each side, so the players have two shadows.
   const POLES = [[-1, -6], [1, -6], [-1, 6], [1, 6]].map(([s, z]) => ({ x: s * 5.62, z, s, y: 6.3 })), NIGHT = { hemi: ['#9fb4e6', '#3a4668', 0.95], lights: [[-10, 14, 6, '#fff5e2', 1.75], [10, 14, -6, '#eef3ff', 1.75]] };
 
-  const DUSK = new T.Color('#5a6ca0').multiplyScalar(0.42);       // во столько раз ночью темнее горы на горизонте
+  const DUSK = new T.Color('#5a6ca0').multiplyScalar(0.42);       // how many times darker the mountains on the horizon are at night
 
-  const LAND = { club: '#c2a68c', sea: '#cbb189', roof: '#aaa59b', peaks: '#587f55' };        // цвет земли вокруг корта
+  const LAND = { club: '#c2a68c', sea: '#cbb189', roof: '#aaa59b', peaks: '#587f55' };        // color of the ground around the court
   function build(id, night) {
     const set = SETS[id] || SETS.club, look = night ? set.night : set.day, G = new T.Group(), L = new Bake(), far = new Bake(), hills3 = new Bake(), glow = new Bake(), lamps = [], flood = []; sd = 7;
     const I = new T.Matrix4(), paint = (b, from, f) => { for (let i = from * 3; i < b.c.length; i += 3) { const c = f(b.p[i], b.p[i + 1], b.p[i + 2], i / 3 - from); if (c) { b.c[i] = c.r; b.c[i + 1] = c.g; b.c[i + 2] = c.b; } } }, size = b => b.p.length / 3;
     const add = (g, c, m) => L.add(g, c, { m: m || I }), light = (g, c, m) => glow.add(g, c, { m: m || I }), lamp = (x, y, z, r) => { if (night) { light(new T.SphereGeometry(r || 0.13, 8, 6), '#ffe2ae', at(x, y, z)); lamps.push([x, y, z]); } else add(new T.SphereGeometry(r || 0.13, 8, 6), '#efe9dc', at(x, y, z)); };
-    // Окно: днём тёмное стекло, ночью часть окон горит.
+    // A window: dark glass by day, some of the windows are lit at night.
     const pane = (g, m, on) => night && rnd(0, 1) < (on === undefined ? 0.65 : on) ? light(g, rnd(0, 1) > 0.25 ? '#ffcf85' : '#ffe6b8', m) : add(g, '#29495a', m);
 
     let orb = null;
-    /* ---------- Небо, солнце, луна ---------- */
+    /* ---------- Sky, sun, moon ---------- */
     { const s = new T.SphereGeometry(200, 32, 48), ramp = [[0, look.sky[0]], [0.37, look.sky[1]], [0.5, look.sky[2]], [1, look.sky[2]]].map(a => [a[0], new T.Color(a[1])]); far.add(s, '#fff');
       paint(far, 0, (x, y) => { const h = Math.acos(Math.max(-1, Math.min(1, y / 200))) / PI; let k = 0; while (k < 2 && ramp[k + 1][0] < h) k++; return ramp[k][1].clone().lerp(ramp[k + 1][1], (h - ramp[k][0]) / (ramp[k + 1][0] - ramp[k][0])); }); }
     if (night) for (let i = 0; i < 260; i++) { const p = aim(rnd(-180, 180), 9 + 78 * rnd(0, 1) ** 1.5, 190), q = new T.Object3D(); q.position.copy(p); q.lookAt(0, 0, 0); q.updateMatrix(); const s = rnd(0.25, 0.75); far.add(new T.CircleGeometry(s, 5), mix('#7f93c4', '#ffffff', rnd(0, 1)), { m: q.matrix }); }
@@ -41,13 +41,13 @@
         if (moon) { x.fillStyle = '#eef1fb'; x.beginPath(); x.arc(128, 128, 25, 0, 7); x.fill(); x.fillStyle = 'rgba(150,163,196,.5)'; for (const [a, b, r] of [[120, 122, 6], [136, 133, 5], [130, 116, 3.5], [121, 138, 3.5]]) { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); } }
       }), m = new T.Mesh(new T.PlaneGeometry(1, 1, 10, 10), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); m.scale.setScalar(moon ? 56 : 84); m.position.copy(p); m.lookAt(0, 1.6, 6); m.renderOrder = -1; G.add(m); orb = m; }
 
-    /* ---------- Общие детали ---------- */
-    // Гряда на горизонте. top(угол) — высота 0…1, col(доля высоты, угол) — цвет.
+    /* ---------- Shared parts ---------- */
+    // A ridge on the horizon. top(angle) is the height 0…1, col(share of the height, angle) is the color.
     const ridge = (rad, h, top, col, rows) => { const g = new T.CylinderGeometry(rad, rad, 1, rows > 9 ? 320 : 200, rows || 1, true), p = g.attributes.position, s = size(hills3), f = []; for (let i = 0; i < p.count; i++) { const u = p.getY(i) + 0.5, a = Math.atan2(p.getX(i), p.getZ(i)); f.push([u, a]); p.setY(i, u ? u * h * top(a) : -30); } hills3.add(g, '#fff'); paint(hills3, s, (x, y, z, i) => { const c = new T.Color(col(f[i][0], f[i][1], y)); return night ? c.multiply(DUSK) : c; }); };
     const hills = (n, k) => a => 0.32 + 0.34 * (0.5 + 0.5 * Math.sin(a * n + k)) + 0.2 * (0.5 + 0.5 * Math.sin(a * Math.round(n * 2.3) + 1));
-    // Под кортом земля опущена, но склон начинается на ячейку раньше края (0,8 м): иначе он выглядывает из-под бордюра.
+    // The ground under the court is lower, but the slope starts one cell before the edge (0.8 m): otherwise it shows from under the kerb.
     const under = (x, z) => Math.abs(x) < 4.55 && Math.abs(z) < 9.55 ? -0.35 : -0.03;
-    /* Земля: кольца чаще у корта, под самим кортом опущена. shape(x, z) → высота или undefined. */
+    /* Ground: the rings are denser near the court, right under the court it is lower. shape(x, z) → height or undefined. */
     const ground = (base, specks, shape, lines) => {
       const t = tex(256, 256, (x, w, h) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < 2200; i++) { x.fillStyle = `rgba(${specks[rnd(0, 1) > 0.5 ? 0 : 1]},${rnd(0.03, 0.13)})`; x.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)); } if (lines) lines(x, w); }, true); t.anisotropy = 4;
       const rad = [0.01]; for (let q = 0.5; q < 15; q += 0.5) rad.push(q); for (let q = 15; q < 190; q *= 1.16) rad.push(q); rad.push(190); const n = 128, g = new T.RingGeometry(0.01, 190, n, rad.length - 1), p = g.attributes.position, uv = g.attributes.uv, no = g.attributes.normal;
@@ -65,14 +65,14 @@
     const post = (x, z, h) => { add(new T.CylinderGeometry(0.04, 0.055, h, 8), '#39444e', at(x, h / 2, z)); lamp(x, h + 0.12, z, 0.17); };
     const fir = (x, z, h, c) => { add(new T.CylinderGeometry(0.12, 0.17, h * 0.2, 7), '#6a4b34', at(x, h * 0.1, z)); for (let i = 0; i < 4; i++) add(new T.ConeGeometry(h * (0.235 - i * 0.045), h * 0.34, 9, 1, true), mix(c, '#ffffff', i * 0.035), at(x, h * (0.3 + i * 0.19), z, i + x)); };
 
-    /* ---------- Места ---------- */
+    /* ---------- Locations ---------- */
     let land;
     if (id === 'sea') {
       const SEA = -3.4, low = z => { const u = Math.max(0, Math.min(1, (-z - 13) / 13)); return SEA * u * u * (3 - 2 * u); }, shore = x => -26.5 + 1.5 * Math.sin(x * 0.21) + 1.1 * Math.sin(x * 0.083 + 1);
       ridge(160, 17, a => Math.max(0, Math.sin(a * 1.5 + 2.2)) * (0.6 + 0.25 * Math.sin(a * 9) + 0.15 * Math.sin(a * 23)), () => '#9dbcc0'); land = ground('#cbb189', ['255,240,206', '120,84,44'], (x, z) => z < shore(x) - 1.5 ? SEA - 3 : z < -13 ? low(z) - 0.03 : undefined);
       { const nx = 80, nz = 26, g = new T.PlaneGeometry(1, 1, nx, nz), p = g.attributes.position, n = g.attributes.normal, s = size(L), D = []; for (let i = 0; i < p.count; i++) { const u = i % (nx + 1) / nx * 2 - 1, v = Math.floor(i / (nx + 1)) / nz, x = 185 * Math.sign(u) * Math.abs(u) ** 1.7, d = 0.4 * v * nz * 0.6 + 165 * v ** 3.2; D.push(d); p.setXYZ(i, x, SEA + 0.02 + 0.05 * Math.min(1, d / 3), shore(x) - d); n.setXYZ(i, 0, 1, 0); } { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const q = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = q; } }
         L.add(g, '#fff'); const W = [[0, '#f4f7f0'], [0.35, '#d5ece4'], [1.6, '#86c9c8'], [6, '#3f9fb4'], [30, '#2b7fa6'], [150, '#5d9fc0']]; paint(L, s, (x, y, z, i) => { const d = D[i]; let k = 0; while (k < W.length - 2 && W[k + 1][0] < d) k++; return mix(W[k][1], W[k + 1][1], (d - W[k][0]) / (W[k + 1][0] - W[k][0])); }); }
-      { const a = look.disc[0] * PI / 180; for (let i = 0; i < 90; i++) { const d = rnd(30, 150), w = rnd(-1, 1) * d * 0.045, x = Math.sin(a) * d + Math.cos(a) * w, z = -Math.cos(a) * d + Math.sin(a) * w; if (z < shore(x) - 4) light(new T.PlaneGeometry(rnd(0.8, 2.4) * d / 60, 0.012 * d).rotateX(-PI / 2), night ? mix('#3d5b8f', '#c3d2f2', rnd(0, 0.8)) : mix('#8cc4d4', '#fff8e0', rnd(0.2, 1)), at(x, SEA + 0.13, z)); } }      // дорожка света на воде
+      { const a = look.disc[0] * PI / 180; for (let i = 0; i < 90; i++) { const d = rnd(30, 150), w = rnd(-1, 1) * d * 0.045, x = Math.sin(a) * d + Math.cos(a) * w, z = -Math.cos(a) * d + Math.sin(a) * w; if (z < shore(x) - 4) light(new T.PlaneGeometry(rnd(0.8, 2.4) * d / 60, 0.012 * d).rotateX(-PI / 2), night ? mix('#3d5b8f', '#c3d2f2', rnd(0, 0.8)) : mix('#8cc4d4', '#fff8e0', rnd(0.2, 1)), at(x, SEA + 0.13, z)); } }      // a path of light on the water
       for (const [x, z, k, c] of [[-34, -62, 1, '#fbfbf6'], [-8, -95, 1.3, '#f3e6cf'], [30, -78, 1.1, '#fbfbf6'], [58, -58, 1, '#e7f0f2']]) { const M = at(x, SEA, z, x, k, k, k), sail = new T.BufferGeometry(); sail.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 1, 0, 0, 8, 0, 2.9, 1, 0, -0.2, 1.2, 0, -0.2, 6.6, 0, -2, 1.2, 0]), 3)); sail.setAttribute('uv', new T.BufferAttribute(new Float32Array(12), 2)); sail.computeVertexNormals(); add(sail, c, M); add(new T.CylinderGeometry(0.9, 0.45, 0.9, 8, 1).scale(2.6, 1, 1), '#f7f4ec', M.clone().multiply(at(0, 0.45, 0))); if (night) lamp(x, SEA + 8.2 * k, z, 0.22); }
       { const M = at(-62, SEA, -66); add(new T.SphereGeometry(1, 16, 8), '#8d9a83', M.clone().multiply(at(0, -0.6, 0, 0, 15, 5, 9))); for (let i = 0; i < 5; i++) add(new T.CylinderGeometry(1.5 - i * 0.12, 1.62 - i * 0.12, 2.6, 14), i % 2 ? '#c8574a' : '#f6f2ea', M.clone().multiply(at(0, 5.4 + i * 2.6, 0))); add(new T.ConeGeometry(1.5, 1.4, 12), '#c8574a', M.clone().multiply(at(0, 19.6, 0))); if (night) { light(new T.CylinderGeometry(0.85, 0.85, 1.3, 10), '#fff2c8', M.clone().multiply(at(0, 18.3, 0))); lamps.push([-62, SEA + 18.3, -66]); } else add(new T.CylinderGeometry(0.85, 0.85, 1.3, 10), '#dfeaea', M.clone().multiply(at(0, 18.3, 0))); }
       const CLR = ['#d9614c', '#2f7fa3', '#e0a53a', '#4f9a84']; [[-9, -17.5], [-13.5, -19.5], [-19, -17], [9.5, -18], [14.5, -19.8], [20, -17.4], [-17, -9], [17, -8], [18, 3], [-19, 2]].forEach(([x, z], i) => { const c = CLR[i % 4], y = low(z); add(new T.CylinderGeometry(0.035, 0.035, 2.4, 6), '#e9e3d6', at(x, y + 1.2, z)); for (let k = 0; k < 8; k++) add(new T.ConeGeometry(1.55, 0.62, 2, 1, true, k * PI / 4, PI / 4), k % 2 ? '#fbf6ea' : c, at(x, y + 2.35, z)); for (const s of [-1, 1]) { add(box(0.62, 0.1, 1.5), '#f4efe4', at(x + s * 0.75, y + 0.32, z)); add(box(0.62, 0.1, 0.7), '#f4efe4', at(x + s * 0.75, y + 0.52, z + 0.98, 0, 1, 1, 1, -0.75)); } });
@@ -81,17 +81,17 @@
       for (const [x, z] of [[-9.5, -14], [9.5, -14], [-10.5, 0], [10.5, -1]]) post(x, z, 3); benches('#8a5a3a');
     } else if (id === 'roof') {
       const X = 17, Z = 21; land = ground('#aaa59b', ['236,230,216', '70,66,60'], (x, z) => Math.abs(x) > X || Math.abs(z) > Z ? -40 : undefined, (x, w) => { x.strokeStyle = 'rgba(70,68,64,.35)'; x.lineWidth = 2; for (let i = 0; i < 4; i++) { x.strokeRect(-1, i * w / 4, w + 2, w / 4); x.strokeRect(i * w / 4, -1, w / 4, w + 2); } });
-      { land.visible = false; land.geometry.dispose(); const g = new T.PlaneGeometry(X * 2, Z * 2, X * 4, Z * 4).rotateX(-PI / 2), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, under(x, z)); uv.setXY(i, x / 4.8, z / 4.8); } g.setAttribute('color', new T.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3)); land.geometry = g; land.visible = true; }      // крыша кончается у парапета
+      { land.visible = false; land.geometry.dispose(); const g = new T.PlaneGeometry(X * 2, Z * 2, X * 4, Z * 4).rotateX(-PI / 2), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, under(x, z)); uv.setXY(i, x / 4.8, z / 4.8); } g.setAttribute('color', new T.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3)); land.geometry = g; land.visible = true; }      // the roof ends at the parapet
       { const g = new T.CircleGeometry(200, 48).rotateX(-PI / 2); add(g, '#8b8d8f', at(0, -34, 0)); }
       for (const s of [-1, 1]) { for (let i = 0; i < 8; i++) { add(box(X / 4, 0.95, 0.3), '#c9c2b5', at(-X + X / 8 + i * X / 4, 0.45, s * Z)); add(box(X / 4 + 0.02, 0.08, 0.4), '#e2dccf', at(-X + X / 8 + i * X / 4, 0.96, s * Z)); } for (let i = 0; i < 10; i++) { add(box(0.3, 0.95, Z / 5), '#c9c2b5', at(s * X, 0.45, -Z + Z / 10 + i * Z / 5)); add(box(0.4, 0.08, Z / 5 + 0.02), '#e2dccf', at(s * X, 0.96, -Z + Z / 10 + i * Z / 5)); } }
-      // город: стены с окнами отдельной сеткой, у неё свой рисунок и ночное свечение
+      // the town: walls with windows in a separate mesh, it has its own picture and night glow
       const city = new Bake(), wall = (x, z, ry, w, d, y0, y1, c) => { const h = y1 - y0, g = box(w, h, d), uv = g.attributes.uv, ou = Math.floor(rnd(0, 8)) / 8, ov = Math.floor(rnd(0, 8)) / 8; for (let i = 0; i < uv.count; i++) { const f = i >> 2, top = f === 2 || f === 3, n = Math.max(1, Math.round((f < 2 ? d : w) / 3)); uv.setXY(i, top ? 0.004 : uv.getX(i) * n / 8 + ou, top ? 0.004 : uv.getY(i) * Math.round(h / 3.2) / 8 + ov); } city.add(g, c, { m: at(x, (y0 + y1) / 2, z, ry), uv: true }); };
       const CC = ['#ecdcc0', '#dcb894', '#c57f60', '#e6e4dc', '#b4c2ca', '#f2e6cd', '#d59b72', '#a5b7c2'];
       for (const [r, n, lo, hi, w0, w1] of [[40, 17, -13, 4, 9, 13], [66, 21, -4, 17, 11, 17], [104, 27, 4, 34, 13, 21]]) for (let i = 0; i < n; i++) { const a = (i + rnd(-0.18, 0.18)) / n * PI * 2 + r, x = Math.sin(a) * r * 1.0, z = Math.cos(a) * r * 1.08, w = rnd(w0, w1), d = rnd(w0, w1), y = lo + (hi - lo) * rnd(0, 1) ** 1.4, c = CC[Math.floor(rnd(0, 8))]; wall(x, z, a + rnd(-0.2, 0.2), w, d, -34, y, c); if (rnd(0, 1) > 0.45) wall(x, z, a, w * 0.4, d * 0.4, y, y + rnd(1.5, 4), c); if (r > 90 && rnd(0, 1) > 0.7) { add(new T.CylinderGeometry(0.12, 0.25, 9, 6), '#7d868c', at(x, y + 4.5, z)); if (night) { light(new T.SphereGeometry(0.4, 8, 6), '#ff6a55', at(x, y + 9, z)); } } }
       { const cell = (x, f) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) f(i * 32 + 8, j * 32 + 7, i, j); }, day = tex(256, 256, (x, w) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, w); cell(x, (a, b, i, j) => { x.fillStyle = (i * 7 + j * 3) % 5 ? '#6d8595' : '#8ea3ae'; x.fillRect(a, b, 16, 18); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(a, b, 16, 5); }); }, true); day.anisotropy = 4; const m = new T.MeshLambertMaterial({ map: day, vertexColors: true });
         if (night) { m.emissiveMap = tex(256, 256, (x, w) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, w); cell(x, (a, b) => { if (rnd(0, 1) < 0.42) { x.fillStyle = ['#ffc877', '#ffdca0', '#ffe9c6', '#bfd6ff'][Math.floor(rnd(0, 3.4))]; x.globalAlpha = rnd(0.45, 1); x.fillRect(a, b, 16, 18); x.globalAlpha = 1; } }); }, true); m.emissive = new T.Color('#fff'); }
         const k = dim(city), o = new T.Mesh(city.geo(), m); o.geometry.userData.real = k; o.renderOrder = -1; G.add(o); }
-      // надстройка с лестницей, кондиционеры, бак, кадки, гирлянда
+      // a rooftop structure with stairs, air conditioners, a tank, tubs, a string of lights
       add(box(5, 2.8, 3.4), '#ded6c8', at(-11, 1.4, -18)); add(box(5.4, 0.18, 3.8), '#8f8a80', at(-11, 2.88, -18)); add(box(1.1, 2.1, 0.08), '#3d5a66', at(-12, 1.05, -16.28)); pane(box(1.4, 0.8, 0.08), at(-9.9, 1.7, -16.28), 1); lamp(-12, 2.45, -16.15, 0.12);
       for (const [x, z] of [[11, -18.5], [13.2, -18.5], [14.8, 6], [14.8, 8.2], [-14.8, 10]]) { add(box(1.6, 1.1, 1.1), '#d3d7d7', at(x, 0.6, z)); add(new T.CylinderGeometry(0.42, 0.42, 0.06, 16), '#4b565d', at(x, 1.17, z)); }
       { const M = at(13.6, 0, -13.5); for (const [a, b] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) add(new T.CylinderGeometry(0.06, 0.06, 2.2, 6), '#5a5148', M.clone().multiply(at(a, 1.1, b))); add(new T.CylinderGeometry(1.35, 1.35, 2.3, 16), '#96694a', M.clone().multiply(at(0, 3.3, 0))); add(new T.ConeGeometry(1.5, 0.9, 16), '#6f5a4b', M.clone().multiply(at(0, 4.9, 0))); }
@@ -115,32 +115,32 @@
       palm(-11, -18, 7.5); palm(12.5, -17, 6.4); palm(-14, -6, 6.8); palm(14, 6, 7.4); palm(-13, 14, 6.2); palm(11, 21, 7); for (const [x, z] of [[-8.6, -15], [8.6, -15], [-10, -2], [10, 1]]) post(x, z, 2.8); benches('#8a5a3a');
     }
 
-    /* ---------- Склейка ---------- */
-    // Ночью яркость падает с расстоянием от корта; у фонарей на земле и стенах остаются тёплые пятна.
+    /* ---------- Merge ---------- */
+    // At night the brightness falls with the distance from the court; warm spots stay near the lanterns on the ground and walls.
     function shade(x, y, z, c, i) { const d = Math.hypot(dist(x, z), Math.max(0, y - 5) * 0.8), k = Math.exp(-d / 6.5); let w = 0; for (const l of lamps) { const q = (x - l[0]) ** 2 + (y - l[1]) ** 2 * 0.35 + (z - l[2]) ** 2; if (q < 60) w += 0.55 * Math.exp(-q / 9); } w = Math.min(0.7, w); const b = 0.13 + 0.6 * k, t = 1 - k; c[i] *= b * (1 - 0.42 * t) + w; c[i + 1] *= b * (1 - 0.26 * t) + w * 0.8; c[i + 2] *= b * (1 + 0.12 * t) + w * 0.52; }
-    /* Для физического света (gfx-real.js) хранится и другое: bare — цвет без нарисованной темноты, glim — тёплый свет фонарей в каждой вершине.
-       Прожекторы и небо там считает видеокарта, а десятки мелких фонарей ей не под силу. */
+    /* For physical light (gfx-real.js) we store more: bare is the color without the painted darkness, glim is the warm lantern light at each vertex.
+       There the graphics card calculates the floodlights and the sky, but tens of small lanterns are too much for it. */
     function spill(p, n) { const o = new Float32Array(p.length); for (let i = 0; i < p.length; i += 3) for (const l of lamps) { const x = l[0] - p[i], y = l[1] - p[i + 1], z = l[2] - p[i + 2], q = x * x + y * y + z * z; if (q > 200) continue; const d = Math.sqrt(q) + 1e-3, w = Math.max(0.12, (x * n[i] + y * n[i + 1] + z * n[i + 2]) / d) / Math.max(0.35, q) * (1 - q / 200) ** 2; o[i] += w; o[i + 1] += w * 0.62; o[i + 2] += w * 0.29; } return o; }
     function keep(p, n, c) { return { bare: new T.BufferAttribute(Float32Array.from(c), 3), glim: new T.BufferAttribute(spill(p, n), 3) }; }
     function dim(b) { if (!night) return null; const k = keep(b.p, b.n, b.c); for (let i = 0; i < b.c.length; i += 3) shade(b.p[i], b.p[i + 1], b.p[i + 2], b.c, i); return k; }
     const near3 = dim(L); if (night) { const g = land.geometry, p = g.attributes.position, c = g.attributes.color.array; g.userData.real = keep(p.array, g.attributes.normal.array, c); for (let i = 0; i < p.count; i++) shade(p.getX(i), p.getY(i), p.getZ(i), c, i * 3); }
     const sky = new T.Mesh(far.geo(), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })); sky.renderOrder = 0; G.add(sky);
     let far3 = null; if (hills3.p.length) { far3 = new T.Mesh(hills3.geo(), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })); far3.renderOrder = 0; G.add(far3); }
-    // Тени отбрасывает только то, что стоит у корта: дальнее в карту теней всё равно не попадает.
+    // Only objects near the court cast shadows: distant ones do not get into the shadow map.
     { const all = L.geo(), ix = all.index.array, near = [], rest = [], m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); for (let i = 0; i < ix.length; i += 3) { const k = ix[i] * 3; (Math.abs(L.p[k]) < 19 && Math.abs(L.p[k + 2]) < 22 ? near : rest).push(ix[i], ix[i + 1], ix[i + 2]); }
       for (const [list, cast] of [[near, true], [rest, false]]) { const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, all.attributes[k]); g.userData.real = near3; g.setIndex(L.p.length > 196000 ? new T.BufferAttribute(new Uint32Array(list), 1) : list); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = cast; o.renderOrder = -2; G.add(o); } }
     const shine = b => { const m = new T.Mesh(b.geo(), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })); m.renderOrder = -2; G.add(m); return m; };
     const lit = glow.p.length ? shine(glow) : null;
-    if (night) { const b = new Bake(); for (const p of POLES) b.add(new T.PlaneGeometry(0.5, 1.5), '#fffaf0', { m: head(p, 0.045) }); flood.push(shine(b)); }     // прожекторы отдельно: при взгляде сверху их прячут
+    if (night) { const b = new Bake(); for (const p of POLES) b.add(new T.PlaneGeometry(0.5, 1.5), '#fffaf0', { m: head(p, 0.045) }); flood.push(shine(b)); }     // the floodlights are separate: the view from above hides them
     if (night) { const h = tex(128, 128, (x, w) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [k, a] of [[0, 0.9], [0.12, 0.5], [0.35, 0.14], [1, 0]]) g.addColorStop(k, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, w, w); });
       const halo = (list, size, color, o) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(list.flat()), 3)); const m = new T.PointsMaterial({ map: h, size, color, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, fog: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('gl_PointSize *= ( scale / - mvPosition.z );', 'gl_PointSize *= scale / length(mvPosition.xyz);'); }; const q = new T.Points(g, m); q.renderOrder = 1; G.add(q); return q; };
       flood.push(halo(POLES.map(p => [p.x - p.s * 0.55, p.y, p.z]), 3.4, '#fff3dc', 0.75)); if (lamps.length) halo(lamps, 2.2, '#ffc878', 0.6); }
     G.traverse(o => { o.frustumCulled = false; });
     return { group: G, fog: look.fog, hemi: night ? NIGHT.hemi : look.hemi, lights: night ? NIGHT.lights : [look.sun], disc: look.disc, flood, sky, orb, land, hills: far3, lit, base: LAND[id] || LAND.club };
   }
-  // Панель прожектора наклонена к корту; down — насколько ниже корпуса.
+  // The floodlight panel tilts to the court; down: how far it is below the housing.
   const head = (p, down) => new T.Matrix4().makeTranslation(p.x - p.s * 0.5, p.y, p.z).multiply(new T.Matrix4().makeRotationZ(-p.s * 0.42)).multiply(new T.Matrix4().makeTranslation(0, -(down || 0), 0)).multiply(new T.Matrix4().makeRotationX(PI / 2));
-  // Яркость покрытия под прожекторами: у столбов светлее, в центре и углах чуть темнее.
+  // Brightness of the surface under the floodlights: lighter near the posts, slightly darker in the centre and the corners.
   const pool = (x, z) => { let s = 0; for (const p of POLES) s += 1 / (1 + ((x - p.x * 0.6) ** 2 + (z - p.z) ** 2) / 22); return Math.max(0.74, Math.min(1.06, 0.6 + 0.3 * s)); };
   root.Places = { LIST: ['club', 'sea', 'roof', 'peaks'], build, POLES, DUSK, head, pool };
 })(self);

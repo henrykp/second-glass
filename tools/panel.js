@@ -1,4 +1,4 @@
-/* Панель звука для разработчика. Своего звука здесь нет: только Sound, микшер и расписание из игры. Не публикуется: npm run site её не берёт. */
+/* The sound panel for a developer. It has no sound of its own: only Sound, the mixer and the schedule from the game. It is not published: npm run site does not take it. */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id), B = SoundMixer.BUSES, KINDS = { hit: 'Racket', floor: 'Turf', glass: 'Glass', mesh: 'Fence', net: 'Net', cord: 'Net tape', step: 'Footstep', exhale: 'Breath' };
@@ -6,7 +6,7 @@
   const ball = { x: -2, z: -6 }, me = { x: 1.9, z: 6.8 }, val = id => +$(id).value, head = () => { const a = val('yaw') * Math.PI / 180; return { x: me.x, y: 1.64, z: me.z, fx: Math.sin(a), fy: 0, fz: -Math.cos(a), ux: 0, uy: 1, uz: 0 }; };
   let rate = 1, run = null, waves = [], n = 0, peak = 0, clip = 0, meters = null, drag = null;
 
-  /* ---------- Один звук ---------- */
+  /* ---------- One sound ---------- */
   const event = (x = {}) => ({ kind: $('kind').value, x: ball.x, y: val('y'), z: ball.z, vn: val('vn'), vt: val('vt'), slip: val('slip'), q: val('q'), up: val('vn') / 5, v: val('vt') / 5, effort: 0.6, calm: true, who: $('who').value, seed: 7, nth: n, id: 'panel:' + n++, ...x });
   const bus = e => e.kind === 'hit' ? e.who === 'me' ? 'racketMe' : 'racketOther' : e.kind === 'step' ? e.who === 'me' ? 'stepsMe' : 'stepsOther' : e.kind === 'exhale' ? 'human' : 'ball';
   function one(x, wait = 0) { ready(() => { const e = event(x), h = head(); Sound.listen(h); Sound.play(e.kind, { event: e, pos: { x: e.x, y: e.y, z: e.z }, head: h, bus: bus(e), at: Sound.ctx.currentTime + 0.05 + wait, take: x && x.take !== undefined ? x.take : $('take').value === '' ? undefined : +$('take').value }); setTimeout(() => wave(e), wait * 1000); }); }
@@ -14,7 +14,7 @@
   function takes() { const b = (window.SAMPLES || {})[$('kind').value] || (window.SAMPLES_MOVE || {})[$('kind').value], c = $('take').value; $('take').innerHTML = '<option value="">As in the game</option>' + (Array.isArray(b) ? b.map((_, i) => `<option value="${i}">${i + 1}</option>`).join('') : ''); $('take').value = c; if ($('take').selectedIndex < 0) $('take').value = ''; return Array.isArray(b) ? b.length : 0; }
   $('one').onclick = () => one(); $('soft').onclick = () => [4, 8, 12, 17, 24].forEach((v, i) => one({ vn: v, up: v / 5 }, i * 0.7)); $('all').onclick = () => { for (let i = 0; i < takes(); i++) one({ take: i }, i * 0.6); };
 
-  /* ---------- Сценарии: через Sound.sync, как розыгрыш ---------- */
+  /* ---------- Scenarios: through Sound.sync, as a rally ---------- */
   $('sc').innerHTML = Scenarios.ORDER.map((id, i) => { const s = Scenarios.build(id); return `<button data-sc="${id}">${i + 1}. ${s.name}<small>${s.listen}</small></button>`; }).join('');
   function start(id) { ready(() => { const s = Scenarios.build(id); Object.assign(me, { x: s.head.x, z: s.head.z }); $('yaw').value = 0; run = { s, t: -0.15, on: true, was: performance.now(), key: {}, seen: new Set() }; $('seek').max = s.end; mark(); }); }
   function halt() { if (run) { run.on = false; push(performance.now()); } mark(); }
@@ -23,7 +23,7 @@
   $('sc').onclick = e => { const b = e.target.closest('[data-sc]'); if (b) run && run.on && run.s.id === b.dataset.sc ? halt() : start(b.dataset.sc); }; $('stop').onclick = halt; $('seek').oninput = () => { if (run) { run.t = val('seek'); run.seen.clear(); run.s.events.concat(run.s.moves).forEach(e => e.t < run.t && run.seen.add(e.id)); } };
   document.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => { rate = +b.dataset.rate; document.querySelectorAll('[data-rate]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 
-  /* ---------- Схема ---------- */
+  /* ---------- Diagram ---------- */
   const line = (a, b, c, d, w, k) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${k}" stroke-width="${w}"/>`, base = '<clipPath id="in"><rect x="-5" y="-10" width="10" height="20"/></clipPath><rect x="-5" y="-10" width="10" height="20" fill="#3f72a2"/>' + line(-5, 0, 5, 0, 0.12, '#fff') + line(-5, 6.95, 5, 6.95, 0.06, '#fff') + line(-5, -6.95, 5, -6.95, 0.06, '#fff') + line(0, -6.95, 0, 6.95, 0.06, '#fff') + [-1, 1].map(s => line(-5, s * 10, 5, s * 10, 0.24, '#5e93a5') + [-1, 1].map(q => line(q * 5, s * 10, q * 5, s * 6, 0.24, '#5e93a5') + line(q * 5, s * 6, q * 5, 0, 0.1, '#8b9299')).join('')).join('');
   $('map').innerHTML = base + '<g id="dyn"></g>';
   const wave = e => { waves.push({ t: performance.now(), src: [{ x: e.x, z: e.z, g: 1 }, ...(SoundMove.KINDS[e.kind] ? [] : SoundCourt.mirrors(e, head())).map(m => ({ x: m.pos.x, z: m.pos.z, g: m.gain }))] }); if (waves.length > 6) waves.shift(); };
@@ -37,7 +37,7 @@
   const map = $('map'), spot = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM().inverse()); return { x: Math.max(-4.97, Math.min(4.97, p.x)), z: Math.max(-9.97, Math.min(9.97, p.y)) }; };
   map.onpointerdown = e => { const d = e.target.dataset.drag; if (d) { drag = d; map.setPointerCapture(e.pointerId); } }; map.onpointermove = e => { if (drag) Object.assign(drag === 'me' ? me : ball, spot(e)); }; map.onpointerup = () => { if (drag === 'ball' && !(run && run.on)) one(); drag = null; };
 
-  /* ---------- Приборы ---------- */
+  /* ---------- Meters ---------- */
   const db = v => v > 1e-5 ? (20 * Math.log10(v)).toFixed(1) : '−∞', buf = new Float32Array(2048);
   $('buses').innerHTML = Object.keys(B).filter(k => k !== 'voice').map(k => `<tr><td>${k}</td><td><meter min="-60" max="0" value="-60" data-m="${k}"></meter></td><td><button data-f="solo" data-k="${k}" aria-pressed="false" aria-label="Solo ${k}">S</button></td><td><button data-f="muted" data-k="${k}" aria-pressed="false" aria-label="Mute ${k}">M</button></td></tr>`).join('');
   $('buses').onclick = e => { const b = e.target.closest('button'); if (!b) return; Sound.boot(); meter(); const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); Sound.mixer.flag(b.dataset.f, b.dataset.k, v); };

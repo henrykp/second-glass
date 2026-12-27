@@ -38,6 +38,7 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 - The page does not stop for seconds at the start or at a change of the location or the time. The app prepares the new picture in the background.
 - English is the default language. Before this change, the app used the language of the browser.
 - All documents are in English and use Simplified Technical English.
+- The code comments, logs, error messages, test names and developer pages are in English.
 
 ### Fixed
 - The floodlight panels point at the court. In the replay from above, they do not hide the court.
