@@ -31,3 +31,8 @@ test('числа и слова при числах', () => {
   I.use('ru'); assert.equal(I.$n(21, 'тема|темы|тем'), 'тема'); assert.equal(I.$n(12, 'тема|темы|тем'), 'тем'); assert.equal(I.$t('Удар##кнопка'), 'Удар'); assert.equal(I.num(1.25, 1), (1.25).toFixed(1).replace('.', ','));
   I.use('en'); assert.equal(I.$n(1, 'тема|темы|тем'), 'topic'); assert.equal(I.num(1.5, 1), '1.5'); I.use('es'); assert.equal(I.$n(3, 'тема|темы|тем'), 'temas'); assert.equal(I.num(1.5, 1), '1,5'); I.use('ru');
 });
+
+test('первый язык — английский, а выбранный раньше сохраняется', () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), first = v => { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => v } }); return I.first(); };
+  try { assert.deepEqual([null, '{"lang":"ru"}', '{"lang":"es"}', '{"lang":"xx"}', '{}', 'мусор'].map(first), ['en', 'ru', 'es', 'en', 'en', 'en']); } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage; }
+});

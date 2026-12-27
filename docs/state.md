@@ -10,7 +10,7 @@ Date of last change: 27 December 2026.
 - **Markers.** The numbers are on their points. The "me" marker is a transparent circle. If a number covers the letter, the letter moves (`letter` in `js/map.js`). In the view from behind, your player is translucent during the position decision (`Rig.ghost`).
 - **Locations:** club, beach, rooftop and mountains, by day and by night. Use the `#place` button, the settings or the N key. On phones there is no button. The fields are `cfg.place` and `cfg.night`.
 - **Graphics:** the settings have the levels Basic, Balanced and High, and a switch for each effect. Balanced is the default. The field is `cfg.gfx`. Basic has no effects. Its picture is the same as before, but the floodlight panels now point at the court.
-- **Languages:** Russian, English and Spanish. The button with the globe is in the left menu.
+- **Languages:** English (the default), Spanish and Russian. The button with the globe is in the left menu.
 - **Levels.** The easy level shows the ball path, and the hard level does not. The switch is on the map, in the settings and on the court (`#level`, L key). The field is `cfg.level`.
 - **Settings window.** It does not use `showModal`. The theme attribute is `data-tone`, because `data-theme` belongs to the Claude page.
 - **Safari.** The owner reported that one click did not operate the settings. We could not reproduce this problem in WebKit on Linux. We removed the possible causes. Wait for the owner to confirm the result.

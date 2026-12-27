@@ -12,6 +12,7 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 - Graphics effects: artificial grass, PBR surfaces, mirror images in the glass, bloom, visible light and color correction.
 
 ### Changed
+- English is the default language. Before this change, the app used the language of the browser.
 - All documents are in English and use Simplified Technical English.
 
 ### Fixed
