@@ -1,25 +1,35 @@
-# Second Glass: тренажёр падла
+# Second Glass: padel trainer
 
-Веб-приложение на русском, английском и испанском для начинающего игрока в падл: теория с квизами и тренировка решений на трёхмерном корте.
+A web app in Russian, English and Spanish for a padel beginner. It has theory with quizzes, and it trains decisions on a 3D court.
 
-## Прочитай перед работой
-1. [docs/state.md](docs/state.md): что сделано, что в работе прямо сейчас, как устроен код, как проверять.
-2. [docs/requirements.md](docs/requirements.md): что просил пользователь.
-3. [docs/decisions.md](docs/decisions.md): решения пользователя и разработки с причинами. Не пересматривай их без повода.
-4. [docs/roadmap.md](docs/roadmap.md): следующие шаги.
-5. [docs/design.md](docs/design.md): бриф и направление редизайна.
+## Read before you start
+1. [docs/state.md](docs/state.md): current status, code structure and tests.
+2. [docs/requirements.md](docs/requirements.md): the requests of the owner.
+3. [docs/decisions.md](docs/decisions.md): decisions and their reasons. Do not change them without a reason.
+4. [docs/roadmap.md](docs/roadmap.md): the next steps.
+5. [docs/design.md](docs/design.md): the design brief and the color system.
+6. [docs/writing.md](docs/writing.md): the language rules for the documents.
+7. [CONTRIBUTING.md](CONTRIBUTING.md): the rules for code and texts.
 
-## Правила
-- Общение и документы на русском, исходный язык интерфейса тоже русский. В текстах «падл».
-- Работа идёт этапами. После каждого остановись, расскажи, что проверено и что нет, и дождись отзыва.
-- Заметные изменения плана сначала обсуди с пользователем.
-- Не публикуй приложение и не делай коммитов и отправок на GitHub без просьбы. Репозиторий: `henrykp/second-glass`, закрытый, ветка `main`.
-- Теория и тренажёр должны советовать одно и то же. Меняешь оценку в `js/drills.js`, прогони `tests/theory.test.js`.
-- Интерфейс на трёх языках. Новый текст пиши по-русски через `$t('…')` и сразу добавляй перевод в `js/lang/en.js` и `js/lang/es.js`, затем прогони `tests/lang.test.js`.
-- Обычные скрипты без сборки и модулей: `index.html` должен открываться двойным кликом.
-- После каждого этапа обнови `docs/state.md` и `docs/roadmap.md`, новые решения допиши в `docs/decisions.md`.
+## Language
+- **Write all documentation in English and use ASD-STE100 Simplified Technical English.** This rule applies to all Markdown files, the GitHub templates and the release notes. Obey [docs/writing.md](docs/writing.md) and run `npm run lint:docs` after each change.
+- Legal texts keep their official words.
+- Answer the owner in the language of their message.
+- The source language of the interface is Russian. In Russian texts, write «падл».
 
-## Команды
-- Запуск: `python3 -m http.server 8123 --bind 127.0.0.1` из корня, затем http://localhost:8123
-- Тесты: `node --test 'tests/*.test.js'` (Node стоит через nvm: `~/.nvm/versions/node/v24.14.1/bin/node`; кавычки в шаблоне нужны)
-- Проверки в браузере: см. раздел «Проверка» в `docs/state.md`
+## Rules
+- Work in stages. After each stage, stop. Tell the owner what you verified and what you did not verify. Then wait for feedback.
+- Discuss large changes of the plan with the owner first.
+- Do not publish the app, commit or push without a request from the owner.
+- The repository is `henrykp/second-glass`. Make a branch and a pull request for each change. Do not push to `main`.
+- Theory and drills must give the same advice. If you change a score in `js/drills.js`, run `tests/theory.test.js`.
+- Write a new interface text in Russian as `$t('…')`. Add the translations to `js/lang/en.js` and `js/lang/es.js`. Then run `tests/lang.test.js`.
+- Use plain scripts without a build and without modules. A double click on `index.html` must open the app.
+- After each stage, update `docs/state.md`, `docs/roadmap.md` and `CHANGELOG.md`. Add new decisions to `docs/decisions.md`.
+
+## Commands
+- Start the server: `npm start`. Then open http://localhost:8123.
+- Unit tests: `npm test`. Browser test: `npm run test:smoke`.
+- Code check: `npm run lint`. Document check: `npm run lint:docs`.
+- On the computer of the owner, Node.js is in `~/.nvm/versions/node/v24.14.1/bin/`.
+- More browser scripts: refer to "Tests" in [docs/state.md](docs/state.md).

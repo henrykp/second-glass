@@ -1,16 +1,61 @@
-# Second Glass: тренажёр падла
+# Second Glass
 
-Открой `index.html` в браузере двойным кликом. Установка и сборка не нужны; интернет нужен только для шрифтов.
+[![CI](https://github.com/henrykp/second-glass/actions/workflows/ci.yml/badge.svg)](https://github.com/henrykp/second-glass/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- `js/physics.js`: полёт и отскоки мяча. Упругость стекла и пола задана в `SURF`.
-- `js/drills.js`: розыгрыши, оценка позиции, момента и удара.
-- `js/coach.js`: разбор словами.
-- `js/topics.js`: темы теории и вопросы. `js/board.js`: анимированная схема. `js/quiz.js`, `js/theory.js`: квиз и экран теории.
-- `js/figures.js`, `js/scene.js`: игроки и корт.
-- Вид «Из глаз» снимается панорамой (класс `Panorama` в `js/scene.js`), «Со спины» переключается клавишей V.
-- `js/home.js`: карта навыков. `js/icons.js`: значки и мини-схемы ударов.
-- `js/map.js`, `js/main.js`: схема, управление, камера, экран корта.
+Second Glass is a padel trainer for your browser. It trains decisions: where to stand, when to hit the ball, which shot to use and where to aim.
 
-Тесты: `node --test 'tests/*.test.js'`
+![A drill on the 3D court: the ball stops, and the player selects one of three positions](docs/images/court.jpg)
 
-Для продолжения разработки: [CLAUDE.md](CLAUDE.md) и папка [docs](docs/).
+## Functions
+- **Five drills on a 3D court:** return of serve, two glass walls, net play, overhead shots and play with a partner.
+- **Theory:** 11 topics with animated diagrams and 51 quiz questions.
+- **Three tempos and two levels.** In the easy level, you can see the path of the ball.
+- **A review after each rally.** Physics calculates the correct answer.
+- **Settings for left-handed and right-handed players,** and for each opponent.
+- **Four locations,** by day and by night.
+- **Three languages:** English, Spanish and Russian.
+
+## Start the app
+You do not have to install or build the app. Download the repository and open `index.html` with a double click.
+
+You can also use a local server:
+
+```bash
+npm start
+```
+
+Then open http://localhost:8123.
+
+## Do the tests
+You must have Node.js 22 or a later version.
+
+```bash
+npm ci
+```
+
+```bash
+npm test
+```
+
+## Documents
+| Document | Contents |
+|---|---|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to report a problem and send a change |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Rules for the community |
+| [SECURITY.md](SECURITY.md) | How to report a security problem |
+| [SUPPORT.md](SUPPORT.md) | Where to get help |
+| [CHANGELOG.md](CHANGELOG.md) | Changes in each version |
+| [docs/state.md](docs/state.md) | Code structure, tests and known limits |
+| [docs/ci.md](docs/ci.md) | Pipeline, releases and automated code review |
+| [docs/requirements.md](docs/requirements.md) | Requirements |
+| [docs/decisions.md](docs/decisions.md) | Decisions and their reasons |
+| [docs/roadmap.md](docs/roadmap.md) | Plans and open questions |
+| [docs/design.md](docs/design.md) | Design direction and color system |
+| [docs/writing.md](docs/writing.md) | Language rules for the documents |
+
+## Limits
+The app trains decisions, not technique. Some physical values are estimates, such as the glass bounce and the serve spin. A coach can give you better advice for your game.
+
+## License
+The code has the [MIT license](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) gives the licenses of the other parts.

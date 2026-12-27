@@ -1,0 +1,30 @@
+name: Problem in the app
+description: The app does not operate correctly.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What occurred?
+      description: Tell us what you did, what occurred and what you expected.
+      placeholder: |
+        1. I opened the drill "Double glass".
+        2. I selected point 2.
+        3. The ball went through the glass.
+    validations: { required: true }
+  - type: input
+    id: place
+    attributes:
+      label: Drill or topic, tempo and level
+      placeholder: Return of serve, Slow motion, Easy
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Safari 26 on an iPad
+    validations: { required: true }
+  - type: textarea
+    id: shot
+    attributes:
+      label: Screenshot or console text
+      description: A screenshot helps us to find movement and display problems.

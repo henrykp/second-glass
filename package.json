@@ -1,0 +1,29 @@
+{
+  "name": "second-glass",
+  "version": "1.0.0",
+  "description": "A padel decision trainer: 3D drills, theory and quizzes in the browser",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/henrykp/second-glass.git"
+  },
+  "bugs": "https://github.com/henrykp/second-glass/issues",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "python3 -m http.server 8123 --bind 127.0.0.1",
+    "lint": "eslint .",
+    "test": "node --test 'tests/*.test.js'",
+    "test:smoke": "node tests/browser/smoke.js",
+    "site": "rm -rf _site && mkdir _site && cp -r index.html css js vendor LICENSE THIRD_PARTY_NOTICES.md _site/",
+    "lint:docs": "node tools/docs.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "playwright": "^1.66.1"
+  }
+}

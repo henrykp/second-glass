@@ -1,0 +1,21 @@
+name: Incorrect advice or translation
+description: The padel advice, a quiz answer or a translation is incorrect.
+labels: [content]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Subject
+      options: [Padel advice, Quiz answer, English text, Spanish text, Russian text]
+    validations: { required: true }
+  - type: textarea
+    id: now
+    attributes:
+      label: Current text and its location
+    validations: { required: true }
+  - type: textarea
+    id: better
+    attributes:
+      label: Correct text
+      description: For padel advice, add a link to a source if you can.
+    validations: { required: true }

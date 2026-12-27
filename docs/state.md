@@ -1,98 +1,123 @@
-# Состояние разработки
+# Status of the development
 
-Обновлено 27.12.2026.
+Date of last change: 27 December 2026.
 
-## Коротко
-- Этапы 1–3 готовы: физика и корт, пять упражнений, теория с квизами.
-- Редизайн подключён в корне и ждёт отзыва пользователя. Прежняя версия целиком лежит в `drafts/before-redesign/` и открывается как `http://localhost:8123/drafts/before-redesign/`. Когда пользователь одобрит новую, спроси, можно ли её удалить.
-- Поверх редизайна сделана цветовая система с двумя темами. Вариант до неё: `drafts/before-color/`, открывается так же.
-- Переделаны движения игроков, физика касаний и отрисовка. Вариант до этого: `drafts/before-motion/`.
-- Переписан замах левши и правши, добавлены руки соперников в настройках. Вариант до этого: `drafts/before-hands/`.
-- Соперник встаёт для ответа сбоку от мяча. Вариант до этого: `drafts/before-contact/`.
-- Подачи с вращением (`SPINS` в `drills.js`): почти без вращения, резаная, сильно резаная, с сильным боковым, кручёная. Выбор «Вращение подачи» на экране упражнения (`cfg.spin`), замах подающего зависит от вращения (`cut`, `wipe` в `figures.js`), объяснение в разборе (`spinNote` в `coach.js`). Вариант до этого: `drafts/before-spin/`.
-- Номера мест стоят точно на своих местах, без выносок. «Я» на схеме тренажёра — прозрачный круг размером с партнёра; если номер закрывает букву, она встаёт рядом (`letter` в `js/map.js`). Со спины твой игрок полупрозрачный, пока выбираешь место (`Rig.ghost`). Вариант с выносками: `drafts/before-plainspots/`.
-- Места и время суток: клуб, море, крыша, горы; день с солнцем и ночь с прожекторами. Выбор: кнопка `#place` на корте (на телефоне её нет), настройки, клавиша N. Поля `cfg.place`, `cfg.night`. Вариант до этого: `drafts/before-places/`.
-- Шаги игроков построены по гайдам, правила и ссылки в `docs/footwork.md`. Прежние шаги: `drafts/before-feet/`.
-- Звуки мяча и ракеток переписаны (`js/sound.js`). Вариант до этого: `drafts/before-sound/`.
-- Три языка: русский, английский, испанский. Кнопка с глобусом в меню слева. Вариант до этого: `drafts/before-lang/`.
-- Звуки ракетки, пола, стекла, решётки и сетки: настоящие записи CC0, источники в [sounds.md](sounds.md). Прослушать по одному: `tools/listen.html`. Прежний синтез: `drafts/before-sound2/`.
-- Уровни: лёгкий (по умолчанию) показывает траекторию мяча, тяжёлый нет. Переключатель на карте навыков, в настройках и на корте рядом с видом (кнопка `#level`, клавиша L), поле `cfg.level`. Варианты до этого: `drafts/before-level/`, `drafts/before-levelbtn/`.
-- Окно настроек сделано без `showModal`, метка темы тренажёра `data-tone` (`data-theme` принадлежит странице Claude).
-- **Safari:** пользователь сообщил, что настройки не срабатывали с одного щелчка. В движке WebKit 26 на Linux сбой не повторился, возможные причины убраны. Жди подтверждения от пользователя.
-- Этап 4: финальная проверка пройдена, 25 декабря 2026 создан закрытый артефакт «Second Glass» https://claude.ai/artifact/KoLV3chPX8v5dKCEWU1pHz (slug `983cb769-a169-4789-bba8-6860cc360805`). Сначала его видел только владелец, потом пользователь открыл доступ всем по ссылке: перед каждым обновлением спрашивай согласие и передавай `shared_live: public` и `artifact_title`. Последнее обновление 25 декабря 2026: четыре места, день и ночь, версия `1798235235-2661`; артефакт совпадает с локальными файлами.
-- Обновить артефакт (только по просьбе пользователя): `list_files`, затем `publish_files` со slug, `base_version` и изменёнными файлами по тем же путям. Нужны `index.html`, `css/`, `js/`, `vendor/three.min.js`; `docs`, `tests`, `tools`, `drafts` не публиковать.
-- Код лежит в закрытом репозитории GitHub `henrykp/second-glass`, ветка `main` (с 27 декабря 2026). В него не входят `drafts/` (прежние версии, только на компьютере пользователя) и `tests/browser/shots/`. Коммиты и отправка только по просьбе пользователя.
+## Summary
+- Stages 1–4 are complete: physics and court, five drills, theory with quizzes, final check and publication.
+- The owner did not give feedback on most of the later changes. Refer to [requirements.md](requirements.md).
+- **Earlier versions** are in `drafts/` on the computer of the owner. They are not in git. The owner must agree before you delete them. New changes do not need such copies.
+- **Serve spin** (`SPINS` in `drills.js`): almost none, slice, heavy slice, heavy sidespin and topspin. The drill screen has the selection (`cfg.spin`). The swing of the server shows the spin (`cut` and `wipe` in `figures.js`). The review explains it (`spinNote` in `coach.js`).
+- **Markers.** The numbers are on their points. The "me" marker is a transparent circle. If a number covers the letter, the letter moves (`letter` in `js/map.js`). In the view from behind, your player is translucent during the position decision (`Rig.ghost`).
+- **Locations:** club, beach, rooftop and mountains, by day and by night. Use the `#place` button, the settings or the N key. On phones there is no button. The fields are `cfg.place` and `cfg.night`.
+- **Languages:** Russian, English and Spanish. The button with the globe is in the left menu.
+- **Levels.** The easy level shows the ball path, and the hard level does not. The switch is on the map, in the settings and on the court (`#level`, L key). The field is `cfg.level`.
+- **Settings window.** It does not use `showModal`. The theme attribute is `data-tone`, because `data-theme` belongs to the Claude page.
+- **Safari.** The owner reported that one click did not operate the settings. We could not reproduce this problem in WebKit on Linux. We removed the possible causes. Wait for the owner to confirm the result.
 
-## Устройство кода
-| Файл | Что делает |
+## Locations of the project
+- **GitHub:** `henrykp/second-glass`, private, branch `main`. Refer to [ci.md](ci.md) for the pipeline. Commit and push only when the owner asks.
+- **Artifact:** https://claude.ai/artifact/KoLV3chPX8v5dKCEWU1pHz (slug `983cb769-a169-4789-bba8-6860cc360805`). All persons with the link can open it. Version `1798235235-2661` from 25 December 2026 has the same app files as this repository.
+
+To update the artifact:
+1. Ask the owner for permission. Do this before each update.
+2. Get the current version with `list_files`.
+3. Call `publish_files` with the slug, `base_version`, `shared_live: public`, `artifact_title` and the changed files. Keep the same paths.
+4. Send only `index.html`, `css/`, `js/` and `vendor/three.min.js`.
+
+## Code structure
+| File | Function |
 |---|---|
-| `js/physics.js` | Полёт и отскоки, прицеливание. Константы `COURT`, `BALL`, `SURF` |
-| `js/drills.js` | Розыгрыши, оценка контакта, лучшая точка, три варианта (`spots`), удары, ответ соперников |
-| `js/coach.js` | Разбор розыгрыша словами |
-| `js/places.js` | Окрестности корта: небо, земля, здания, растения, свет. Место строится целиком за 20–70 мс, ночью яркость вершин падает с расстоянием от корта |
-| `js/motion.js` | Шаги, повороты корпуса и таза, разножка. Дорожка на весь розыгрыш считается один раз |
-| `js/figures.js` | Тело и ракетка: одна сетка с костями на игрока, ключевые позы замаха |
-| `js/scene.js` | Корт, окрестности, метки, панорама, чёткость |
-| `js/map.js` | Схема корта сверху (SVG) |
-| `js/board.js` | Анимированная схема для теории |
-| `js/topics.js` | Тексты тем и вопросы |
-| `js/quiz.js`, `js/theory.js` | Логика квиза и экран теории |
-| `js/samples.js` | Записи звуков в base64, собирает `tools/samples.js`; подключается сам из `js/sound.js` после загрузки страницы |
-| `js/i18n.js` | Языки: `$t('русский текст', {n})`, `$n(число, 'тема|темы|тем')`, выбор первого языка, тексты из `index.html` |
-| `js/lang/en.js`, `js/lang/es.js` | Переводы: `ui` по русскому ключу, `topics` в том же порядке, что в `topics.js` |
-| `js/sound.js` | Звуки без файлов: собственные колебания ракетки, пола, стекла, решётки (`MAKE`), отзвук корта. Силу и место касания даёт `touch` в `main.js` |
-| `js/look.js` | Тема, контраст, насыщенность. Грузится в `<head>`, до отрисовки |
-| `js/home.js` | Карта навыков, совет «что дальше», неделя |
-| `js/icons.js` | Значки, мини-схемы ударов, перерисовка без потери фокуса (`Icons.html`, `Icons.blur`) |
-| `js/main.js` | Ход розыгрыша, подход, камера, управление, экран корта |
-| `css/app.css` | Дизайн-система: цвета и роли в начале файла |
+| `js/physics.js` | Ball flight, bounces and aim. Constants `COURT`, `BALL`, `SURF` |
+| `js/drills.js` | Rallies, contact score, best point, three options (`spots`), shots, replies of the opponents |
+| `js/coach.js` | The rally review in words |
+| `js/places.js` | Sky, ground, buildings, plants and light. The app makes a location in 20–70 ms |
+| `js/motion.js` | Steps, body turns and split step. The app calculates them one time for each rally |
+| `js/figures.js` | Body and racket: one mesh with bones for each player, and the swing poses |
+| `js/scene.js` | Court, markers, panorama and sharpness |
+| `js/map.js` | Court diagram from above (SVG) |
+| `js/board.js` | Animated diagram for the theory |
+| `js/topics.js` | Topic texts and questions |
+| `js/quiz.js`, `js/theory.js` | Quiz logic and the theory screen |
+| `js/samples.js` | Sound recordings in base64. `tools/samples.js` makes this file, and `js/sound.js` loads it |
+| `js/i18n.js` | Languages: `$t('Russian text', {n})`, `$n(number, 'one|few|many')`, first language, texts of `index.html` |
+| `js/lang/en.js`, `js/lang/es.js` | Translations. `ui` uses the Russian text as the key. `topics` has the same sequence as `topics.js` |
+| `js/sound.js` | Sound playback and court echo. `touch` in `main.js` gives the force and the position |
+| `js/look.js` | Theme, contrast and saturation. The page loads it in `<head>` |
+| `js/home.js` | Skill map, next recommended drill, week |
+| `js/icons.js` | Icons and small shot diagrams. `Icons.html` and `Icons.blur` keep the focus |
+| `js/main.js` | Rally sequence, set, camera, controls, court screen |
+| `css/app.css` | Design system. The colors are at the top of the file |
 
-**Координаты:** x поперёк корта (−5…5), z вдоль (−10…10), y вверх. Наша половина z > 0, сетка z = 0. Сцены описаны для игрока справа, для левой стороны x отражается (`sx`).
+**Coordinates.** The x axis goes across the court (−5…5). The z axis goes along the court (−10…10), and y goes up. Your half is z > 0, and the net is z = 0. The code describes scenes for a player on the right. For the left side, `sx` mirrors the x axis.
 
-**Состояния розыгрыша** (`S.st`): `ready` → `pre` → `fly` → `freezeA` (место и момент) → `fly` → `freezeB` (удар и цель) → `out` → `review`; после десятого розыгрыша `summary`. Без паузы состояний `freezeA` и `freezeB` нет.
+**Rally states** (`S.st`): `ready` → `pre` → `fly` → `freezeA` (position and timing) → `fly` → `freezeB` (shot and target) → `out` → `review`. After rally 10, the state is `summary`. Without pauses there is no `freezeA` or `freezeB`.
 
-**Подход** (`set` в `main.js`): 10 розыгрышей одного упражнения, живёт до перезагрузки страницы. Повтор (`S.again`) не засчитывается.
+**Set** (`set` in `main.js`): 10 rallies of one drill. A new page load deletes it. A repeated ball (`S.again`) does not count.
 
-**Хранение в браузере:** `padel.v1` (настройки, баллы по упражнениям, `days` розыгрыши по дням, `sets` средние баллы подходов, `theme` тема, `look` контраст и насыщенность для каждой темы), `padel.theory` (ответы и лучшие результаты тем). Сохранённые данные не ломать: у пользователя они уже есть.
+**Browser storage.** `padel.v1` contains the settings, the scores and the sets. `padel.theory` contains the quiz answers. Users already have data in this format, so do not break it.
 
-**Доступ для проверок:** `window.__padel`.
+**Test access:** `window.__padel`.
 
-## Проверка
-- `tests/*.test.js`: 83 теста физики, упражнений, вращения, движений, замаха, раскладки номеров, звука, языков, теории и палитры. `color.test.js` читает цвета из `css/app.css` и проверяет контраст во всех темах и различимость цветов корта при дальтонизме. Проверяют в том числе, что схемы теории физически возможны, а верные ответы совпадают с расчётом.
-- `tests/browser/`: сценарии Playwright. Нужны запущенный сервер и пакет: `cd tests/browser && npm i playwright@1.58`. Снимки попадают в `tests/browser/shots/`. Другой адрес задаётся переменной `U`.
-  - `node live.js f1` (также `f2 f3 f4 netpause netreal overpause overreal pairpause pairreal real`): серии розыгрышей и настоящие клавиши.
-  - `node th.js every` (также `look link size full`): теория, переходы, размеры экранов, точность кликов.
-  - `node ball.js 1440 900` (третий аргумент `back`): не закрыт ли мяч плашкой или схемой в моменты решений.
-  - `node misc.js keys` (также `dialog look nogl live phone contrast`): путь без мыши, настройки, темы, отказ WebGL, телефон, контраст. Тёмная тема для `contrast`: `T=dark`.
-  - `node arms.js left|right [сколько] [0|1]`: ищет рывки кистей, локтей, ракетки и стоп во всех темпах и видах.
-  - `node contact.js left|right [рука соперников]`: достаёт ли ракетка до мяча и где он относительно тела.
-  - `node level.js [chromium|webkit] [снимки]`: уровни, раздельные подходы, переключатель на разных экранах. Для WebKit без системных библиотек задай программу запуска в `WK`.
-  - `node sandbox.js [opaque]`: тренажёр в песочнице с политикой безопасности как у артефакта; `opaque` значит без хранилища браузера.
-  - `node lang.js en|es|ru [ширина] [высота] [снимки]`: обходит все экраны, ищет русские остатки, строки без перевода и вылезший текст.
-  - `node sound.js [папка]`: сила касаний во всех упражнениях, громкость и перегруз; пишет розыгрыши в wav.
-  - `node places.js ui [chromium|webkit]`: меню мест, клавиша N, настройки, память; `node places.js ball [место]`: отличается ли мяч от фона.
-  - `node labels.js back|pano [путь к снимкам]`: стоят ли номера точно на местах, видно ли «Я», не задевают ли номера друг друга и партнёра.
-  - `node bench.js`: время расчётов и число вызовов отрисовки. Без видеокарты, поэтому кадры в секунду не показывает.
-  - `node flow.js '["имя","double","sideBack",194,1440,900,1]'` (вторым аргументом `theory` или `empty`): снимки всех состояний.
-  - `node sheet.js shots/итог.png shots/a.png shots/b.png`: сводный лист.
+## Tests
+Install the tools one time:
 
-## Скорость
-Замер в браузере без видеокарты, до и после:
+```bash
+npm ci
+```
 
-| Что | Было | Стало |
+```bash
+npx playwright install chromium webkit
+```
+
+| Command | Function |
+|---|---|
+| `npm test` | 86 tests of the physics, drills, spin, movement, markers, sound, languages, theory and colors |
+| `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine |
+| `npm run lint` | ESLint |
+| `npm run lint:docs` | Language and links of the documents |
+
+The scripts in `tests/browser/` give more detail. Start the server first with `npm start`. Most of these scripts show measurements that a person must read. The variable `U` sets a different address.
+
+| Script | Function |
+|---|---|
+| `live.js f1` (also `f2 f3 f4 netpause netreal overpause overreal pairpause pairreal real`) | Rallies in sequence, and real keys |
+| `th.js every` (also `look link size full`) | Theory, navigation, screen sizes, click accuracy |
+| `ball.js 1440 900 [back]` | Shows if a panel hides the ball |
+| `misc.js keys` (also `dialog look nogl live phone contrast`) | Keyboard, settings, themes, WebGL failure, phone, contrast. `T=dark` sets the dark theme |
+| `arms.js left\|right [quantity] [0\|1]` | Finds sudden movements of the hands, the racket and the feet |
+| `contact.js left\|right [hand of the opponents]` | Distance between the racket and the ball |
+| `level.js [chromium\|webkit] [folder]` | Levels, sets and the level switch. `WK` sets the WebKit program |
+| `sandbox.js [opaque]` | The app in a sandbox with the same policy as the artifact |
+| `lang.js en\|es\|ru [width] [height] [folder]` | Finds text without a translation and text that does not fit. It fails if it finds a problem |
+| `sound.js [folder]` | Contact force and volume. Writes wav files |
+| `places.js ui [chromium\|webkit]`, `places.js ball [place]` | Location menu, memory, and contrast between the ball and the background |
+| `labels.js back\|pano [folder]` | Positions of the numbers and the "me" marker |
+| `bench.js` | Calculation time and draw calls |
+| `flow.js`, `sheet.js` | Screenshots of all states |
+
+## Speed
+We measured these values in a browser without a graphics card.
+
+| Item | Before | After |
 |---|---|---|
-| Вызовы отрисовки на кадр | 527–566 | 29–31 |
-| Перерисовка на паузе решения и в ожидании | каждый кадр | 0 кадров |
-| Ожидание следующего розыгрыша | 14–116 мс | около 1 мс, он готов заранее |
-| Самая долгая задержка в розыгрыше (медиана) | 37–75 мс | 7–13 мс |
-| Кадр целиком при программной отрисовке | 250 мс | 114 мс |
-| Первое появление страницы | 1,0 с | 0,3 с |
+| Draw calls for each frame | 527–566 | 29–31 |
+| Frames during a pause | all | 0 |
+| Time before the next rally | 14–116 ms | approximately 1 ms |
+| Longest delay in a rally (median) | 37–75 ms | 7–13 ms |
+| One full frame | 250 ms | 114 ms |
+| First view of the page | 1.0 s | 0.3 s |
 
-Как это устроено: неподвижное склеено в несколько сеток, панорама считается в вершинах за один проход, кадр рисуется, только когда что-то изменилось (`dirty` в `main.js`), лучший удар для разбора ищется по 2 мс за кадр (`Drills.shotSteps`), следующий розыгрыш строится во время разбора (`prepare`).
+The new locations made a frame slower: 13–32% by day and 43–68% at night.
 
-## Известные ограничения
-- У сетки в темпе «Вживую» выбрать точку почти нереально: опоздание на 0,25 с уже портит удар.
-- Плавность на компьютере пользователя не проверена.
-- Скорость бега, сила смэша, ответы соперников и отскок от стекла подобраны приблизительно.
-- Причина жалобы на верхнее меню предположительная: браузер на весь экран выдвигает свою панель у верхнего края. Меню перенесено влево.
-- Шрифты грузятся из сети, без неё подставятся системные.
+These methods make the app fast:
+- Static items are in a small number of meshes.
+- The app draws a frame only when an item changes (`dirty` in `main.js`).
+- The search for the best shot uses 2 ms of each frame (`Drills.shotSteps`).
+- The app makes the next rally during the review (`prepare`).
+
+## Known limits
+- At the net in the "Real time" tempo, there is almost no time to select a point.
+- On very low or distant balls, the racket of the opponent can miss the ball by 15–22 cm. This occurred in 6 of 278 replies.
+- We did not measure the frame rate on the computer of the owner.
+- The run speed, the smash power, the replies and the glass bounce are estimates.
+- The app loads its fonts from the network. Without a network, it uses system fonts.

@@ -1,128 +1,135 @@
-# Решения
+# Decisions
 
-## Решения пользователя
-| Решение | Почему это важно |
+Do not change these decisions without a reason. Add new decisions to this document.
+
+## Decisions of the owner
+| Decision | Reason |
 |---|---|
-| Четыре этапа, остановка после каждого | Управление дорого переделывать в конце |
-| Основное устройство: компьютер | Клавиатура и мышь главные, телефон вторичен |
-| Левая рука по умолчанию, но настраивается | От руки зависят лучшая точка, форхенд в центре и тексты |
-| Точка вместо бега клавишами | Тренируется решение, а не реакция пальцев |
-| Три точки на выбор с быстрыми клавишами | Свободный клик был медленным |
-| Без отдельного упражнения на заднее стекло | Пользователю это не нужно |
-| Панорама, но чуть уже первой версии (140° → 125°) | Нужно видеть тело и мяч, но без сильного изгиба линий |
-| Переключатель вида иконкой, не на корте | На весь экран он мешал сверху |
-| Редизайн по присланному брифу | См. [design.md](design.md) |
-| Светлая нейтральная основа, графит, синий акцент, мягкие цвета оценки | Внимание должно уходить на материал, а не на интерфейс |
+| Four stages, with a stop after each stage | It is expensive to change the controls at the end |
+| A computer is the primary device | The keyboard and the mouse are more important than the phone |
+| The left hand is the default, and a setting can change it | The hand changes the best position, the middle forehand and the texts |
+| The user selects a point and does not move the player with keys | The app trains the decision, not the speed of the fingers |
+| Three points with keys | A free click was slow |
+| No separate drill for the back glass | The owner does not want it |
+| A wide view, but less wide than the first version (140° → 125°) | The user must see the body and the ball, without strongly bent lines |
+| The view switch is an icon and is not on the court | It covered the top of the screen in full screen |
+| A new design from a brief | Refer to [design.md](design.md) |
+| A light neutral base, graphite text, a blue accent and soft score colors | The material must get the attention, not the interface |
+| The easy level with the ball path is the default | A beginner sees where the ball goes |
+| Numbers stay on their points, and "me" is translucent | Numbers at a distance from their points were not clear |
+| All documents are in English and use ASD-STE100 | Refer to [writing.md](writing.md) |
 
-Пользователь пока не высказывался: сторона корта, точность баллов, реалистичность отскока от стекла, какой вид удобнее, удобно ли играть вживую.
+The owner did not give an opinion on these subjects: the court side, the accuracy of the scores, the glass bounce, the better view and the "Real time" tempo.
 
-## Решения разработки
+## Decisions of the developers
 
-### Техника
-- **Статические файлы без сборки.** Обычные `<script>`, three.js r160 лежит в `vendor/`. Причина: открывается двойным кликом.
-- **Розыгрыш целиком рассчитан заранее,** сцена зависит только от времени. Поэтому повтор можно перематывать, а тесты не нуждаются в браузере.
-- **Физика:** шаг 1/240 с, сопротивление воздуха, вращение, трение при отскоке. Упругость пола по нормативу FIP. Упругость стекла 0,78 подобрана: измерений найти не удалось.
-- **Размеры корта и правила подачи** взяты из регламента 2017 года. Текст редакции 2026 года получить не удалось.
-- **Панорама (проекция Панини):** сцена снимается двумя камерами, шейдер сводит кадр. Обычная камера после 100° растягивает края. У цели рендера включён флаг `isXRRenderTarget` вместе с форматом `RGBA8`: так three.js пишет сразу в sRGB. При обновлении three.js это проверить.
-- **Чёткость падает сама,** если кадры идут медленно (`World.adapt`).
-- **Полный экран** определяется сравнением окна с экраном: по F11 браузер странице не сообщает.
+### Technology
+- **Static files without a build.** The app uses plain `<script>` tags, and three.js r160 is in `vendor/`. A double click on `index.html` opens the app.
+- **The app calculates the full rally before it starts.** The scene uses only the time. Thus the replay can move back, and the tests do not use a browser.
+- **Physics.** The step is 1/240 s. The model includes air drag, spin and friction. The floor bounce obeys the FIP standard. The glass value (0.78) is an estimate, because we did not find measurements.
+- **Court dimensions and serve rules** come from the 2017 regulations. We could not get the text of the 2026 edition.
+- **Panorama (Panini projection).** Two cameras record the scene, and a shader joins the pictures. A usual camera stretches the edges at more than 100°. The render target uses the `isXRRenderTarget` flag and the `RGBA8` format, so that three.js writes sRGB. Examine this code when you update three.js.
+- **The app decreases the sharpness** when the frames are slow (`World.adapt`).
+- **Full screen.** The app compares the window with the screen, because the browser does not report the F11 key.
 
-### Игра
-- **Три темпа:** «С паузой» (мяч замирает дважды), «Замедленно» (0,4), «Вживую».
-- **Правильный ответ считается по физике,** а не записан вручную: качество контакта, умноженное на ценность позиции. Близкие варианты (разница до 0,07) засчитываются оба.
-- **Неверные точки** правдоподобны, но хуже лучшей хотя бы на 20%; порядок случайный.
-- **Тело: преграда.** Мяч, летящий сквозь игрока, не взять. Раньше «лучшая» точка часто стояла на пути мяча.
-- **В защите мяч выгодно пропустить до стекла** (коэффициент 0,82 на ранний удар). LTA называет ранний перехват типичной ошибкой.
-- **У сетки глубокий мяч ценнее короткого.** Раньше модель считала наоборот, это нашла теория.
-- **«Два стекла»** оставляет только розыгрыши, где лучший удар после второго стекла.
-- **Партнёр** всегда правша и в быстрых темпах играет сам.
-- **Камера** смотрит на сетку и поворачивается, только когда мяч уходит к краю. Перед этим она крутилась за мячом, и терялось чувство корта.
+### Game
+- **Three tempos.** "With pauses" stops the ball two times. "Slow motion" uses 0.4 of the real speed. "Real time" uses the real speed.
+- **Physics gives the correct answer.** The score is the contact quality multiplied by the value of the position. If the difference between two options is 0.07 or less, the two options are correct.
+- **Incorrect points** look possible, but they are a minimum of 20% worse than the best point. Their sequence is random.
+- **The body is an obstacle.** The player cannot hit a ball that goes through the body.
+- **In defense, it is better to let the ball touch the glass.** An early shot gets a factor of 0.82. The LTA calls an early shot a usual error.
+- **At the net, a deep ball has more value than a short ball.** The theory showed that the initial model was incorrect.
+- **"Double glass"** uses only rallies in which the best shot is after the second wall.
+- **The partner** is always right-handed. In fast tempos the partner plays without your input.
+- **The camera** points at the net. It turns only when the ball is near the edge of the frame. During a pause it points at the ball.
 
-### Интерфейс
-- **Подход из 10 розыгрышей:** у занятия появились цель, итог и сравнение с прошлым разом.
-- **Повтор не идёт в счёт,** иначе баллы росли бы от запоминания мяча.
-- **В разборе раскрыта только самая слабая часть:** одно исправление запоминается лучше четырёх.
-- **Меню слева:** одинаково в окне и на весь экран, не спорит с панелью браузера.
-- **Схема корта на стороне, противоположной игроку,** потому что мяч приходит с его стороны.
-- **Обзор около 125–127°** и на широком экране: предел ширины снижен, чтобы на весь экран картинка не стала шире согласованной.
+### Interface
+- **A set has 10 rallies.** Thus the practice has a goal, a result and a comparison.
+- **A repeated ball does not change the score.** If it did, users could learn the ball and get a high score.
+- **The review opens only the weakest part.** It is easier to remember one correction than four.
+- **The menu is on the left.** The browser bar at the top does not cover it in full screen.
+- **The court diagram is opposite the player,** because the ball comes from the side of the player.
+- **The angle of view is 125–127°,** also on a wide screen.
 
-### Цвет
-- **У каждого цвета один смысл.** До этого жёлтый означал мяч, игрока, выбор и кнопки, а терракота соперников, цель и ошибку.
-- **Синий акцент только в интерфейсе,** на корте его нет, кроме выбранной точки. Корт приглушённо-синий, чтобы не спорить с кнопками.
-- **Цвета корта одинаковы на схемах, карте и трёхмерном корте** и не меняются от темы.
-- **Ошибка розовая, а не красная или оранжевая:** мягче и не путается с соперниками. Рядом всегда значок или слово.
-- **Тёмная тема не меняет время суток на корте,** только слегка гасит картинку: мяч должен оставаться заметным.
-- **Контраст и насыщенность хранятся отдельно для каждой темы.** Без выбора пользователя учитываются настройки системы.
+### Color
+- **Each color has one meaning.** Before this change, yellow had four meanings.
+- **The blue accent is only in the interface.** The court is a different, muted blue.
+- **The court colors are the same** in the diagrams, on the map and on the 3D court. The theme does not change them.
+- **An error is pink.** Red is too strong, and orange is the color of the opponents.
+- **The dark theme does not change the time of day.** It only makes the picture slightly darker.
+- **Each theme has its own contrast and saturation settings.** The system settings are the default.
 
-### Мяч, движения, скорость
-- **Пол гасит 75% проскальзывания мяча** (`grip` в `physics.js`), а не всё. Раньше после стекла оставалось лишнее обратное вращение, и на втором отскоке мяч иногда замирал или прыгал назад. Число подобрано по поведению, измерений для падла не нашлось.
-- **Касание считается внутри шага:** мяч не тормозит у поверхности. Вдали он нарисован крупнее, поэтому у пола и стекла сдвигается внутрь корта, иначе тонул бы в них.
-- **Стопа не скользит.** Дорожка шагов заранее известна, поэтому повтор можно крутить назад. Путь и время бега в расчётах прежние, сглажен только показ.
-- **Плоскость ракетки в точке удара смотрит в цель:** это подсказка, её нельзя убирать ради красоты. В остальном замахе кисть поворачивается ровно настолько, насколько требует взмах, иначе ракетка проворачивалась.
-- **Сторона замаха берётся из расчёта удара** (`fh`), а не из положения мяча в каждом кадре: на бегу она перескакивала.
-- **Поздний замах идёт быстрее, а не появляется готовым** (`phaseOf` в `figures.js`). Без паузы игрок заранее отводит ракетку в нужную сторону и ждёт (`getReady` в `main.js`).
-- **Соперник встаёт для ответа так, что мяч спереди и сбоку** (`replyFrom` в `drills.js`), раньше он бежал в саму точку мяча и бил за спиной. Это только показ: оценка твоего удара считается как прежде.
-- **Последняя страховка от рывков** в `Figure.update`: предел скорости свободной кисти, локтя и поворота ракетки. При перемотке повтора она не действует.
-- **Соперники задаются по местам: слева и справа от тебя.** Так одной настройкой выбраны и рука, и сторона. Подаёт всегда соперник по диагонали, как в правилах. От руки зависит, с какой стороны от мяча стоит соперник и где его ракетка; сила и точность его ударов не меняются.
-- **На паузе камера смотрит на мяч,** а не на точку удара.
-- **Материалы и тени упрощены** ради скорости, на вид разница небольшая.
+### Ball, movement and speed
+- **The floor removes 75% of the ball slip** (`grip` in `physics.js`). Before this change, too much backspin stayed after the glass, and the second bounce was incorrect. We adjusted the value by behavior, because we did not find measurements.
+- **The app calculates the contact in the step.** Thus the ball does not become slow near a surface.
+- **A ball far away is larger than in reality.** Near the floor and the glass, the app moves it into the court so that it does not sink.
+- **The feet do not slide.** The app knows all steps before the rally starts.
+- **At the hit, the racket points at the target.** The user reads this signal. Do not remove it.
+- **The shot calculation gives the side of the swing** (`fh`). The ball position in each frame does not change it.
+- **A late swing is faster, but it is always complete** (`phaseOf` in `figures.js`). Without pauses, the player moves the racket back early (`getReady` in `main.js`).
+- **The opponent keeps the ball in front and to the side** (`replyFrom` in `drills.js`). This changes only the picture, not your score.
+- **`Figure.update` limits the speed** of the free hand, the elbow and the racket. The limit is off when the user moves the replay.
+- **Settings identify the opponents by position:** left of you and right of you. The diagonal opponent always serves. The hand changes the position of the opponent and the racket, but not the power or the accuracy.
+- **Materials and shadows are simple,** because this makes the frames faster.
 
-### Вращение подачи и номера мест
-- **Вращение есть у подач в тренажёре, а теория и её вопросы идут на обычной подаче,** чтобы общий совет не зависел от случайного вращения.
-- **Сила вращения подобрана по аналогии с теннисом** (сильная резаная 30–38 об/с, боковая 28–38). Измерений для падла не найдено, поэтому ждём ощущений пользователя с корта.
-- **Боковое вращение: правша уводит мяч влево от себя, левша вправо.** Так считает физика. Источники расходятся, куда мяч идёт относительно стекла, поэтому разбор говорит о конкретном мяче, а не об общем правиле.
-- **Разбор сравнивает мяч с такой же подачей без вращения** (та же точка отскока и то же время).
-- **Название вращения до удара видно только с включённой подсказкой траектории.** Иначе его надо читать по ракетке.
-- **Номера стоят точно на местах, «Я» полупрозрачная** (решение пользователя 25.12.2026). Круг не больше метки партнёра и действительно прозрачный: крупный светлый круг пользователь забраковал. Раньше номер отходил в сторону и соединялся с местом линией: было непонятно, что где.
-- **Покрытие корта синее во всех местах:** так мяч одинаково хорошо виден, а трёхмерный корт совпадает со схемами. Трава и песок взяты темнее настоящих по той же причине.
-- **Ночью два источника теней, а не четыре:** так видно свет прожекторов с двух сторон, а кадр не дорожает вчетверо. Свет фонарей и окон нарисован цветом вершин.
-- **Место и время суток не зависят от темы:** тёмная тема не включает ночь.
-- **Шаги игроков берутся из гайдов по падлу** (просьба пользователя), а не подбираются на глаз. Где гайды молчат или расходятся, записано в `docs/footwork.md`.
+### Serve spin
+- **Only the drills have spin.** The theory uses a plain serve.
+- **The spin values come from tennis:** 30–38 rev/s for a heavy slice and 28–38 rev/s for sidespin. We did not find measurements for padel.
+- **Direction of sidespin.** A right-handed server moves the ball to their left. A left-handed server moves it to their right. The physics gives this result, but the sources do not agree. Thus the review tells only about the current ball.
+- **The review compares the ball with the same serve without spin.**
+- **The name of the spin shows only when the ball path is on.** Without the path, the user must read the racket.
 
-### Звук
-- **Звуки синтезируются, записей нет:** приложение остаётся без файлов со звуком и чужих прав.
-- **Удар ракетки сухой, пик около 850 Гц.** Опора: у падла наибольшая мощность около 800–1000 Гц, удар длится около 30 мс (Piana и др., https://journals.francoangeli.it/index.php/ria/article/download/21012/3801/103345). Частоты стекла посчитаны для листа 2 × 3 м толщиной 12 мм. Пол, решётка и сетка подобраны по описаниям, измерений нет.
-- **Громкость и звонкость зависят от силы касания,** удалённый удар глуше и чуть запаздывает, сторона слышна в наушниках.
+### Markers and locations
+- **The "me" marker is not larger than the partner marker, and it is transparent.** The owner did not accept a large light circle.
+- **The court is blue in all locations.** Thus the ball is easy to see, and the court agrees with the diagrams.
+- **At night, two lights make shadows, not four.** Four lights make the frame too slow.
+- **The location and the time of day do not depend on the theme.**
+- **The steps come from padel guides.** Refer to [footwork.md](footwork.md).
 
-### Языки
-- **Русский текст остаётся исходным и служит ключом перевода.** Нет перевода: на экране будет русский текст, а `tests/lang.test.js` упадёт.
-- **Язык меняется на месте,** без перезагрузки: розыгрыш, разбор и начатый квиз сохраняются. Баллы хранятся под русскими именами и от языка не зависят.
-- **Первый язык:** сохранённый выбор, затем язык браузера, иначе английский. Кто пользовался тренажёром раньше, остаётся на русском.
-- **Кнопка языка стоит в меню слева и видна на всех экранах,** названия языков написаны на них самих.
-- **Термины:** испанский в варианте Испании (pared, resto, globo, reja), английский британский. Носитель языка переводы не проверял.
-- **Звук ракетки подстроен по записи тренировки, которую прислал пользователь** (30 чистых ударов). В приложение запись не вошла: в ней эхо зала и голоса.
+### Sounds
+- **The app plays real recordings.** The owner did not accept synthetic sounds two times. A [study of padel noise](https://journals.francoangeli.it/index.php/ria/article/download/21012/3801/103345) gives the target tone: most energy is at 800–1000 Hz.
+- **Only CC0 recordings are in the app.** The recording and the video from the owner were references.
+- **The recordings are base64 text in a js file.** A page from a double click cannot read audio files.
+- **The glass sound is a mixture.** Refer to [sounds.md](sounds.md).
+- **The contact force changes the volume and the tone.** A distant hit is less clear and slightly late.
 
-### Звуки
-- **Вместо синтеза звучат настоящие записи.** Пользователь дважды сказал, что синтезированные звуки неестественны, и подстройка спектра этого не исправила.
-- **Только записи CC0.** Ролик с YouTube, который прислал пользователь, служил ориентиром тембра: его лицензия не выяснена, поэтому в приложение он не вошёл.
-- **Записи лежат в js-файле в base64,** потому что при открытии двойным кликом браузер не даёт читать соседние аудиофайлы.
-- **Стекло составное:** удар мяча плюс гул оконного стекла. Свободной записи мяча о стекло падл-корта не нашлось.
+### Languages
+- **The Russian text is the source and the translation key.** If there is no translation, the screen shows Russian and `tests/lang.test.js` fails.
+- **The language changes without a new page load.** The rally, the review and the quiz continue.
+- **First language.** The app uses the saved language, then the browser language, then English.
+- **The language button is on all screens.** Each language name is in its own language.
+- **Terms.** Spanish uses the words of Spain (pared, resto, globo, reja). English is British.
 
-### Название
-- **Second Glass** на всех языках, не переводится. Пользователь попросил английское интересное название, вариант выбран разработкой: второе стекло в розыгрыше, упражнение «Два стекла» и шутка про второй бокал. Запасные: Read the Glass, Off the Glass.
-- Ключ хранилища `padel.v1` не менялся, чтобы не потерять баллы.
+### Name
+- **Second Glass** is the name in all languages. It refers to the second glass wall and to a second drink. The alternatives were Read the Glass and Off the Glass.
+- **The storage key stays `padel.v1`,** so that users keep their scores.
 
-### Публикация
-- **Закрытый артефакт Claude с отдельными файлами,** без сборки в один HTML: проще обновлять. Делиться может только сам пользователь со страницы артефакта.
-- **Тема страницы Claude считается системной.** Выбор темы в настройках тренажёра важнее неё.
+### Artifact
+- **The Claude artifact has separate files.** This makes an update easy. Only the owner can share it.
+- **The theme in the app settings has priority** over the theme of the Claude page.
 
-### Уровни
-- **Лёгкий уровень с траекторией мяча включён по умолчанию, тяжёлый без неё** (решение пользователя). Прежнее сохранённое «выключено» не учитывается: раньше так было у всех по умолчанию.
-- **Подходы двух уровней сравниваются отдельно,** прежние считаются тяжёлыми. Средний балл на карте общий.
-- **Уровень меняется и посреди розыгрыша:** траектория появляется или исчезает сразу, подход продолжается. Если она была видна хоть раз за подход, он считается лёгким.
-- **Темп и уровень независимы:** лёгкий можно играть вживую, тяжёлый с паузой.
+### Levels
+- **The app ignores the old "off" value of the ball path,** because it was the default for all users.
+- **The app compares the sets of each level separately.** Old sets are hard sets. The map shows one average score.
+- **The user can change the level during a rally.** If the path was visible during a set, the set is easy.
+- **The tempo and the level are independent.**
 
-### Окно настроек и Safari
-- **Обычное окно с затемнением и `inert` вместо `showModal`,** прозрачный переключатель лежит прямо под курсором, стили наведения только для мыши, фильтра на холсте в светлой теме нет. Всё это возможные причины, по которым Safari не показывал результат первого щелчка.
-- **«Готово» закрывает окно скриптом:** в песочнице без разрешения на формы `method=dialog` не срабатывает.
+### Settings window and Safari
+- **The settings window does not use `showModal`.** It uses a dark layer and `inert`. The switch is directly below the pointer, and hover styles are only for a mouse. These changes remove the possible causes of the Safari problem.
+- **A script closes the window.** In a sandbox without forms, `method=dialog` does not operate.
 
-### Теория
-- 11 тем, 51 вопрос. Заднее стекло отдельной темой не сделано, это соответствует решению пользователя.
-- В вопросах «куда встать» используются свежие розыгрыши тренажёра, поэтому дословно они не повторяются.
-- В спорных вопросах засчитывается несколько ответов с объяснением.
-- Вопрос с ошибкой возвращается в конце квиза и уходит из повторения после двух верных ответов подряд.
-- Источники: страницы LTA Padel прочитаны. PadelBrowser и The Padel School для теории известны только по выдаче поиска. Мяч по центру и смена сторон у LTA не описаны: это обычные договорённости.
+### Theory
+- **There are 11 topics and 51 questions.** The back glass has no separate topic.
+- **Position questions use new rallies.** Thus they are always different.
+- **Some questions have more than one correct answer.** The explanation gives the reason.
+- **An incorrect answer returns at the end of the quiz.** Two correct answers in sequence remove it from the error list.
+- **Sources.** We read the LTA Padel pages. We know PadelBrowser and The Padel School only from search results. The LTA does not tell who plays the middle ball or when to change sides.
 
-### Репозиторий
-- **GitHub по просьбе пользователя, доступ закрытый:** видимость пользователь не назвал, а открыть закрытый репозиторий позже легко.
-- **`drafts/` и снимки экрана не входят:** это локальные копии прежних версий, дальше историю хранит git.
+### Repository and open source
+- **The repository is private.** The owner did not specify the visibility, and it is easy to open the repository later.
+- **`drafts/` and the test screenshots are not in git.** They are local copies.
+- **The license is MIT.** It is short and compatible with three.js and the CC0 recordings. The developers selected it, and the owner can change it before the repository is public.
+- **npm installs only development tools.** The app has no build and no npm packages.
+- **The pipeline does tests on the same files that it releases.** Refer to [ci.md](ci.md).
+- **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.
+- **The app text, code comments and test names stay in Russian.** The Russian text is the translation key.

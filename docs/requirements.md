@@ -1,47 +1,50 @@
-# Требования
+# Requirements
 
-Собраны из сообщений пользователя. Обновлено 25.12.2026.
+These requirements come from the messages of the owner. Date of last change: 27 December 2026.
 
-## Кто пользуется
-Один человек, начинающий игрок в падл. Левша. Занимается на компьютере, на весь экран. Хуже всего получаются приём подачи и мячи от двух стёкол. Сторону корта не назвал, по умолчанию стоит правая.
+## User
+The user is a padel beginner. The first user is left-handed and uses a computer in full screen. The return of serve and the ball after two glass walls are the most difficult for this user. The user did not tell us the court side. The default is the right side.
 
-## Что нужно
-Приложение для изучения стратегий и тренировки решений: одиночные навыки (приём подачи, мяч после одного и двух стёкол) и игра в паре (перемещение, удары у сетки и у стекла). Только стандартные удары и перемещения, ничего экстраординарного.
+## Purpose
+The app teaches strategy and trains decisions. It includes individual skills: the return of serve, and the ball after one or two glass walls. It also includes play with a partner: movement, shots at the net, and shots near the glass. It uses only standard shots and standard movement.
 
-| № | Требование | Состояние |
+| No. | Requirement | Status |
 |---|---|---|
-| 1 | Теория: изучать схемы и отвечать на вопросы квизов | сделано |
-| 2 | Режим от первого лица: видно полёт мяча и движение ракетки соперника | сделано |
-| 3 | В розыгрыше решать, куда встать, каким ударом и куда бить | сделано |
-| 4 | Настройка руки и стороны корта, по умолчанию левая рука | сделано |
-| 5 | Место выбирать точкой, а не бегать клавишами | сделано |
-| 6 | Место выбирать из трёх готовых точек, быстро | сделано |
-| 7 | Упражнения на приём подачи и два стекла в первую очередь; отдельное упражнение на заднее стекло не нужно | сделано |
-| 8 | Верхнее меню должно нормально работать на весь экран | сделано: меню теперь слева, верхнего края не касается; ждёт подтверждения |
-| 9 | Вид от первого лица шире: видно своё тело относительно мяча и корта без осмотра. Затем просьба сделать угол чуть меньше | сделано, 125° |
-| 10 | Переключатель вида не должен мешать на корте, лучше иконкой | сделано |
-| 11 | Редизайн на уровне зрелого коммерческого продукта, с собственным design review | сделано, ждёт отзыва, см. [design.md](design.md) |
-| 13 | Цветовая система: нейтральная светлая основа, графитовый текст, синий акцент, мягкая обратная связь, один смысл на цвет, связь теории и практики цветом, WCAG 2.2 AA и дальтонизм, светлая и тёмная темы с отдельной настройкой контраста и насыщенности | сделано, ждёт отзыва, см. [design.md](design.md) |
-| 30 | Ещё несколько локаций, день с солнцем и ночь с искусственным светом | сделано, ждёт отзыва |
-| 29 | Естественные движения ног, шаги по гайдам падла | сделано, ждёт отзыва |
-| 28 | Убрать выноски у номеров, «Я» полупрозрачная | сделано, ждёт отзыва |
-| 27 | Переключатель уровня рядом с переключателем вида | сделано, ждёт отзыва |
-| 26 | Safari: настройки не срабатывают с одного щелчка | исправлено по возможным причинам, ждёт проверки на Safari пользователя |
-| 25 | Траектория по умолчанию, уровни «Лёгкий» и «Тяжёлый», переключатель на главном экране | сделано, ждёт отзыва |
-| 24 | Интересное английское название | сделано: Second Glass, ждёт отзыва |
-| 23 | Этап 4: финальная проверка и приватная ссылка | сделано |
-| 22 | Естественные звуки: синтез не понравился, ориентир на YouTube | сделано, ждёт отзыва |
-| 21 | Английский и испанский языки, выбор языка в видимом месте | сделано, ждёт отзыва |
-| 20 | Подстроить звуки по присланной записи игры | сделано, ждёт отзыва |
-| 19 | Более натуральные звуки мяча и ракеток | сделано, ждёт отзыва |
-| 18 | Метка «Я» и номер места на схеме перекрываются, придумать, что с этим сделать | сделано, ждёт отзыва |
-| 17 | Вращение при подачах, в том числе сильное | сделано, ждёт отзыва |
-| 16 | Глюк ракетки при отбитии: соперник бил по мячу за спиной | сделано, ждёт отзыва |
-| 15 | Движение левши: ракетка не должна появляться в другой руке и перекидываться. Убрать рывки свободной руки. Настройка соперников: левша или правша и с какой стороны | сделано, ждёт отзыва |
-| 14 | Реалистичные движения игроков, проверить отражение мяча на втором отскоке, «производительность в 100 раз» | сделано, ждёт отзыва; что ускорилось и во сколько раз, см. [state.md](state.md) |
-| 12 | Документы с требованиями, решениями, состоянием и планами для продолжения в другой сессии | эта папка |
+| 1 | Theory: diagrams and quiz questions | complete |
+| 2 | First-person mode that shows the ball flight and the racket of the opponent | complete |
+| 3 | In each rally, the user selects a position, a shot and a target | complete |
+| 4 | Settings for the hand and the court side. The default is the left hand | complete |
+| 5 | The user selects a point and does not move the player with keys | complete |
+| 6 | The user selects one of three points quickly | complete |
+| 7 | First drills: return of serve and two glass walls. No separate drill for the back glass | complete |
+| 8 | The menu must operate correctly in full screen | complete. The menu is now on the left. The owner did not confirm it |
+| 9 | A wider first-person view that shows the body, the ball and the court. Then a slightly smaller angle | complete, 125° |
+| 10 | The view switch must not cover the court. An icon is better | complete |
+| 11 | A new design with the quality of a commercial product, and a design review | complete, no feedback yet. Refer to [design.md](design.md) |
+| 12 | Documents that let a different session continue the work | this folder |
+| 13 | Color system: neutral base, graphite text, blue accent, one meaning for each color, WCAG 2.2 AA, two themes | complete, no feedback yet. Refer to [design.md](design.md) |
+| 14 | Realistic player movement, correct second bounce, "100 times" more speed | complete, no feedback yet. Refer to [state.md](state.md) for the measured speed |
+| 15 | The racket of a left-handed player must stay in the left hand. The free hand must move smoothly. Settings for the hand and side of each opponent | complete, no feedback yet |
+| 16 | The opponent must not hit the ball behind their back | complete, no feedback yet |
+| 17 | Serves with spin, which includes heavy spin | complete, no feedback yet |
+| 18 | The "me" marker and the position numbers must not hide each other | complete, no feedback yet |
+| 19 | More natural ball and racket sounds | complete, no feedback yet |
+| 20 | Sounds that agree with the recording from the owner | complete, no feedback yet |
+| 21 | English and Spanish, with a language control that is easy to see | complete, no feedback yet |
+| 22 | Natural sounds. The owner did not accept synthetic sounds and gave a YouTube video as a reference | complete, no feedback yet |
+| 23 | Stage 4: final check and a private link | complete |
+| 24 | A memorable English name | complete: Second Glass |
+| 25 | The ball path is on by default. "Easy" and "Hard" levels have a switch on the home screen | complete, no feedback yet |
+| 26 | In Safari, one click must operate the settings | possible causes removed. The owner must do a check in Safari |
+| 27 | A level switch adjacent to the view switch | complete, no feedback yet |
+| 28 | No lines between numbers and points. A translucent "me" marker | complete, no feedback yet |
+| 29 | Natural footwork that agrees with padel guides | complete, no feedback yet |
+| 30 | More locations, daylight with sun, and night with floodlights | complete, no feedback yet |
+| 31 | The code is in a GitHub repository | complete |
+| 32 | Open-source documents, a CI/CD pipeline and automated code review | complete. Refer to [ci.md](ci.md) |
+| 33 | All documents are in English and agree with ASD-STE100 | complete. Refer to [writing.md](writing.md) |
 
-## Как работать с пользователем
-- Сначала план и обсуждение, потом работа.
-- Этап, затем остановка и отзыв («Do step N, then stop»).
-- Документация пишется до большой переделки, а не после.
+## How to work with the owner
+- First make a plan and discuss it. Then do the work.
+- Do one stage. Then stop and wait for feedback.
+- Before a large change, write the documents.
