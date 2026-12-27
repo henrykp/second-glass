@@ -96,6 +96,34 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **Only light sources and the ball have bloom.** White lines, shirts and numbers do not have it. The owner asked for "SO emissive bloom", and we read this as selective bloom.
 - **The court floor does not have a mirror image.** A real court is not a mirror. The floor has only a weak shine from the lamps or the sun.
 - **A maximum of two glass walls show a mirror image.** The app selects the walls that you see best.
+- **Physical light uses the positions of the visible lamps.** Four lamps make shadows at the Balanced and High levels. The Basic level keeps two lights, because it must be fast on a slow computer.
+- **The materials change only while the effect is on.** Thus the Basic level gives the same picture as before.
+- **The tone curve is in the material shader and not at the end of the frame.** Thus the edges stay smooth, and the markers can keep their exact colors.
+- **The ball does not use the tone curve.** With the curve, its yellow became pale and the ball was more difficult to see.
+- **The paint of the court is darker in physical light.** The tone curve makes blue pale. This change keeps the court near the color of the diagrams.
+- **The sunset is at the side of the court.** A bright sky behind the opponents makes the ball more difficult to see.
+- **The sky photographs are base64 text in a js file.** The reason is the same as for the sounds. The same rule applies to the player models.
+- **The player models use the pose of the simple figure.** That pose knows the contact point, and the tests examine it. We did not find free motion capture of padel strokes.
+- **The Basic level keeps the simple figures.** A slow computer does not load the model.
+- **The hand holds the end of the handle.** Padel players hold the racket in this position, and the arm can reach the ball without a stretch.
+- **The free hand holds the top of the handle.** The throat of the racket is small, and a finger in it looks like an error.
+- **The detailed court is a second court, not a change of the first.** The Basic level must keep its picture and its speed.
+- **A formula draws the mesh and the net, not a picture.** A picture of a thin wire makes a moiré pattern when it is far.
+- **The turf keeps the blue of the diagrams.** The first version had more sand and became pale purple. Then the court did not agree with the diagrams.
+- **The dirt on the glass is weak.** The user must see the ball and the players behind the glass.
+- **The ball is felt near the player and one bright color far away.** The user must see the ball first. The felt is dark at a distance.
+- **The markers are the same at all levels.** They are a part of the interface, not of the graphics. The Basic level keeps its old court, ball and arm.
+- **The flight of the ball is a line, not points.** A line is easier to follow, and rings show where the ball touches the floor and the glass. The points also showed the speed, and the line does not.
+- **The head moves only a small distance.** Large movements can make the user feel sick. The app obeys the reduced motion setting of the system.
+- **The free hand is out of view in the ready position.** The racket is at the side of the picture so that it does not hide the court, and the free hand cannot reach it there.
+- **Trees are pictures with real light, not models.** They stand more than 10 m from the player. A tree model has millions of triangles, and the browser cannot draw them.
+- **The landscape is a photograph without its sky.** The app keeps its own sky, because the light of the court comes from it.
+- **The surroundings are a second set, as the court is.** The Basic level keeps its picture. If a file does not load, the user still sees a location.
+- **Each location has its own files.** The user downloads only the locations that they open.
+- **The app keeps the shaders when the location changes.** The graphics driver needs seconds to prepare them again.
+- **The app calculates the racket shape.** We did not find a model with a free license. A racket is a hard object with known dimensions, and a test compares them with the rules of the FIP.
+- **The first-person arm is a part of the player model.** Thus the hand is the same in the two views. Only the upper arm becomes longer, because the racket is farther away than a real arm can reach.
+- **The opponents have half-size textures.** They are always behind the net, and the download becomes smaller.
 - **The picture for the effects uses screen colors.** Thus the glass, the wire and the fog look the same with the effects and without them.
 - **An effect that fails stops, and the game continues.** The settings then show a message.
 - **The floodlight panels point at the court.** Before this change, they pointed away from it.
@@ -130,6 +158,13 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The app compares the sets of each level separately.** Old sets are hard sets. The map shows one average score.
 - **The user can change the level during a rally.** If the path was visible during a set, the set is easy.
 - **The tempo and the level are independent.**
+
+### Speed and load time
+- **The rally waits while the app prepares a new picture.** If the rally continued, the ball could pass behind a picture that does not move.
+- **The old picture stays until the new picture is ready.** The app does not show parts one at a time.
+- **After 1.8 s without all files, the court opens with simple surroundings.** A user with a slow connection can start to train.
+- **Ultra is one more effect, not a different renderer.** Thus a slow computer goes from Ultra to High automatically.
+- **Balanced stays the default.** An integrated graphics chip draws it with more than 60 frames per second.
 
 ### Settings window and Safari
 - **The settings window does not use `showModal`.** It uses a dark layer and `inert`. The switch is directly below the pointer, and hover styles are only for a mouse. These changes remove the possible causes of the Safari problem.

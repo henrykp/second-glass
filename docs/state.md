@@ -9,7 +9,7 @@ Date of last change: 27 December 2026.
 - **Serve spin** (`SPINS` in `drills.js`): almost none, slice, heavy slice, heavy sidespin and topspin. The drill screen has the selection (`cfg.spin`). The swing of the server shows the spin (`cut` and `wipe` in `figures.js`). The review explains it (`spinNote` in `coach.js`).
 - **Markers.** The numbers are on their points. The "me" marker is a transparent circle. If a number covers the letter, the letter moves (`letter` in `js/map.js`). In the view from behind, your player is translucent during the position decision (`Rig.ghost`).
 - **Locations:** club, beach, rooftop and mountains, by day and by night. Use the `#place` button, the settings or the N key. On phones there is no button. The fields are `cfg.place` and `cfg.night`.
-- **Graphics:** the settings have the levels Basic, Balanced and High, and a switch for each effect. Balanced is the default. The field is `cfg.gfx`. Basic has no effects. Its picture is the same as before, but the floodlight panels now point at the court.
+- **Graphics:** the settings have the levels Basic, Balanced, High and Ultra, and a switch for each effect. Balanced is the default. The field is `cfg.gfx`. Balanced and High use physical light. Refer to [graphics.md](graphics.md). Basic has no effects. Its picture is the same as before, but the floodlight panels now point at the court.
 - **Languages:** English (the default), Spanish and Russian. The button with the globe is in the left menu.
 - **Levels.** The easy level shows the ball path, and the hard level does not. The switch is on the map, in the settings and on the court (`#level`, L key). The field is `cfg.level`.
 - **Settings window.** It does not use `showModal`. The theme attribute is `data-tone`, because `data-theme` belongs to the Claude page.
@@ -25,7 +25,7 @@ To update the artifact:
 1. Ask the owner for permission. Do this before each update.
 2. Get the current version with `list_files`.
 3. Call `publish_files` with the slug, `base_version`, `shared_live: public`, `artifact_title` and the changed files. Keep the same paths.
-4. Send only `index.html`, `css/`, `js/` and `vendor/three.min.js`.
+4. Send only `index.html`, `css/`, `js/`, `vendor/three.min.js` and `vendor/rocketbox.LICENSE`.
 
 ## Code structure
 | File | Function |
@@ -36,8 +36,24 @@ To update the artifact:
 | `js/places.js` | Sky, ground, buildings, plants and light. The app makes a location in 20–70 ms |
 | `js/motion.js` | Steps, body turns and split step. The app calculates them one time for each rally |
 | `js/figures.js` | Body and racket: one mesh with bones for each player, and the swing poses |
+| `js/human.js` | The real players and the first-person arm: skeleton, grip and team colors. The pose comes from `figures.js` |
+| `js/racket.js` | The racket of the real players: shape, holes, grip and wrist cord |
+| `js/people/*.js` | One model with its textures in base64 for each player, and the textures of the racket. `tools/people.mjs` and `tools/racket.mjs` make these files |
 | `js/scene.js` | Court, markers, panorama and sharpness |
 | `js/gfx.js` | Graphics effects: quality levels, sequence, slow computers and failures |
+| `js/court.js` | The detailed court: posts, fittings, mesh, net and tape |
+| `js/gfx-court.js` | Glass, mesh, net and tape in physical light, and the mesh shadows on the turf |
+| `js/court-maps.js` | Textures of the turf, the glass dirt, the tape and the ball. `tools/court.mjs` makes this file |
+| `js/land.js` | The surroundings in physical light: houses, paths, and the positions of plants and lamps |
+| `js/gfx-land.js` | Ground, walls, trees, windows, sea, landscape and adjacent courts in physical light |
+| `js/land/` | Pictures and models of the surroundings. `tools/land.mjs` makes these files, and the app loads them for each location |
+| `js/ball.js` | The felt ball in physical light |
+| `js/marks.js` | The flight line, the rings and the number plates on the court |
+| `js/head.js` | Movement of the head, the racket and the free hand in the first-person view |
+| `js/gfx-real.js` | Physical light, sky, tone curve and soft shadows. It replaces the materials while the effect is on |
+| `js/gfx-ao.js` | Corner shadows |
+| `js/skies.js`, `js/sky/` | Data of the sky photographs, and the photographs in base64. The app loads only the necessary photograph. `tools/skies.js` makes these files |
+| `js/warm.js` | Background preparation: the picture changes only when its programs and images are ready |
 | `js/gfx-materials.js` | PBR surfaces. The app makes the textures in code |
 | `js/gfx-reflect.js` | Mirror images in the glass walls |
 | `js/gfx-light.js` | Visible light from the floodlights and the sun |
@@ -79,7 +95,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 87 tests of the physics, drills, spin, movement, markers, sound, languages, theory and colors |
+| `npm test` | 114 tests of the physics, drills, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |
@@ -100,6 +116,8 @@ The scripts in `tests/browser/` give more detail. Start the server first with `n
 | `sound.js [folder]` | Contact force and volume. Writes wav files |
 | `places.js ui [chromium\|webkit]`, `places.js ball [place]` | Location menu, memory, and contrast between the ball and the background |
 | `gfx.js file.png '{"bloom":true}' [place] [day\|night] [pano\|back]` | Screenshot with the selected effects, frame time, and the difference from the picture without effects |
+| `look.js folder [levels] [club-night,…] [views]` | Screenshots from 19 fixed cameras and the frame time on the graphics card. `SITE` sets a different version for a comparison. `CHROME` sets the browser program |
+| `moves.js folder\|- [strokes] [pa\|me\|o1\|o2]` | Pictures of one player in eight strokes, and measurements of the hands on the racket, the arms, the feet and sudden movements |
 | `labels.js back\|pano [folder]` | Positions of the numbers and the "me" marker |
 | `bench.js` | Calculation time and draw calls |
 | `flow.js`, `sheet.js` | Screenshots of all states |
@@ -126,7 +144,7 @@ The graphics effects also make a frame slower. These are the values for the roof
 | Balanced | 270 ms | 290 ms |
 | High | 365 ms | 437 ms |
 
-A graphics card is much faster, but we did not measure one. If the computer is too slow, the app stops the effects one at a time (`SHED` in `gfx.js`). After that, it decreases the sharpness.
+These values do not include physical light. Refer to [graphics.md](graphics.md) for new values, also with a graphics card. If the computer is too slow, the app stops the effects one at a time (`SHED` in `gfx.js`). After that, it decreases the sharpness.
 
 These methods make the app fast:
 - Static items are in a small number of meshes.
@@ -137,6 +155,5 @@ These methods make the app fast:
 ## Known limits
 - At the net in the "Real time" tempo, there is almost no time to select a point.
 - On very low or distant balls, the racket of the opponent can miss the ball by 15–22 cm. This occurred in 6 of 278 replies.
-- We did not measure the frame rate on the computer of the owner.
 - The run speed, the smash power, the replies and the glass bounce are estimates.
 - The app loads its fonts from the network. Without a network, it uses system fonts.

@@ -74,7 +74,7 @@
   // Записи подключаются отдельно, чтобы не задерживать первый показ страницы. Обычный <script>: работает и без сервера.
   const real = {};
   function decode() { const S = root.SAMPLES; if (!ctx || !S) return; const L = []; for (const k in S) if (!real[k]) S[k].forEach((s, i) => L.push([k, i, s])); const part = {}; const step = () => { const q = L.shift(); if (!q) return; const s = atob(q[2]), n = s.length >> 1, b = ctx.createBuffer(1, n, SR), a = b.getChannelData(0); for (let i = 0; i < n; i++) { const v = s.charCodeAt(2 * i) | s.charCodeAt(2 * i + 1) << 8; a[i] = (v > 32767 ? v - 65536 : v) / 32000; } (part[q[0]] = part[q[0]] || []).push(b); if (part[q[0]].length === S[q[0]].length) real[q[0]] = part[q[0]]; if (L.length) (L.length % 3 ? step : () => setTimeout(step, 0))(); }; step(); }
-  function load() { if (root.SAMPLES || load.on) return; load.on = true; const s = document.createElement('script'); s.src = (root.SAMPLES_AT || '') + 'js/samples.js'; s.onload = decode; document.head.append(s); } setTimeout(() => idle(load), 300);
+  function load() { if (root.SAMPLES || load.on) return; load.on = true; const s = document.createElement('script'); s.src = (root.SAMPLES_AT || '') + 'js/samples.js'; s.onload = decode; document.head.append(s); }
   function boot() {
     try {
       if (!ctx) {
@@ -100,5 +100,5 @@
   function play(n, o) {
     if (!on || !ctx) return; try { if (n === 'good') return good(); if (!MAKE[n]) return; const { dist = 0, pan = 0, force = FULL[n] * 0.6, rub = 0, take } = o || {}, p = cl(force / FULL[n], 0.1, 1.1); one(n, p, 0.25 + 0.75 * p, dist, pan, take); if (rub > 0.12 && (n === 'hit' || n === 'floor')) one(n === 'hit' ? 'brush' : 'skid', 0.6, Math.min(1, rub), dist, pan); } catch (e) { /* звук необязателен */ }
   }
-  root.Sound = { boot, set(v) { on = v; }, play, ready: () => Object.keys(real) };
+  root.Sound = { boot, load: () => idle(load), set(v) { on = v; }, play, ready: () => Object.keys(real) };
 })(typeof self !== 'undefined' ? self : globalThis);

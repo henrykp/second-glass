@@ -68,15 +68,19 @@
     <fieldset><legend>Соперник слева от тебя</legend><div class="seg"><label><input type="radio" name="foeL" value="left"><span>Левша</span></label><label><input type="radio" name="foeL" value="right"><span>Правша</span></label></div></fieldset><fieldset><legend>Соперник справа от тебя</legend><div class="seg"><label><input type="radio" name="foeR" value="left"><span>Левша</span></label><label><input type="radio" name="foeR" value="right"><span>Правша</span></label></div></fieldset>
     <fieldset><legend>Где играем</legend><div class="seg"><label><input type="radio" name="place" value="club"><span>Клуб</span></label><label><input type="radio" name="place" value="sea"><span>Море</span></label><label><input type="radio" name="place" value="roof"><span>Крыша</span></label><label><input type="radio" name="place" value="peaks"><span>Горы</span></label></div></fieldset>
     <fieldset><legend>Время суток</legend><div class="seg"><label><input type="radio" name="time" value="day"><span>День</span></label><label><input type="radio" name="time" value="night"><span>Ночь</span></label></div><small>Днём светит солнце, ночью прожекторы</small></fieldset>
-    <fieldset><legend>Графика</legend><div class="seg four"><label><input type="radio" name="gfx" value="simple"><span>Простая</span></label><label><input type="radio" name="gfx" value="balanced"><span>Сбалансированная</span></label><label><input type="radio" name="gfx" value="high"><span>Высокая</span></label><label><input type="radio" name="gfx" value="own"><span>Своя</span></label></div><small>Чем выше качество, тем больше работы у видеокарты. Если корт дёргается, выбери попроще</small>
+    <fieldset><legend>Графика</legend><div class="seg four"><label><input type="radio" name="gfx" value="simple"><span>Простая</span></label><label><input type="radio" name="gfx" value="balanced"><span>Сбалансированная</span></label><label><input type="radio" name="gfx" value="high"><span>Высокая</span></label><label><input type="radio" name="gfx" value="ultra"><span>Ультра</span></label><label><input type="radio" name="gfx" value="own"><span>Своя</span></label></div><small>Чем выше качество, тем больше работы у видеокарты. Если корт дёргается, выбери попроще</small>
       <div id="gfx-note" hidden><p></p><button type="button" class="link" id="gfx-again">Включить снова</button></div>
       <details id="gfx-more"><summary>Эффекты по отдельности</summary>
         <small>Каждый эффект немного замедляет картинку</small>
+        <label class="row" for="gfx-real"><span>Настоящий свет<small>Прожекторы, солнце и небо светят как в жизни</small><small class="why"></small></span><input type="checkbox" role="switch" id="gfx-real"></label>
+        <label class="row" for="gfx-soft"><span>Мягкие тени<small>Чем дальше предмет от пола, тем мягче край</small><small class="why"></small></span><input type="checkbox" role="switch" id="gfx-soft"></label>
+        <label class="row" for="gfx-ao"><span>Тени в углах<small>Под игроками и у стен темнее</small><small class="why"></small></span><input type="checkbox" role="switch" id="gfx-ao"></label>
         <label class="row" for="gfx-textures"><span>Рельеф поверхностей<small>Видна фактура покрытия и стен</small><small class="why"></small></span><input type="checkbox" role="switch" id="gfx-textures"></label>
         <label class="row" for="gfx-reflect"><span>Отражения<small>Корт отражается в стёклах</small><small class="why"></small></span><input type="checkbox" role="switch" id="gfx-reflect"></label>
         <label class="row" for="gfx-bloom"><span>Свечение<small>Яркий свет мягко расплывается</small><small class="why"></small></span><input type="checkbox" role="switch" id="gfx-bloom"></label>
         <label class="row" for="gfx-light"><span>Лучи света<small>Свет солнца и прожекторов виден в воздухе</small><small class="why"></small></span><input type="checkbox" role="switch" id="gfx-light"></label>
         <label class="row" for="gfx-grade"><span>Цветокоррекция<small>Цвета глубже, картинка контрастнее</small><small class="why"></small></span><input type="checkbox" role="switch" id="gfx-grade"></label>
+        <label class="row" for="gfx-fine"><span>Повышенная чёткость<small>Тени и отражения подробнее, края ровнее</small><small class="why"></small></span><input type="checkbox" role="switch" id="gfx-fine"></label>
       </details></fieldset>
     <fieldset><legend>Тема</legend><div class="seg"><label><input type="radio" name="theme" value="auto"><span>Как в системе</span></label><label><input type="radio" name="theme" value="light"><span>Светлая</span></label><label><input type="radio" name="theme" value="dark"><span>Тёмная</span></label></div></fieldset>
     <label class="row" for="set-more"><span>Повышенный контраст<small class="for"></small></span><input type="checkbox" role="switch" id="set-more"></label>
@@ -104,13 +108,26 @@
 <script src="js/physics.js"></script>
 <script src="js/drills.js"></script>
 <script src="js/motion.js"></script>
+<script src="js/racket.js"></script>
+<script src="js/human.js"></script>
 <script src="js/figures.js"></script>
 <script src="js/places.js"></script>
+<script src="js/skies.js"></script>
+<script src="js/court.js"></script>
+<script src="js/gfx-court.js"></script>
+<script src="js/land.js"></script>
+<script src="js/gfx-land.js"></script>
+<script src="js/ball.js"></script>
+<script src="js/gfx-real.js"></script>
+<script src="js/gfx-ao.js"></script>
 <script src="js/gfx-materials.js"></script>
 <script src="js/gfx-reflect.js"></script>
 <script src="js/gfx-light.js"></script>
 <script src="js/gfx-post.js"></script>
 <script src="js/gfx.js"></script>
+<script src="js/marks.js"></script>
+<script src="js/head.js"></script>
+<script src="js/warm.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/map.js"></script>

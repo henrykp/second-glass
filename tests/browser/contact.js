@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const [hand = 'left', foe = 'right', show = 6] = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 600, height: 400 } }); p.on('pageerror', e => console.log('ERR', e.message));
-  await p.goto(process.env.U || 'http://127.0.0.1:8123/'); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world);
+  await p.goto(process.env.U || 'http://127.0.0.1:8123/'); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy));
   console.log(hand, foe, await p.evaluate(([hand, foe, show]) => {
     const A = __padel, W = A.world, R = {}, med = a => a.sort((x, y) => x - y)[a.length >> 1]; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'pause'; A.cfg.hand = hand; A.cfg.foeL = A.cfg.foeR = foe; A.people();
     const look = (who, k, t, ball, id) => {

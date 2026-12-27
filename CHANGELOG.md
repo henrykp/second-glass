@@ -8,10 +8,20 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 - Open-source documents: license, contribution rules, code of conduct, security rules and templates.
 - A pipeline with code checks, tests in two browser engines, releases and automated code review.
 - A public site on GitHub Pages: https://henrykp.github.io/second-glass/
-- Graphics settings with three quality levels and a switch for each effect.
+- Physical light: real floodlight positions, a photographed sky, soft shadows, corner shadows and a film tone curve.
+- Real models for all four players at the Balanced and High levels. Their fingers close around the handle, and no hand goes into the racket head.
+- A new racket at the Balanced and High levels, with the dimensions of the FIP rules, real holes, a wrapped grip and a wrist cord.
+- A real arm in the first-person view at the Balanced and High levels.
+- A felt ball with a real seam at the Balanced and High levels.
+- In the first-person view, the free hand points at the ball or holds the racket, and the head moves a little with the body.
+- The flight of the ball is a line with rings at each contact. The positions and the target have thinner rings.
+- New surroundings at the Balanced and High levels: real trees and palms, photographed landscapes, houses with rooms behind the windows, a sea with foam and two adjacent courts at the club.
+- A detailed court at the Balanced and High levels: turf from a scan with sand, glass with real reflections and fittings, and a mesh and a net that make shadows.
+- Graphics settings with four quality levels and a switch for each effect. Ultra has finer shadows, reflections and edges.
 - Graphics effects: artificial grass, PBR surfaces, mirror images in the glass, bloom, visible light and color correction.
 
 ### Changed
+- The page does not stop for seconds at the start or at a change of the location or the time. The app prepares the new picture in the background.
 - English is the default language. Before this change, the app used the language of the browser.
 - All documents are in English and use Simplified Technical English.
 

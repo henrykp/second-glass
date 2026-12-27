@@ -3,9 +3,12 @@
 ## Current status
 All four stages are complete. The trainer is in an [artifact](https://claude.ai/artifact/KoLV3chPX8v5dKCEWU1pHz) that all persons with the link can open. It is also a [public site](https://henrykp.github.io/second-glass/). Wait for feedback from the owner. Discuss new changes before you make them.
 
+## Realistic graphics
+All six phases are complete. Refer to [graphics.md](graphics.md) for the results and the limits. The work is not published. Before the publication, do a test on a real phone.
+
 ## Not verified
 - The artifact in the account of the owner. We compared file checksums and did tests in a similar sandbox.
-- The frame rate on the computer of the owner, also with the graphics effects.
+- The graphics effects in motion, on a mid-range graphics card and on a phone.
 - The sounds, by ear.
 - The translations. A native speaker did not read them.
 
@@ -19,6 +22,14 @@ All four stages are complete. The trainer is in an [artifact](https://claude.ai/
 - Replace the glass sound with a recording from a real padel court.
 
 ## Questions for the owner
+- Is the change from day to night smooth on your computer?
+- Do you like the new ball, the flight line and the free hand?
+- Is the movement of the head comfortable?
+- Do you like the new surroundings in the four locations?
+- Do you like the new court, glass and net?
+- Do you like the new racket and your arm in the first-person view?
+- Do you like the new players and their hands on the racket?
+- Do you like the new light at night and the new sky?
 - Does one click operate the settings in Safari? Which device and version do you use?
 - On which side of the court do you play?
 - Which view is better: first person or from behind?

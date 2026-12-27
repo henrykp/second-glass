@@ -20,13 +20,17 @@
   // Прожекторы: столбы у боковых стенок. Ночью по одному направлению с каждой стороны, поэтому у игроков две тени.
   const POLES = [[-1, -6], [1, -6], [-1, 6], [1, 6]].map(([s, z]) => ({ x: s * 5.62, z, s, y: 6.3 })), NIGHT = { hemi: ['#9fb4e6', '#3a4668', 0.95], lights: [[-10, 14, 6, '#fff5e2', 1.75], [10, 14, -6, '#eef3ff', 1.75]] };
 
+  const DUSK = new T.Color('#5a6ca0').multiplyScalar(0.42);       // во столько раз ночью темнее горы на горизонте
+
+  const LAND = { club: '#c2a68c', sea: '#cbb189', roof: '#aaa59b', peaks: '#587f55' };        // цвет земли вокруг корта
   function build(id, night) {
-    const set = SETS[id] || SETS.club, look = night ? set.night : set.day, G = new T.Group(), L = new Bake(), far = new Bake(), glow = new Bake(), lamps = [], flood = []; sd = 7;
+    const set = SETS[id] || SETS.club, look = night ? set.night : set.day, G = new T.Group(), L = new Bake(), far = new Bake(), hills3 = new Bake(), glow = new Bake(), lamps = [], flood = []; sd = 7;
     const I = new T.Matrix4(), paint = (b, from, f) => { for (let i = from * 3; i < b.c.length; i += 3) { const c = f(b.p[i], b.p[i + 1], b.p[i + 2], i / 3 - from); if (c) { b.c[i] = c.r; b.c[i + 1] = c.g; b.c[i + 2] = c.b; } } }, size = b => b.p.length / 3;
     const add = (g, c, m) => L.add(g, c, { m: m || I }), light = (g, c, m) => glow.add(g, c, { m: m || I }), lamp = (x, y, z, r) => { if (night) { light(new T.SphereGeometry(r || 0.13, 8, 6), '#ffe2ae', at(x, y, z)); lamps.push([x, y, z]); } else add(new T.SphereGeometry(r || 0.13, 8, 6), '#efe9dc', at(x, y, z)); };
     // Окно: днём тёмное стекло, ночью часть окон горит.
     const pane = (g, m, on) => night && rnd(0, 1) < (on === undefined ? 0.65 : on) ? light(g, rnd(0, 1) > 0.25 ? '#ffcf85' : '#ffe6b8', m) : add(g, '#29495a', m);
 
+    let orb = null;
     /* ---------- Небо, солнце, луна ---------- */
     { const s = new T.SphereGeometry(200, 32, 48), ramp = [[0, look.sky[0]], [0.37, look.sky[1]], [0.5, look.sky[2]], [1, look.sky[2]]].map(a => [a[0], new T.Color(a[1])]); far.add(s, '#fff');
       paint(far, 0, (x, y) => { const h = Math.acos(Math.max(-1, Math.min(1, y / 200))) / PI; let k = 0; while (k < 2 && ramp[k + 1][0] < h) k++; return ramp[k][1].clone().lerp(ramp[k + 1][1], (h - ramp[k][0]) / (ramp[k + 1][0] - ramp[k][0])); }); }
@@ -35,11 +39,11 @@
     { const p = aim(look.disc[0], look.disc[1], 180), moon = night, t = tex(256, 256, (x, w) => {
         const g = x.createRadialGradient(128, 128, 0, 128, 128, 128), S = moon ? [[0, 'rgba(190,208,255,.55)'], [0.16, 'rgba(170,192,250,.3)'], [0.45, 'rgba(140,165,235,.09)'], [1, 'rgba(140,165,235,0)']] : [[0, 'rgba(255,252,236,1)'], [0.09, 'rgba(255,250,226,1)'], [0.115, 'rgba(255,240,196,.72)'], [0.22, 'rgba(255,238,196,.36)'], [0.5, 'rgba(255,240,206,.11)'], [1, 'rgba(255,240,206,0)']]; for (const [k, c] of S) g.addColorStop(k, c); x.fillStyle = g; x.fillRect(0, 0, w, w);
         if (moon) { x.fillStyle = '#eef1fb'; x.beginPath(); x.arc(128, 128, 25, 0, 7); x.fill(); x.fillStyle = 'rgba(150,163,196,.5)'; for (const [a, b, r] of [[120, 122, 6], [136, 133, 5], [130, 116, 3.5], [121, 138, 3.5]]) { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); } }
-      }), m = new T.Mesh(new T.PlaneGeometry(1, 1, 10, 10), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); m.scale.setScalar(moon ? 56 : 84); m.position.copy(p); m.lookAt(0, 1.6, 6); m.renderOrder = -1; G.add(m); }
+      }), m = new T.Mesh(new T.PlaneGeometry(1, 1, 10, 10), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); m.scale.setScalar(moon ? 56 : 84); m.position.copy(p); m.lookAt(0, 1.6, 6); m.renderOrder = -1; G.add(m); orb = m; }
 
     /* ---------- Общие детали ---------- */
     // Гряда на горизонте. top(угол) — высота 0…1, col(доля высоты, угол) — цвет.
-    const ridge = (rad, h, top, col, rows) => { const g = new T.CylinderGeometry(rad, rad, 1, rows > 9 ? 320 : 200, rows || 1, true), p = g.attributes.position, s = size(far), f = []; for (let i = 0; i < p.count; i++) { const u = p.getY(i) + 0.5, a = Math.atan2(p.getX(i), p.getZ(i)); f.push([u, a]); p.setY(i, u ? u * h * top(a) : -30); } far.add(g, '#fff'); paint(far, s, (x, y, z, i) => { const c = new T.Color(col(f[i][0], f[i][1], y)); return night ? c.multiply(new T.Color('#5a6ca0')).multiplyScalar(0.42) : c; }); };
+    const ridge = (rad, h, top, col, rows) => { const g = new T.CylinderGeometry(rad, rad, 1, rows > 9 ? 320 : 200, rows || 1, true), p = g.attributes.position, s = size(hills3), f = []; for (let i = 0; i < p.count; i++) { const u = p.getY(i) + 0.5, a = Math.atan2(p.getX(i), p.getZ(i)); f.push([u, a]); p.setY(i, u ? u * h * top(a) : -30); } hills3.add(g, '#fff'); paint(hills3, s, (x, y, z, i) => { const c = new T.Color(col(f[i][0], f[i][1], y)); return night ? c.multiply(DUSK) : c; }); };
     const hills = (n, k) => a => 0.32 + 0.34 * (0.5 + 0.5 * Math.sin(a * n + k)) + 0.2 * (0.5 + 0.5 * Math.sin(a * Math.round(n * 2.3) + 1));
     // Под кортом земля опущена, но склон начинается на ячейку раньше края (0,8 м): иначе он выглядывает из-под бордюра.
     const under = (x, z) => Math.abs(x) < 4.55 && Math.abs(z) < 9.55 ? -0.35 : -0.03;
@@ -86,7 +90,7 @@
       for (const [r, n, lo, hi, w0, w1] of [[40, 17, -13, 4, 9, 13], [66, 21, -4, 17, 11, 17], [104, 27, 4, 34, 13, 21]]) for (let i = 0; i < n; i++) { const a = (i + rnd(-0.18, 0.18)) / n * PI * 2 + r, x = Math.sin(a) * r * 1.0, z = Math.cos(a) * r * 1.08, w = rnd(w0, w1), d = rnd(w0, w1), y = lo + (hi - lo) * rnd(0, 1) ** 1.4, c = CC[Math.floor(rnd(0, 8))]; wall(x, z, a + rnd(-0.2, 0.2), w, d, -34, y, c); if (rnd(0, 1) > 0.45) wall(x, z, a, w * 0.4, d * 0.4, y, y + rnd(1.5, 4), c); if (r > 90 && rnd(0, 1) > 0.7) { add(new T.CylinderGeometry(0.12, 0.25, 9, 6), '#7d868c', at(x, y + 4.5, z)); if (night) { light(new T.SphereGeometry(0.4, 8, 6), '#ff6a55', at(x, y + 9, z)); } } }
       { const cell = (x, f) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) f(i * 32 + 8, j * 32 + 7, i, j); }, day = tex(256, 256, (x, w) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, w); cell(x, (a, b, i, j) => { x.fillStyle = (i * 7 + j * 3) % 5 ? '#6d8595' : '#8ea3ae'; x.fillRect(a, b, 16, 18); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(a, b, 16, 5); }); }, true); day.anisotropy = 4; const m = new T.MeshLambertMaterial({ map: day, vertexColors: true });
         if (night) { m.emissiveMap = tex(256, 256, (x, w) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, w); cell(x, (a, b) => { if (rnd(0, 1) < 0.42) { x.fillStyle = ['#ffc877', '#ffdca0', '#ffe9c6', '#bfd6ff'][Math.floor(rnd(0, 3.4))]; x.globalAlpha = rnd(0.45, 1); x.fillRect(a, b, 16, 18); x.globalAlpha = 1; } }); }, true); m.emissive = new T.Color('#fff'); }
-        dim(city); const o = new T.Mesh(city.geo(), m); o.renderOrder = -1; G.add(o); }
+        const k = dim(city), o = new T.Mesh(city.geo(), m); o.geometry.userData.real = k; o.renderOrder = -1; G.add(o); }
       // надстройка с лестницей, кондиционеры, бак, кадки, гирлянда
       add(box(5, 2.8, 3.4), '#ded6c8', at(-11, 1.4, -18)); add(box(5.4, 0.18, 3.8), '#8f8a80', at(-11, 2.88, -18)); add(box(1.1, 2.1, 0.08), '#3d5a66', at(-12, 1.05, -16.28)); pane(box(1.4, 0.8, 0.08), at(-9.9, 1.7, -16.28), 1); lamp(-12, 2.45, -16.15, 0.12);
       for (const [x, z] of [[11, -18.5], [13.2, -18.5], [14.8, 6], [14.8, 8.2], [-14.8, 10]]) { add(box(1.6, 1.1, 1.1), '#d3d7d7', at(x, 0.6, z)); add(new T.CylinderGeometry(0.42, 0.42, 0.06, 16), '#4b565d', at(x, 1.17, z)); }
@@ -114,24 +118,29 @@
     /* ---------- Склейка ---------- */
     // Ночью яркость падает с расстоянием от корта; у фонарей на земле и стенах остаются тёплые пятна.
     function shade(x, y, z, c, i) { const d = Math.hypot(dist(x, z), Math.max(0, y - 5) * 0.8), k = Math.exp(-d / 6.5); let w = 0; for (const l of lamps) { const q = (x - l[0]) ** 2 + (y - l[1]) ** 2 * 0.35 + (z - l[2]) ** 2; if (q < 60) w += 0.55 * Math.exp(-q / 9); } w = Math.min(0.7, w); const b = 0.13 + 0.6 * k, t = 1 - k; c[i] *= b * (1 - 0.42 * t) + w; c[i + 1] *= b * (1 - 0.26 * t) + w * 0.8; c[i + 2] *= b * (1 + 0.12 * t) + w * 0.52; }
-    function dim(b) { if (night) for (let i = 0; i < b.c.length; i += 3) shade(b.p[i], b.p[i + 1], b.p[i + 2], b.c, i); }
-    dim(L); if (night) { const g = land.geometry, p = g.attributes.position, c = g.attributes.color.array; for (let i = 0; i < p.count; i++) shade(p.getX(i), p.getY(i), p.getZ(i), c, i * 3); }
+    /* Для физического света (gfx-real.js) хранится и другое: bare — цвет без нарисованной темноты, glim — тёплый свет фонарей в каждой вершине.
+       Прожекторы и небо там считает видеокарта, а десятки мелких фонарей ей не под силу. */
+    function spill(p, n) { const o = new Float32Array(p.length); for (let i = 0; i < p.length; i += 3) for (const l of lamps) { const x = l[0] - p[i], y = l[1] - p[i + 1], z = l[2] - p[i + 2], q = x * x + y * y + z * z; if (q > 200) continue; const d = Math.sqrt(q) + 1e-3, w = Math.max(0.12, (x * n[i] + y * n[i + 1] + z * n[i + 2]) / d) / Math.max(0.35, q) * (1 - q / 200) ** 2; o[i] += w; o[i + 1] += w * 0.62; o[i + 2] += w * 0.29; } return o; }
+    function keep(p, n, c) { return { bare: new T.BufferAttribute(Float32Array.from(c), 3), glim: new T.BufferAttribute(spill(p, n), 3) }; }
+    function dim(b) { if (!night) return null; const k = keep(b.p, b.n, b.c); for (let i = 0; i < b.c.length; i += 3) shade(b.p[i], b.p[i + 1], b.p[i + 2], b.c, i); return k; }
+    const near3 = dim(L); if (night) { const g = land.geometry, p = g.attributes.position, c = g.attributes.color.array; g.userData.real = keep(p.array, g.attributes.normal.array, c); for (let i = 0; i < p.count; i++) shade(p.getX(i), p.getY(i), p.getZ(i), c, i * 3); }
     const sky = new T.Mesh(far.geo(), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })); sky.renderOrder = 0; G.add(sky);
+    let far3 = null; if (hills3.p.length) { far3 = new T.Mesh(hills3.geo(), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })); far3.renderOrder = 0; G.add(far3); }
     // Тени отбрасывает только то, что стоит у корта: дальнее в карту теней всё равно не попадает.
     { const all = L.geo(), ix = all.index.array, near = [], rest = [], m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); for (let i = 0; i < ix.length; i += 3) { const k = ix[i] * 3; (Math.abs(L.p[k]) < 19 && Math.abs(L.p[k + 2]) < 22 ? near : rest).push(ix[i], ix[i + 1], ix[i + 2]); }
-      for (const [list, cast] of [[near, true], [rest, false]]) { const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, all.attributes[k]); g.setIndex(L.p.length > 196000 ? new T.BufferAttribute(new Uint32Array(list), 1) : list); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = cast; o.renderOrder = -2; G.add(o); } }
+      for (const [list, cast] of [[near, true], [rest, false]]) { const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, all.attributes[k]); g.userData.real = near3; g.setIndex(L.p.length > 196000 ? new T.BufferAttribute(new Uint32Array(list), 1) : list); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = cast; o.renderOrder = -2; G.add(o); } }
     const shine = b => { const m = new T.Mesh(b.geo(), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })); m.renderOrder = -2; G.add(m); return m; };
-    if (glow.p.length) shine(glow);
+    const lit = glow.p.length ? shine(glow) : null;
     if (night) { const b = new Bake(); for (const p of POLES) b.add(new T.PlaneGeometry(0.5, 1.5), '#fffaf0', { m: head(p, 0.045) }); flood.push(shine(b)); }     // прожекторы отдельно: при взгляде сверху их прячут
     if (night) { const h = tex(128, 128, (x, w) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [k, a] of [[0, 0.9], [0.12, 0.5], [0.35, 0.14], [1, 0]]) g.addColorStop(k, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, w, w); });
       const halo = (list, size, color, o) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(list.flat()), 3)); const m = new T.PointsMaterial({ map: h, size, color, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, fog: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('gl_PointSize *= ( scale / - mvPosition.z );', 'gl_PointSize *= scale / length(mvPosition.xyz);'); }; const q = new T.Points(g, m); q.renderOrder = 1; G.add(q); return q; };
       flood.push(halo(POLES.map(p => [p.x - p.s * 0.55, p.y, p.z]), 3.4, '#fff3dc', 0.75)); if (lamps.length) halo(lamps, 2.2, '#ffc878', 0.6); }
     G.traverse(o => { o.frustumCulled = false; });
-    return { group: G, fog: look.fog, hemi: night ? NIGHT.hemi : look.hemi, lights: night ? NIGHT.lights : [look.sun], disc: look.disc, flood };
+    return { group: G, fog: look.fog, hemi: night ? NIGHT.hemi : look.hemi, lights: night ? NIGHT.lights : [look.sun], disc: look.disc, flood, sky, orb, land, hills: far3, lit, base: LAND[id] || LAND.club };
   }
   // Панель прожектора наклонена к корту; down — насколько ниже корпуса.
   const head = (p, down) => new T.Matrix4().makeTranslation(p.x - p.s * 0.5, p.y, p.z).multiply(new T.Matrix4().makeRotationZ(-p.s * 0.42)).multiply(new T.Matrix4().makeTranslation(0, -(down || 0), 0)).multiply(new T.Matrix4().makeRotationX(PI / 2));
   // Яркость покрытия под прожекторами: у столбов светлее, в центре и углах чуть темнее.
   const pool = (x, z) => { let s = 0; for (const p of POLES) s += 1 / (1 + ((x - p.x * 0.6) ** 2 + (z - p.z) ** 2) / 22); return Math.max(0.74, Math.min(1.06, 0.6 + 0.3 * s)); };
-  root.Places = { LIST: ['club', 'sea', 'roof', 'peaks'], build, POLES, head, pool };
+  root.Places = { LIST: ['club', 'sea', 'roof', 'peaks'], build, POLES, DUSK, head, pool };
 })(self);
