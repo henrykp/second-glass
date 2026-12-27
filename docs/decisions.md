@@ -16,6 +16,7 @@ Do not change these decisions without a reason. Add new decisions to this docume
 | A new design from a brief | Refer to [design.md](design.md) |
 | A light neutral base, graphite text, a blue accent and soft score colors | The material must get the attention, not the interface |
 | The easy level with the ball path is the default | A beginner sees where the ball goes |
+| Five levels join the hint and the tempo, and there is a custom level | The levels increase the difficulty in small steps |
 | Numbers stay on their points, and "me" is translucent | Numbers at a distance from their points were not clear |
 | All documents are in English and use ASD-STE100 | Refer to [writing.md](writing.md) |
 
@@ -33,7 +34,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **Full screen.** The app compares the window with the screen, because the browser does not report the F11 key.
 
 ### Game
-- **Three tempos.** "With pauses" stops the ball two times. "Slow motion" uses 0.4 of the real speed. "Real time" uses the real speed.
+- **Three tempos.** "With pauses" stops the ball two times. The second stop has two steps: the shot and the target. "Slow motion" uses 0.4 of the real speed. "Real time" uses the real speed.
 - **Physics gives the correct answer.** The score is the contact quality multiplied by the value of the position. If the difference between two options is 0.07 or less, the two options are correct.
 - **Incorrect points** look possible, but they are a minimum of 20% worse than the best point. Their sequence is random.
 - **The body is an obstacle.** The player cannot hit a ball that goes through the body.
@@ -82,7 +83,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The spin values come from tennis:** 30–38 rev/s for a heavy slice and 28–38 rev/s for sidespin. We did not find measurements for padel.
 - **Direction of sidespin.** A right-handed server moves the ball to their left. A left-handed server moves it to their right. The physics gives this result, but the sources do not agree. Thus the review tells only about the current ball.
 - **The review compares the ball with the same serve without spin.**
-- **The name of the spin shows only when the ball path is on.** Without the path, the user must read the racket.
+- **The name of the spin shows only with a hint about the ball.** Without a hint, the user must read the racket.
 
 ### Markers and locations
 - **The "me" marker is not larger than the partner marker, and it is transparent.** The owner did not accept a large light circle.
@@ -182,9 +183,22 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 
 ### Levels
 - **The app ignores the old "off" value of the ball path,** because it was the default for all users.
-- **The app compares the sets of each level separately.** Old sets are hard sets. The map shows one average score.
-- **The user can change the level during a rally.** If the path was visible during a set, the set is easy.
-- **The tempo and the level are independent.**
+- **The app compares the sets of each level separately.** Old sets are hard sets. A custom level with the same hint and tempo as a level uses the history of that level. The map shows one average score.
+- **The user can change the level during a rally.** The hint changes immediately. The tempo changes from the next ball, because the pauses of the rally are already planned. The set counts at its easiest hint and its easiest tempo.
+- **A level sets the tempo.** The owner decided this on 27 December 2026. An old save with a different pair becomes the custom level, so the user sees no change.
+- **The label with the speed changes six times a second.** A person cannot read faster numbers.
+
+### Target
+- **The shot and the target are two steps.** One panel with nine buttons is too much for a beginner.
+- **There are six parts, and the service line divides them.** The user sees this line on the court.
+- **The app selects the best point in the part.** Thus a correct part gets the full score.
+- **The keys A, S, D, Z, X and C have the shape of the court.** The top row is deep, and the bottom row is near the net.
+
+### Tour
+- **The user plays a real rally in the tour.** A step ends when the user does the action. A text without an action is easy to forget.
+- **The tour blocks nothing.** The card stays away from the ball and the decision panel.
+- **Users from before the tour do not see it.** They know the app, and the settings can start the tour.
+- **The tour does not start when a script drives the browser** (`navigator.webdriver`). The browser tests use an empty storage, but they are not new users.
 
 ### Speed and load time
 - **The rally waits while the app prepares a new picture.** If the rally continued, the ball could pass behind a picture that does not move.

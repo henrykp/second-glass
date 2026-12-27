@@ -5,6 +5,10 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 ## [Unreleased]
 
 ### Added
+- Five levels: easy, medium, hard, extra hard and realistic. Each level has a hint about the ball and a tempo. You can make a custom level in the settings.
+- A new hint about the ball: an arrow with the direction, the speed and the spin. The full path also shows the speed and the spin.
+- The choice of the target: six parts of the opponents' half, with buttons or keys. You can still click an exact point.
+- A tour for new users. You play one real rally, and you can stop the tour at any time.
 - Open-source documents: license, contribution rules, code of conduct, security rules and templates.
 - A pipeline with code checks, tests in two browser engines, releases and automated code review.
 - A release pipeline. One action prepares a release pull request, and its merge publishes the release.
@@ -30,6 +34,8 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 - Sounds come from the position of the ball. There is a setting for headphones or speakers.
 
 ### Changed
+- The level now sets the tempo. If you used a different pair, it is now your custom level.
+- The shot and the target are two steps.
 - Sounds start at the exact time of the contact and do not depend on the frame rate.
 - A replay has the same sounds as the rally.
 - The force, the spin, the contact quality and the position change the sound of each contact.
