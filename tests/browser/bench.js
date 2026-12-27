@@ -1,4 +1,4 @@
-// Скорость: расчёты по шагам, работа процессора на кадр, вызовы отрисовки. node bench.js [упражнение]
+// Speed: calculations by step, processor work per frame, draw calls. node bench.js [drill]
 const { chromium } = require('playwright'); const U = process.env.U || 'http://127.0.0.1:8123/';
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 1440, height: 900 } }); p.on('pageerror', e => console.log('ERR', e.message));
@@ -14,9 +14,9 @@ const { chromium } = require('playwright'); const U = process.env.U || 'http://1
         st.push(worst); W.render = real;
       }
       const I = W.r.info; I.autoReset = false; A.newRally(77); A.start(); for (let i = 0; i < 80; i++) A.step(1 / 60); A.draw(1 / 60); I.reset(); A.draw(1 / 60); const g = [I.render.calls, I.render.triangles]; I.autoReset = true;
-      res[d] = { 'розыгрыш мс (медиана/макс)': med(mk), 'худший шаг мс': med(st), 'кадр без видеокарты мс': med(fr), 'вызовов': g[0], 'треугольников': g[1] };
+      res[d] = { 'rally ms (median/max)': med(mk), 'worst step ms': med(st), 'frame without the graphics card ms': med(fr), 'calls': g[0], 'triangles': g[1] };
     }
     return res;
   });
-  console.log('загрузка', load); console.table(out); await b.close();
+  console.log('load', load); console.table(out); await b.close();
 })();

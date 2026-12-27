@@ -1,18 +1,18 @@
-/* Последний шаг кадра: свечение, цветокоррекция и вывод на экран.
-   Светится только то, что само даёт свет. По яркости лампу от белой линии не отличить, поэтому источники рисуются отдельно, в маленькую маску:
-   красный, зелёный и синий — лампы, окна, луна и солнце, прозрачность — мяч. Закрытое отсекается по глубине основного кадра.
-   Маска размывается цепочкой уменьшений и увеличений. Свечение, лучи и цвет складываются за один проход. */
+/* The last step of the frame: bloom, color grading and output to the screen.
+   Only things that give light have bloom. Brightness alone cannot tell a lamp from a white line, so the sources are drawn separately into a small mask:
+   red, green and blue are lamps, windows, the moon and the sun, alpha is the ball. Hidden parts are cut by the depth of the main frame.
+   A chain of downscales and upscales blurs the mask. Bloom, beams and color are combined in one pass. */
 (function (root) {
   'use strict';
   const T = root.THREE, FS = 'varying vec2 u; void main() { u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 
-  /* Сила источников в маске. */
-  const EMIT = { flood: 6.5, lamp: 5, pane: 0.45, glitter: 0.12, city: 0.65, moon: 1.1, sun: 0.8, ball: [0.35, 0.22] };   // мяч: днём, ночью
-  /* Размытие: доля уровня зависит от его ширины s в долях высоты кадра. near — у самого источника, wide — далёкий ореол, size — где он кончается. */
+  /* Strength of the sources in the mask. */
+  const EMIT = { flood: 6.5, lamp: 5, pane: 0.45, glitter: 0.12, city: 0.65, moon: 1.1, sun: 0.8, ball: [0.35, 0.22] };   // ball: by day, at night
+  /* Blur: the share of a level depends on its width s in fractions of the frame height. near is right at the source, wide is the distant halo, size is where it ends. */
   const BLUR = { day: { near: 0.1, wide: 0.05, size: 0.05 }, night: { near: 0.2, wide: 0.13, size: 0.14 }, ball: { near: 0.5, wide: 0.12, size: 0.008 } };
   const BALL = new T.Color('#d3e022');
 
-  /* Цвет места. lift — тени, gamma — середина, gain — света, con — контраст вокруг mid, sat — насыщенность бледного, vig — затемнение углов. Всё в значениях экрана. */
+  /* Color of the location. lift: shadows, gamma: midtones, gain: highlights, con: contrast around mid, sat: saturation of pale colors, vig: darker corners. All in screen values. */
   const LOOKS = {
     club: { day: { lift: [0.002, 0, -0.006], gamma: [1.03, 1.01, 0.985], gain: [1, 0.995, 0.982], con: 0.14, sat: 0.12, vig: 0.05 }, night: { lift: [-0.012, 0.001, 0.006], gamma: [0.99, 0.985, 0.98], gain: [1, 0.993, 0.975], con: 0.15, sat: 0.12, vig: 0.08 } },
     sea: { day: { lift: [0, 0.005, 0.01], gamma: [1.02, 1.035, 1.045], gain: [1, 0.995, 0.985], con: 0.1, sat: 0.12, vig: 0.03 }, night: { lift: [-0.014, 0.003, 0.008], gamma: [0.98, 0.99, 0.99], gain: [1, 0.993, 0.98], con: 0.15, sat: 0.12, vig: 0.08 } },
@@ -20,16 +20,16 @@
     peaks: { day: { lift: [-0.01, -0.006, 0], gamma: [1, 1.005, 1.01], gain: [1, 0.998, 0.99], con: 0.17, sat: 0.12, vig: 0.05 }, night: { lift: [-0.016, 0, 0.006], gamma: [0.98, 0.985, 0.985], gain: [1, 0.993, 0.98], con: 0.13, sat: 0.12, vig: 0.08 } },
   };
 
-  // При физическом свете цвет уже дали кривая и настоящий свет: остаётся лёгкая правка.
+  // In physical light the curve and the real light already gave the color: only a light correction is left.
   const REAL = { day: { lift: [0, 0, 0.002], gamma: [1, 1, 1], gain: [1, 1, 0.995], con: 0.06, sat: 0.05, vig: 0.02 }, night: { lift: [-0.004, 0, 0.004], gamma: [1, 1, 1], gain: [1, 0.998, 0.99], con: 0.07, sat: 0.05, vig: 0.04 } };
 
-  // Вершины источников идут через те же куски шейдера, что и сцена: в панораме маска ложится точно на картинку.
+  // The vertices of the sources go through the same shader pieces as the scene: in the panorama the mask lies exactly on the picture.
   const EV = 'varying vec3 vC; varying vec2 vU; varying float vF, vW, vB; uniform float mode; uniform vec4 K; uniform vec3 fog; void main() {\n#include <begin_vertex>\n#include <project_vertex>\n' +
     `vU = uv; vW = gl_Position.w; vF = 1.; vC = vec3(0.); vB = 0.;
     if (mode < 1.5) vF = 1. - smoothstep(fog.x, fog.y, -mvPosition.z);
     #ifdef USE_COLOR
       vec3 p = position, a = abs(p); bool pane = distance(color, vec3(1., .623, .235)) < .02 || distance(color, vec3(1., .791, .479)) < .02;
-      vB = p.y > 5. && a.x < 6. && a.x > 4.6 && abs(a.z - 6.) < 1.2 ? 1. : 0.;      // панель прожектора светит только вниз
+      vB = p.y > 5. && a.x < 6. && a.x > 4.6 && abs(a.z - 6.) < 1.2 ? 1. : 0.;      // a floodlight panel shines only down
       vC = color * (p.y < -3. && p.y > -3.4 ? K.w : vB > .5 ? K.x : pane ? K.z : K.y);
     #endif
     }`;
@@ -43,7 +43,7 @@
       else if (mode < 2.5) { vec4 t = texture2D(map, vU); gl_FragColor = vec4(t.rgb * smoothstep(.6, .95, t.a) * power * s, 0.); }
       else gl_FragColor = vec4(0., 0., 0., power * s);
     }`;
-  // Уменьшение: тринадцать точек пятью группами. На первом шаге яркая группа весит меньше, чтобы мелкая лампа не мерцала.
+  // Downscale: thirteen points in five groups. In the first step a bright group weighs less, so that a small lamp does not flicker.
   const DOWN = `varying vec2 u; uniform highp sampler2D map; uniform vec2 px;
     vec4 t(float x, float y) { return texture2D(map, u + px * vec2(x, y)); }
     void main() {
@@ -69,16 +69,16 @@
           c = dec(c);
         #endif
         #ifdef AO
-          { float k = texture2D(shade, u).r, y = dot(c, vec3(.2126, .7152, .0722)); c *= mix(k, 1., smoothstep(.25, .9, y) * .7); }      // ярко освещённое прямым светом темнеет меньше
+          { float k = texture2D(shade, u).r, y = dot(c, vec3(.2126, .7152, .0722)); c *= mix(k, 1., smoothstep(.25, .9, y) * .7); }      // an area in bright direct light becomes dark less
         #endif
         vec3 a = vec3(0.);
         #ifdef BLOOM
-          vec4 g = texture2D(glow, u); a += g.rgb * gk.rgb * (1. - .9 * min(1., g.a * 1.7)) + ball * g.a * gk.a;      // у мяча чужое свечение гаснет: на фоне лампы он виден не хуже, чем без эффекта
+          vec4 g = texture2D(glow, u); a += g.rgb * gk.rgb * (1. - .9 * min(1., g.a * 1.7)) + ball * g.a * gk.a;      // the bloom of others goes out at the ball: against a lamp it is as easy to see as without the effect
         #endif
         #ifdef RAYS
           a += texture2D(rays, u).rgb;
         #endif
-        c = min(c, 1.); c += (1. - exp(-a)) * (1. - c);      // белое остаётся белым и не выгорает, сколько света ни добавь
+        c = min(c, 1.); c += (1. - exp(-a)) * (1. - c);      // white stays white and does not burn out, no matter how much light is added
         c = enc(c);
       #elif !defined(ENCODED)
         c = enc(c);
@@ -90,7 +90,7 @@
         vec2 v = (u - .5) * vec2(min(aspect, 1.6) / 1.6, 1.); c *= 1. - look.w * smoothstep(.12, .5, dot(v, v));
       #endif
       #if defined(BLOOM) || defined(RAYS) || defined(GRADE)
-        c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;      // полутон экрана против полос на ночном небе
+        c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;      // a half step of the screen against bands on the night sky
       #endif
       gl_FragColor = vec4(c, 1.);
     }`;
@@ -114,7 +114,7 @@
       if (this.on.bloom) { this.gather(); this.W = 0; }
     }
 
-    /* ---------- Свечение ---------- */
+    /* ---------- Bloom ---------- */
     start() {
       const px = this.px = { value: new T.Vector2() }, lens = this.lens = { value: new T.Vector2() }, depth = this.depth = { value: null }; this.fog = { value: new T.Vector3() }; this.shared = { px, lens, depth, fog: this.fog };
       this.em = new T.Scene(); this.em.matrixWorldAutoUpdate = false; this.mask = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4, depthBuffer: false });
@@ -124,7 +124,7 @@
     }
     stop() { this.drop(); this.mask.dispose(); for (const m of [this.first, this.down, this.up]) m.dispose(); for (const l of this.levels) l.dispose(); this.levels = []; this.em = this.mask = this.first = this.down = this.up = this.shared = null; this.u.glow.value = null; }
     drop() { for (const s of this.sources) { s.o.material.dispose(); this.em.remove(s.o); } this.sources = []; }
-    // Источники берут геометрию сцены как есть, свои у них только шейдер и сила.
+    // The sources take the scene geometry as it is, only their shader and strength are their own.
     gather() {
       this.drop(); if (!this.where) return; const w = this.w, night = this.where.night, add = (src, mode, power) => {
         const m = new T.ShaderMaterial({ vertexShader: EV, fragmentShader: EF, uniforms: { ...this.shared, mode: { value: mode }, power: { value: power }, K: { value: new T.Vector4(EMIT.flood, EMIT.lamp, EMIT.pane, EMIT.glitter) }, map: { value: null } }, side: T.DoubleSide, depthTest: false, depthWrite: false, vertexColors: mode === 0 }), o = new T.Mesh(src.geometry, m);
@@ -134,7 +134,7 @@
       add(w.ball, 3, 1);
     }
     share(b, s) { return b.near * Math.exp(-s / (b.size * 0.15)) + b.wide * Math.exp(-s / b.size); }
-    // Самый широкий уровень всегда около десяти точек в высоту: ореол одинаков при любой чёткости.
+    // The widest level is always about ten pixels high: the halo is the same at any resolution.
     fit(x, y) {
       if (this.W === x && this.H === y) return; this.W = x; this.H = y; const hx = Math.max(1, Math.ceil(x / 2)), hy = Math.max(1, Math.ceil(y / 2)), n = Math.max(2, Math.min(8, Math.round(Math.log2(y / 40)) + 1)); this.mask.setSize(hx, hy);
       while (this.levels.length > n) this.levels.pop().dispose();
@@ -154,11 +154,11 @@
       R.autoClear = true; this.u.glow.value = L[0].texture;
     }
 
-    // Программа вывода: биты key — свечение, цвет, лучи, цвета экрана, тени в углах.
+    // The output program: the bits of key are bloom, color, beams, screen colors, darker corners.
     blend(key) { const defines = {}; ['BLOOM', 'GRADE', 'RAYS', 'ENCODED', 'AO'].forEach((k, i) => { if (key & 1 << i) defines[k] = 1; }); return this.mix[key] = this.mix[key] || this.pass(MIX, this.u, { defines }); }
-    // Чем рисуются проходы: для подготовки программ заранее. Лучей в кадре может и не быть, поэтому вывод нужен в двух видах.
+    // What draws the passes: to prepare the programs in advance. A frame can have no beams, so the output is needed in two variants.
     passes(s) { const L = [], put = (m, screen) => L.push({ screen, mesh: new T.Mesh(this.tri.geometry, m) }); if (this.on.bloom) { for (const m of [this.first, this.down, this.up]) put(m); for (const x of this.sources) L.push({ mesh: x.o }); } const k = (this.on.bloom ? 1 : 0) + (this.on.grade ? 2 : 0) + 8 + (s.ao ? 16 : 0); put(this.blend(k), true); if (s.light) put(this.blend(k + 4), true); return L; }
-    // rays — добавочный свет в линейных значениях или null
+    // rays: additional light in linear values, or null
     render(R, rt, rays, shade) {
       const { bloom, grade } = this.on, enc = rt.texture.colorSpace === T.SRGBColorSpace, key = (bloom ? 1 : 0) + (grade ? 2 : 0) + (rays ? 4 : 0) + (enc ? 8 : 0) + (shade ? 16 : 0), u = this.u; let m = this.mix[key];
       if (!m) m = this.blend(key);

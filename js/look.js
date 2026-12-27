@@ -1,10 +1,10 @@
-/* Тема, контраст и насыщенность. Грузится в <head>, чтобы страница не мигала чужой темой.
-   Контраст и насыщенность хранятся отдельно для светлой и тёмной темы. */
+/* Theme, contrast and saturation. It loads in <head>, so that the page does not flash with another theme.
+   Contrast and saturation are stored separately for the light and dark themes. */
 (function (root) {
   'use strict';
   const el = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)'), more = matchMedia('(prefers-contrast: more)');
-  let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('padel.v1')) || {}; } catch (e) { /* хранилище может быть закрыто */ }
-  // data-theme ставит страница, в которую встроен тренажёр (артефакт Claude). Его только читаем: это «системная» тема. Своя метка — data-tone.
+  let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('padel.v1')) || {}; } catch (e) { /* the storage can be closed */ }
+  // data-theme is set by the page that contains the trainer (a Claude artifact). We only read it: this is the "system" theme. Our own mark is data-tone.
   const host = () => el.dataset.theme;
   const theme = c => c.theme === 'light' || c.theme === 'dark' ? c.theme : host() === 'light' || host() === 'dark' ? host() : dark.matches ? 'dark' : 'light';
   const of = c => { const l = (c.look || {})[theme(c)] || {}; return { more: l.more === undefined ? more.matches : l.more, calm: !!l.calm }; };

@@ -1,8 +1,8 @@
-/* Анимированная схема: вид сверху и вид сбоку. Мяч летит по физике из physics.js.
-   Сцена = { start: {me, pa, o1, o2}, steps: [{ text, start?, shot?, end?, move?, areas?, link? }] }
-   shot: { by, to: [x, z], id (вид удара из Drills) | T + spin, from: [x, y, z]? }
-   end: где заканчивается шаг: { after: 'floor'|'side'|'back'|'glass2', dt } | { z } | { t }
-   Тот, кто бьёт следующим, сам подходит к мячу, если для него не задан move. */
+/* Animated diagram: a top view and a side view. The ball flies by the physics from physics.js.
+   Scene = { start: {me, pa, o1, o2}, steps: [{ text, start?, shot?, end?, move?, areas?, link? }] }
+   shot: { by, to: [x, z], id (shot type from Drills) | T + spin, from: [x, y, z]? }
+   end: where the step ends: { after: 'floor'|'side'|'back'|'glass2', dt } | { z } | { t }
+   The player who hits next goes to the ball alone, unless they have a move. */
 (function (root) {
   'use strict';
   const P = root.Physics || require('./physics.js'), D = root.Drills || require('./drills.js');
@@ -15,7 +15,7 @@
     if (end.z !== undefined) { for (let i = 1; i < tr.n; i++) if ((tr.pts[i * 6 + 2] - end.z) * dirZ >= 0) return i * tr.dt; return tr.dur; }
     const walls = ev.slice(f + 1).filter(e => e.type === 'side' || e.type === 'back');
     const e = end.after === 'floor' ? ev[f] : end.after === 'glass2' ? walls[1] : walls.find(w => w.type === end.after);
-    if (!e) throw new Error('Мяч не коснулся: ' + end.after);
+    if (!e) throw new Error('The ball did not touch: ' + end.after);
     return e.t + (end.dt || 0);
   }
 
@@ -27,7 +27,7 @@
       for (const k in s.move || {}) st.to[k] = pt(s.move[k], sx);
       if (s.shot) {
         const h = s.shot, from = h.from ? { x: h.from[0] * sx, y: h.from[1], z: h.from[2] } : ball, target = { x: h.to[0] * sx, z: h.to[1] }; let v, spin;
-        if (!from) throw new Error('Нет мяча для удара на шаге ' + (i + 1));
+        if (!from) throw new Error('No ball to hit in step ' + (i + 1));
         if (h.id) { const q = D.plainShot(h.id, from, target); v = q.v; spin = q.spin; } else { spin = P.spinFor(from, target, h.spin || 0); v = P.aimTime(from, target, h.T, spin).v; }
         st.tr = P.simulate(from, v, spin, { maxFloor: 3, maxT: 6 }); st.by = h.by; st.contact = from; st.target = target; st.ballT = endTime(st.tr, s.end, Math.sign(target.z)); dur = st.ballT / RATE;
         const e = P.at(st.tr, st.ballT); ball = { x: e.x, y: e.y, z: e.z };
@@ -71,7 +71,7 @@
   }
   SideView.line = (tr, t0, t1) => { let o = ''; for (let i = Math.floor((t0 || 0) / tr.dt); i < Math.min(tr.n, t1 / tr.dt + 1); i += 4) o += tr.pts[i * 6 + 2].toFixed(2) + ',' + (-tr.pts[i * 6 + 1]).toFixed(2) + ' '; return o; };
 
-  // Кто участвует в текущем шаге: бьёт, бежит или готовится бить следующим. Остальные на схеме приглушены.
+  // Who takes part in the current step: hits, runs or prepares to hit next. The diagram dims the others.
   const focusOf = (c, i) => { const s = c.steps[i], a = new Set(['me']); if (s.by) a.add(s.by); if (s.link) a.add('pa'); for (const k of WHO) if (Math.hypot(s.from[k].x - s.to[k].x, s.from[k].z - s.to[k].z) > 0.3) a.add(k); return a.size > 1 ? [...a] : null; };
   class Board {
     constructor(top, side, cb) { this.top = new root.CourtMap(top, { pick: cb.pick || (() => {}), hover: () => {} }); this.side = new SideView(side); this.cb = cb; this.t = 0; this.playing = false; }

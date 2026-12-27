@@ -1,39 +1,39 @@
-/* Видимые лучи света: ночью конусы прожекторов в лёгкой дымке, днём едва заметная дымка в сторону солнца.
-   Свет вдоль луча зрения считается формулой, а не шагами: ни шума, ни полос, ни мерцания.
-   Ночью два прохода: вчетверо меньшая картинка, потом увеличение. Там, где глубина или свет меняются резко
-   (края игроков, стоек, мяч), точка считается заново точно, поэтому ореолов нет. Днём хватает одного прохода.
-   Теней в конусах нет намеренно: карты теней принадлежат двум условным направленным источникам, а не этим четырём лампам. */
+/* Visible light beams: at night the floodlight cones in a light haze, by day a hardly visible haze towards the sun.
+   The light along the view ray comes from a formula, not from steps: no noise, no bands, no flicker.
+   At night there are two passes: a picture four times smaller, then an upscale. Where the depth or the light changes sharply
+   (edges of players, posts, the ball), the point is calculated again exactly, so there are no halos. By day one pass is enough.
+   The cones have no shadows on purpose: the shadow maps belong to two notional directional sources, not to these four lamps. */
 (function (root) {
   'use strict';
   const T = root.THREE, STEP = 4;
   const NIGHT = {
-    gain: 0.3,       // сила дымки
-    real: 0.3,       // её доля при физическом свете: воздух над кортом чистый
-    knee: 0.035,     // слабый свет гасится: чёрное остаётся чёрным
-    top: 0.26,       // предел яркости у самой лампы
-    half: 37,        // половина угла конуса, градусы
-    back: 0.55,      // вершина конуса спрятана за панелью: у панели есть размер
-    clear: 0.35, room: 0.7, // вокруг мяча и его следа дымка реже: на какую долю и в каком радиусе, метры
-    ball: 3.2,       // в луче мяч сам освещён сильнее: на светлой дымке он виден не хуже, чем на тёмном небе
-    trail: 1.4,      // след полупрозрачный, на светлой дымке он бледнеет: ночью он во столько раз плотнее
-    aim: [0.62, 0.12]  // наклон оси от вертикали: к середине корта и к сетке
+    gain: 0.3,       // strength of the haze
+    real: 0.3,       // its share in physical light: the air above the court is clear
+    knee: 0.035,     // weak light is removed: black stays black
+    top: 0.26,       // brightness limit right at the lamp
+    half: 37,        // half of the cone angle, degrees
+    back: 0.55,      // the tip of the cone is behind the panel: the panel has a size
+    clear: 0.35, room: 0.7, // the haze is thinner around the ball and its trail: by what share and in what radius, metres
+    ball: 3.2,       // in a beam the ball itself is lit more: on the light haze it is as easy to see as on the dark sky
+    trail: 1.4,      // the trail is translucent and becomes pale on light haze: at night it is this many times denser
+    aim: [0.62, 0.12]  // tilt of the axis from the vertical: to the middle of the court and to the net
   };
-  // Днём: цвет, сила, на каком расстоянии дымка набирает две трети силы, ширина пятна вокруг солнца в градусах, где солнце видно (как disc в places.js).
+  // By day: color, strength, the distance at which the haze gets two thirds of its strength, the width of the spot around the sun in degrees, where you can see the sun (as disc in places.js).
   const DAY = { club: ['#ffe9c0', 0.05, 90, 38, [-25, 18]], sea: ['#fff0cf', 0.1, 80, 46, [25, 15]], roof: ['#ffe2b8', 0.08, 90, 42, [-24, 19]], peaks: ['#fff3dc', 0.06, 130, 34, [30, 21]] };
 
   const HEAD = `
     uniform highp sampler2D depth; uniform mat4 P, W; uniform vec3 eye; uniform ivec2 full;
-    // Точка экрана → направление взгляда в мире и расстояние до поверхности. Панорама и обычная камера, см. scene.js.
+    // A screen point → the view direction in the world and the distance to the surface. Panorama and usual camera, refer to scene.js.
     float look(ivec2 c, out vec3 d) {
       vec2 n = (vec2(c) + .5) / vec2(full) * 2. - 1.; float z = texelFetch(depth, c, 0).r * 2. - 1., w; vec3 v;
       if (P[0][3] > .5) { float x = n.x / P[0][0]; v = vec3(x, n.y / P[1][1], x * x * .25 - 1.); w = P[3][2] / (z - P[2][2]); }
       else { v = vec3((n.x + P[2][0]) / P[0][0], (n.y + P[2][1]) / P[1][1], -1.); w = P[3][2] / (z + P[2][2]); }
       float l = length(v); d = mat3(W) * v / l; return w * l;
     }`;
-  /* Один прожектор: вершина A, ось a, край конуса c = cos половины угла.
-     Свет в точке ~ (cos θ − c) / r², плотность дымки растёт от нуля у пола до единицы у лампы. У этого произведения есть первообразная. */
+  /* One floodlight: tip A, axis a, cone edge c = cos of half the angle.
+     The light at a point is ~ (cos θ − c) / r², the haze density grows from zero at the floor to one at the lamp. This product has an antiderivative. */
   const CONES = `
-    uniform vec3 apex[4], axis[4], tint[4]; uniform vec4 q; uniform vec3 edge; // q: сила, порог, предел, высота; edge: cos, отступ вершины, размытие
+    uniform vec3 apex[4], axis[4], tint[4]; uniform vec4 q; uniform vec3 edge; // q: strength, threshold, limit, height; edge: cos, offset of the tip, blur
     float prim(float s, float h2, float h, float m, float k, float b0, float b1) {
       float R = sqrt(h2 + s * s), x = s / h;
       return m * b0 * s / (h2 * R) - (m * b1 + k * b0) / R + k * b1 * (asinh(x) - s / R) - edge.x * (b0 / h * atan(x) + b1 * .5 * log(h2 + s * s));
@@ -48,10 +48,10 @@
       float b1 = d.y / q.w, b0 = (eye.y - d.y * b) / q.w; if (abs(d.y) > 1e-5) { float f = -b0 / b1; if (d.y > 0.) s0 = max(s0, f); else s1 = min(s1, f); }
       if (s1 <= s0 || m + k * (s0 + s1) * .5 < 0.) return 0.;
       float h2 = hh + edge.z, h = sqrt(h2), f = .5 - .5 * k;
-      return max(0., prim(s1, h2, h, m, k, b0, b1) - prim(s0, h2, h, m, k, b0, b1)) / (1. - edge.x) * (.75 + f * f);   // навстречу лампе дымка светится сильнее
+      return max(0., prim(s1, h2, h, m, k, b0, b1) - prim(s0, h2, h, m, k, b0, b1)) / (1. - edge.x) * (.75 + f * f);   // the haze glows more towards the lamp
     }
-    uniform vec4 ball, tail, keep; // ball: центр и радиус; tail: конец следа; keep: доля, радиус, яркость мяча
-    // Насколько луч зрения близок к отрезку «мяч — конец следа».
+    uniform vec4 ball, tail, keep; // ball: centre and radius; tail: end of the trail; keep: share, radius, brightness of the ball
+    // How close the view ray is to the segment "ball to end of the trail".
     float room(vec3 d) {
       vec3 u = tail.xyz - ball.xyz, o = ball.xyz - eye; float a = dot(u, u), b = dot(u, d), g = a - b * b, t = g > 1e-4 ? clamp((b * dot(o, d) - dot(o, u)) / g, 0., 1.) : 0.; vec3 p = o + u * t, x = p - d * max(0., dot(p, d));
       return 1. - keep.x * exp(-dot(x, x) / (keep.y * keep.y));
@@ -63,9 +63,9 @@
     }
     float inv(float dist) { return 1. / min(dist, 60.); }`;
   const SUN = `
-    uniform vec3 sun, col; uniform vec3 q; // q: сила, расстояние, cos края
+    uniform vec3 sun, col; uniform vec3 q; // q: strength, distance, cos of the edge
     vec3 light(vec3 d, float dist) { float a = clamp((dot(d, sun) - q.z) / (1. - q.z), 0., 1.); return col * q.x * a * a * a * (1. - exp(-max(0., dist - 14.) / q.y)); }`;
-  // Неподвижная крупа меньше одной ступени яркости: без неё на тёмном небе видны кольца.
+  // Static grain smaller than one brightness step: without it you see rings on the dark sky.
   const GRAIN = 'vec3 grain(vec3 c) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5; return max(vec3(0.), c + n * min(.0016, max(c.r, c.b) * .5)); }';
   const LOW = `void main() { vec3 d; float l = look(min(ivec2(gl_FragCoord.xy) * ${STEP} + ${STEP / 2}, full - 1), d); gl_FragColor = vec4(light(d, l), inv(l)); }`;
   const UP = `uniform highp sampler2D low; ${GRAIN}
@@ -114,8 +114,8 @@
         setOn(v) { on = !!v; if (was) aim(was); dense(); if (!on) free(); },
         onPlace(place, dark, P) { night = dark; const T0 = root.GfxReal && root.GfxReal.TURN[place]; aim(was = { place, disc: world.gfx && world.gfx.set.real && T0 ? [T0.day, root.SKIES.day.bright[1]] : P.disc }); dense(); if (night !== !!small) free(); },
         render(R, rt, c) {
-          if (!on || !R.capabilities.isWebGL2 || !rt.depthTexture || night && world.above) return null;      // сверху лучи били бы навстречу взгляду и закрывали корт
-          if (!night && fwd.set(0, 0, -1).transformDirection(c.matrixWorld).dot(day.sun.value) < -0.6) return null;   // солнце далеко за спиной
+          if (!on || !R.capabilities.isWebGL2 || !rt.depthTexture || night && world.above) return null;      // from above the beams would shine against the view and cover the court
+          if (!night && fwd.set(0, 0, -1).transformDirection(c.matrixWorld).dot(day.sun.value) < -0.6) return null;   // the sun is far behind
           const old = R.getRenderTarget(); share.depth.value = rt.depthTexture; share.P.value = c.projectionMatrix; share.W.value = c.matrixWorld; share.eye.value.setFromMatrixPosition(c.matrixWorld); size.set(rt.width, rt.height); big = fit(big, rt.width, rt.height);
           if (night) { follow(); small = fit(small, Math.ceil(rt.width / STEP), Math.ceil(rt.height / STEP)); cones.low.value = small.texture; draw(R, low, small); draw(R, up, big); } else draw(R, one, big);
           R.setRenderTarget(old); return big.texture;

@@ -1,4 +1,4 @@
-// Точка удара у каждого игрока: где мяч относительно тела и достаёт ли до него ракетка. node contact.js [left|right] [рука соперников] [сколько]
+// The hit point of each player: where the ball is relative to the body and does the racket reach it. node contact.js [left|right] [hand of the opponents] [how many]
 const { chromium } = require('playwright'); const [hand = 'left', foe = 'right', show = 6] = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 600, height: 400 } }); p.on('pageerror', e => console.log('ERR', e.message));
@@ -12,8 +12,8 @@ const { chromium } = require('playwright'); const [hand = 'left', foe = 'right',
     for (const d of Object.keys(Drills.DRILLS)) for (let s = 1; s <= 30; s++) {
       A.cfg.drill = d; A.setEye('back'); A.newRally(s * 53); A.start(); const slot = s % 3; A.S.slot = slot;
       for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) { if (A.S.st === 'freezeA') { if (A.S.spot === null) A.chooseSpot(A.S.spots.findIndex(q => q.good)); A.choosePhase(A.S.r.pair && A.S.r.who === 'pa' ? 'pa' : A.S.r.best.phase); } if (A.S.st === 'freezeB') A.confirmShot(); A.step(1 / 60); }
-      const X = A.S, id = d + ' ' + s + ' ' + slot; look('первый удар соперника', 'o1', 0, X.r.from, id); if (X.contact) look(X.by === 'pa' ? 'партнёр' : 'я', X.by, X.contact.t, X.contact.ball, id); const h = X.our && X.our.result.hit; if (h) look('ответ соперника', h.i ? 'o2' : 'o1', X.contact.t + h.t, h, id + ' ' + h.code);
+      const X = A.S, id = d + ' ' + s + ' ' + slot; look('first hit of the opponent', 'o1', 0, X.r.from, id); if (X.contact) look(X.by === 'pa' ? 'partner' : 'me', X.by, X.contact.t, X.contact.ball, id); const h = X.our && X.our.result.hit; if (h) look('reply of the opponent', h.i ? 'o2' : 'o1', X.contact.t + h.t, h, id + ' ' + h.code);
     }
-    return Object.entries(R).map(([k, L]) => { const bad = L.filter(x => x.miss > 0.15 || x.front < -0.1); return `\n${k}: ${L.length}, мимо ракетки >15 см ${L.filter(x => x.miss > 0.15).length}, мяч за спиной ${L.filter(x => x.front < -0.1).length}, в корпусе ${L.filter(x => Math.abs(x.side) < 0.2 && Math.abs(x.front) < 0.25 && x.y < 1.8).length}, медиана промаха ${med(L.map(x => x.miss)).toFixed(2)}\n   ` + bad.sort((a, b) => b.miss - a.miss).slice(0, +show).map(x => `${x.id}: промах ${x.miss.toFixed(2)} вперёд ${x.front.toFixed(2)} вбок ${x.side.toFixed(2)} высота ${x.y.toFixed(2)}`).join('\n   '); }).join('');
+    return Object.entries(R).map(([k, L]) => { const bad = L.filter(x => x.miss > 0.15 || x.front < -0.1); return `\n${k}: ${L.length}, racket misses by >15 cm ${L.filter(x => x.miss > 0.15).length}, ball behind the back ${L.filter(x => x.front < -0.1).length}, inside the torso ${L.filter(x => Math.abs(x.side) < 0.2 && Math.abs(x.front) < 0.25 && x.y < 1.8).length}, median miss ${med(L.map(x => x.miss)).toFixed(2)}\n   ` + bad.sort((a, b) => b.miss - a.miss).slice(0, +show).map(x => `${x.id}: miss ${x.miss.toFixed(2)} forwards ${x.front.toFixed(2)} sideways ${x.side.toFixed(2)} height ${x.y.toFixed(2)}`).join('\n   '); }).join('');
   }, [hand, foe, show])); await b.close();
 })();

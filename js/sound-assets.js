@@ -1,6 +1,6 @@
-/* Записи звуков: паспорт каждой (откуда, лицензия, чем заменить) и подготовка к игре. Сами записи лежат в js/samples.js, js/samples-move.js и js/samples-around.js, их собирает tools/samples.js.
-   status: authentic — запись падла; mixed — часть записей с падла, часть замены; substitute — временная замена, похожий звук из другого места; synthetic — считается в js/sound.js.
-   Числа ms, peak и ms20 измерены по файлу, их сверяет tests/sound-mixer.test.js. У окружения (pack) их нет: это длинные ровные записи. */
+/* Sound recordings: a passport of each (source, license, what can replace it) and the preparation for the game. The recordings are in js/samples.js, js/samples-move.js and js/samples-around.js, tools/samples.js builds them.
+   status: authentic: a padel recording; mixed: some of the recordings are from padel, some are substitutes; substitute: a temporary similar sound from another place; synthetic: calculated in js/sound.js.
+   The numbers ms, peak and ms20 are measured from the file, tests/sound-mixer.test.js checks them. The surroundings (pack) do not have them: these are long even recordings. */
 (function (root) {
   'use strict';
   const FS = (who, n) => `https://freesound.org/people/${who}/sounds/${n}/`, CC0 = { license: 'CC0 1.0', attribution: false };
@@ -24,7 +24,7 @@
     266898: { title: 'scops owl', author: 'darthbaul', url: FS('darthbaul', 266898), ...CC0 },
     788265: { title: 'ball into a tennis net', author: 'amsaenz03', url: FS('amsaenz03', 788265), ...CC0 },
   };
-  // sampleRate и channels общие для всех, кроме записей с полем rate; intensity: сила удара в записях неизвестна, ракетка стоит от глухой к звонкой
+  // sampleRate and channels are the same for all recordings except those with the field rate; intensity: the hit force in the recordings is unknown, the racket goes from dull to bright
   const FORMAT = { sampleRate: 44100, channels: 1, bits: 16, intensity: 'unknown' };
   const T = (src, ms, peak, ms20) => ({ src, ms, peak, ms20 });
   const ASSETS = {
@@ -64,7 +64,7 @@
     owl: { category: 'around', use: 'one owl call at night', status: 'substitute', need: 'a padel club with neighbour courts after sunset', rate: 22050, pack: true, takes: Array.from({ length: 3 }, () => ({ src: [266898] })) },
   };
 
-  /* Окружение длинное, поэтому хранится сжатым в 4 бита на отсчёт (IMA ADPCM): вчетверо меньше, а шум сжатия на такой тихой громкости не слышен. */
+  /* The surroundings are long, so they are packed into 4 bits per sample (IMA ADPCM): four times less data, and you cannot hear the packing noise at such a low volume. */
   const STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767], MOVE = [-1, -1, -1, -1, 2, 4, 6, 8];
   class Adpcm {
     constructor() { this.p = 0; this.i = 0; }
@@ -73,7 +73,7 @@
   }
   const unpack = (byte, n, a) => { const q = new Adpcm(); for (let i = 0; i < n; i++) { const b = byte(i); a[2 * i] = q.next(b & 15) / 32000; a[2 * i + 1] = q.next(b >> 4) / 32000; } };
 
-  /* Расшифровка: понемногу, чтобы не задержать кадр. Готовые буферы хранятся, второй раз не считаются. */
+  /* Decoding: a little at a time, so that it does not delay a frame. Ready buffers are kept and not calculated again. */
   class Bank {
     constructor(ctx) { this.ctx = ctx; this.ready = {}; this.busy = false; this.next = []; }
     decode(S) {
