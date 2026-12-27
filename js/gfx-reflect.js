@@ -9,7 +9,8 @@
   'use strict';
   const T = root.THREE;
   const K = {
-    scale: 0.5,                     // чёткость зеркала относительно кадра
+    scale: 0.5,                     // чёткость зеркала относительно кадра; «Повышенная чёткость» меняет её и сглаживание, см. FINE в gfx.js
+    samples: 2,                     // сглаживание краёв: отражение слабое, и вчетверо подробнее его не видно, а стоит это трети прохода
     day: 0.8, night: 1.1,           // сила отражения в стекле, 1 — как у настоящего
     linear: 1,                      // надбавка при выводе через промежуточный кадр; он пишется в цветах экрана, поэтому сейчас не нужна
     cap: 0.4,                       // больше этого стекло не отражает даже вскользь: мяч и игрок за ним должны быть видны
@@ -38,13 +39,19 @@
     }`;
   /* Сложение света. В промежуточный кадр картинка смешивается в линейном цвете, а на экран — уже в sRGB, где та же добавка весит по-другому.
      linearToOutputTexel знает, куда идёт вывод. Добавка берётся как разница с типичным фоном base, и оба случая выглядят почти одинаково. */
-  const OUT = 'vec4 b = vec4(base, 1.); gl_FragColor = vec4(linearToOutputTexel(b + vec4(c, 0.)).rgb - linearToOutputTexel(b).rgb, f);';
+  // При физическом свете (gfx-real.js) зеркало хранит яркость сцены, и к ней нужна та же плёночная кривая, что и ко всему кадру.
+  const OUT = `vec4 b = vec4(base, 1.);
+      #ifdef TONE_MAPPING
+        gl_FragColor = vec4(linearToOutputTexel(vec4(toneMapping(base * .5 + c), 1.)).rgb - linearToOutputTexel(vec4(toneMapping(base * .5), 1.)).rgb, f);
+      #else
+        gl_FragColor = vec4(linearToOutputTexel(b + vec4(c, 0.)).rgb - linearToOutputTexel(b).rgb, f);
+      #endif`;
   const GLASS_F = `uniform sampler2D tA, tB; uniform vec2 res; uniform vec3 base; uniform float power, cap; varying vec3 vP; varying vec3 vN; varying vec2 vS;
     void main() {
       float q = abs(dot(normalize(cameraPosition - vP), normalize(vN))), r = .04 + .96 * pow(1. - q, 5.), f = min(2. * r / (1. + r) * power, cap) * vS.y;
       // панели стоят не идеально в одной плоскости: на стыке отражение чуть сдвигается
       float p = floor((abs(vN.z) > .5 ? vP.x + 5. : vP.z + 10.) * .5); vec2 uv = gl_FragCoord.xy / res + (fract(vec2(p * .618, p * .382) + .3) - .5) * .0022;
-      vec3 c = (vS.x < .5 ? textureLod(tA, uv, 0.) : textureLod(tB, uv, 0.)).rgb; c = min(c, vec3(1.5)) * vec3(.94, 1., .985) * f;
+      vec3 c = (vS.x < .5 ? textureLod(tA, uv, 0.) : textureLod(tB, uv, 0.)).rgb; c = min(c, vec3(8.)) * vec3(.94, 1., .985) * f;
       ${OUT}
     }`;
   const FLOOR_V = `varying vec3 vP;
@@ -64,10 +71,11 @@
 
   class Reflect {
     constructor(w) {
-      this.w = w; this.on = false; this.power = K.day; this.max = 1; this.seen = null; this.mirrors = new Map(); this.objs = []; this.mats = []; this.hid = []; this.rank = PLANES.slice();
+      this.w = w; this.scale = K.scale; this.samples = K.samples; this.on = false; this.power = K.day; this.max = 1; this.seen = null; this.mirrors = new Map(); this.objs = []; this.mats = []; this.hid = []; this.rank = PLANES.slice();
       this.cam = new T.PerspectiveCamera(); this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; this.v = new T.Vector3(); this.size = new T.Vector2(); this.ndc = [0, 0]; this.clips = [];
       this.freed = e => { const m = this.mirrors.get(e.target); if (m) { this.mirrors.delete(e.target); m.dispose(); } };
     }
+    setDetail(scale, samples) { this.scale = scale; this.samples = samples; if (this.rts) for (const t of this.rts) { t.samples = samples; t.dispose(); } }
     setOn(on) { on = !!on; if (on === this.on) return; this.on = on; on ? this.build() : this.drop(); }
     onPlace(place, night, P) {
       this.power = night ? K.night : K.day; this.max = night ? K.passes.night : K.passes.day; this.seen = [place, night, P]; if (!this.on) return; { const b = this.glassM.uniforms.base.value.set(P.fog[0]); b.setScalar(0.2126 * b.r + 0.7152 * b.g + 0.0722 * b.b); }
@@ -81,14 +89,15 @@
       this.glassM = mk(GLASS_V, GLASS_F, { slot: { value: PLANES.map(() => new T.Vector2()) }, res: { value: new T.Vector2(1, 1) }, power: { value: 1 }, cap: { value: K.cap }, base: { value: new T.Color() }, tA: { value: null }, tB: { value: null } });
       this.floorM = mk(FLOOR_V, FLOOR_F, { lamps: { value: PLANES.map(() => new T.Vector4()) }, sky: { value: new T.Color() }, tint: { value: new T.Color() }, power: { value: new T.Vector2() }, base: { value: new T.Color('#3a76ad') }, rough: { value: 1 }, cap: { value: 1 } }); Object.assign(this.floorM, { side: T.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
       const put = (g, m, o) => { const q = new T.Mesh(g, m); q.renderOrder = o; q.frustumCulled = false; q.visible = false; S.add(q); return q; };
-      let glass = null; for (const o of S.children) if (o.material === w.glass && o !== w.paneFront) glass = o;
+      const glass = w.paneSides;
       this.sides = put(glass.geometry, this.glassM, -0.5); this.back = put(w.paneFront.geometry, this.glassM, -0.5);
       this.floor = put(new T.PlaneGeometry(10, 20, 40, 80).rotateX(-Math.PI / 2), this.floorM, -0.6); this.floor.position.y = 0.002; this.floor.visible = true;
-      const rt = () => { const t = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }); t.scissorTest = true; return t; }; this.rts = [rt(), rt()];
+      const rt = () => { const t = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: this.samples }); t.scissorTest = true; return t; }; this.rts = [rt(), rt()];
       // То, чего нет в настоящем корте, в зеркале не видно. Мяч и игроки остаются.
-      this.skip = new Set([w.stand, w.ideal, w.hover, w.reach, w.target, w.targetIn, w.path1, w.path2, w.trail, w.blob, ...w.spots, ...w.marks, this.sides, this.back, this.floor]); if (this.seen) this.onPlace(...this.seen);
+      this.skip = new Set([...w.overlays, this.sides, this.back, this.floor]); if (this.seen) this.onPlace(...this.seen);
     }
     drop() {
+      { const c = this.w.gfx && this.w.gfx.real.court; if (c) c.U.uShare.value.set(0, 0, 0, 0); }
       for (const o of [this.sides, this.back, this.floor]) this.w.scene.remove(o); this.floor.geometry.dispose(); this.glassM.dispose(); this.floorM.dispose(); for (const t of this.rts) t.dispose();
       for (const [m, c] of this.mirrors) { m.removeEventListener('dispose', this.freed); c.dispose(); } this.mirrors.clear(); this.skip = this.rts = this.sides = this.back = this.floor = this.glassM = this.floorM = null;
     }
@@ -97,19 +106,29 @@
        Отдельный объект нужен из-за отсечения: общий материал three.js пересобирал бы дважды за кадр, а discard в главном кадре замедлил бы видеокарту. */
     mirrorOf(m, skinned) {
       let c = this.mirrors.get(m); if (c) return c; c = Object.create(m); Object.defineProperty(c, 'id', { value: -m.id - 1 }); c.uuid = m.uuid + '-m'; c._listeners = {}; c.clippingPlanes = this.clips; c.forceSinglePass = true;
+      if (m.defines) Object.defineProperty(c, 'defines', { get: () => { const d = { ...m.defines }; delete d.SOFT; return d; } });      // мягкий край тени в отражении не разглядеть, а считается он долго
       if (m.transparent && m.side === T.DoubleSide) c.version = m.version;          // такому оригиналу three.js поднимает версию каждый кадр
       if (skinned) { c.transparent = false; c.opacity = 1; }                       // игрок бывает прозрачным ради номеров, но в зеркале номеров нет
-      if (m.isPointsMaterial) Object.defineProperty(c, 'size', { get: () => m.size * K.scale });   // размер точки three.js считает по экрану, а не по картинке зеркала
+      if (m.isPointsMaterial) Object.defineProperty(c, 'size', { get: () => m.size * this.scale });   // размер точки three.js считает по экрану, а не по картинке зеркала
       m.addEventListener('dispose', this.freed); this.mirrors.set(m, c); return c;
     }
     swap(o) {
-      if (o === this.w.self) { if (!o.visible) { o.visible = true; this.hid.push(o); } }   // сам игрок: из глаз его не видно, а в зеркале видно
+      if (this.w.self && this.w.self.includes(o)) { if (!o.visible) { o.visible = true; this.hid.push(o); } }   // сам игрок: из глаз его не видно, а в зеркале видно
       else if (!o.visible) return;
       if (this.skip.has(o) || o.userData.noMirror || o.isSkinnedMesh && o.skeleton.bones.length === 4) { o.visible = false; this.hid.push(o); return; }   // четыре кости — рука от первого лица: без тела она висела бы в воздухе
       if (o.material && !Array.isArray(o.material)) { this.objs.push(o); this.mats.push(o.material); o.material = this.mirrorOf(o.material, o.isSkinnedMesh); }
       const c = o.children; for (let i = 0; i < c.length; i++) this.swap(c[i]);
     }
     restore() { const { objs, mats, hid } = this; for (let i = 0; i < objs.length; i++) objs[i].material = mats[i]; for (let i = 0; i < hid.length; i++) hid[i].visible = !hid[i].visible; objs.length = mats.length = hid.length = 0; }
+
+    /* Программы зеркальных двойников — заранее. Отсечение по плоскости three.js включает в программу, но при подготовке его не видит:
+       число плоскостей он помнит с последнего нарисованного. Поэтому сначала рисуется крошка с одной плоскостью. */
+    async twins(job, G) {
+      if (!this.on) return; const { r: R, scene } = this.w, L = []; this.clips[0] = this.clips[0] || PLANES[0].clip; const walk = o => { const mine = this.w.self && this.w.self.includes(o); if (!o.visible && !mine || this.skip.has(o) || o.userData.noMirror || o.isSkinnedMesh && o.skeleton.bones.length === 4) return; if (o.material && !Array.isArray(o.material)) { const q = Object.create(o); Object.defineProperty(q, 'material', { value: this.mirrorOf(o.material, o.isSkinnedMesh) }); L.push(q); } for (const c of o.children) walk(c); }; walk(G || scene);
+      const S = this.bait || (this.bait = new T.Scene().add(new T.Mesh(new T.PlaneGeometry(1e-3, 1e-3), new T.MeshBasicMaterial()))), m = S.children[0].material, was = R.localClippingEnabled, rt = this.rts[0];
+      const clip = on => { m.clippingPlanes = on ? this.clips : null; S.children[0].frustumCulled = false; R.localClippingEnabled = true; R.setRenderTarget(rt); R.render(S, this.cam); R.setRenderTarget(null); R.localClippingEnabled = was; };
+      try { clip(true); await job(L, rt); } finally { if (this.rts) clip(false); }
+    }
 
     // Точка плоскости → экран. 0 — за спиной.
     toScreen(p, u, v, cam) {
@@ -119,7 +138,7 @@
     }
     // Счёт плоскости: сумма видимых телесных углов её клеток, умноженных на долю отражённого света. Заодно прямоугольник на экране.
     measure(p, cam) {
-      const c = cam.matrixWorld.elements, C = [c[12], c[13], c[14]], h = (C[p.axis] - p.at) * p.s, b = p.box, o = this.ndc; p.score = p.w = 0; b[0] = b[1] = 1; b[2] = b[3] = -1; if (h < 0.02 || p.id === 1 && !this.w.paneFront.visible) return;
+      const c = cam.matrixWorld.elements, C = [c[12], c[13], c[14]], h = (C[p.axis] - p.at) * p.s, b = p.box, o = this.ndc; p.score = p.w = 0; b[0] = b[1] = 1; b[2] = b[3] = -1; if (h < 0.02 || p.id === 1 && !this.w.pane.visible) return;
       const a0 = p.axis === 0 ? C[2] : C[0], a1 = C[1];
       for (let i = 0; i < p.cells.length; i++) {
         const [u0, u1, v0, v1] = p.cells[i], u = (u0 + u1) / 2, v = (v0 + v1) / 2, r2 = h * h + (u - a0) ** 2 + (v - a1) ** 2, q = h / Math.sqrt(r2);
@@ -140,6 +159,7 @@
       const n = this.max; this.share(rank, n);
       const q = R.getDrawingBufferSize(this.size), slot = this.glassM.uniforms.slot.value, G = this.glassM.uniforms; for (let i = 0; i < 4; i++) slot[i].set(0, 0);
       G.power.value = this.power * (this.w.gfx && this.w.gfx.offscreen ? K.linear : 1); G.res.value.copy(q);
+      this.floor.visible = !(this.w.gfx && this.w.gfx.set.real);        // у физического покрытия свой блик
       { const f = K.floor[this.seen && this.seen[1] ? 'night' : 'day'], k = this.w.gfx && this.w.gfx.set.textures ? 0.5 : 1; this.floorM.uniforms.power.value.set(f[0], f[1] * k); }   // у рельефного покрытия свой блик, второй такой же не нужен
 
       const cam = this.cam, was = { rt: R.getRenderTarget(), shadow: R.shadowMap.autoUpdate, need: R.shadowMap.needsUpdate, clip: R.localClippingEnabled, world: scene.matrixWorldAutoUpdate }, face = gl.frontFace;
@@ -150,7 +170,7 @@
           R.state.setFlipSided(false); face.call(gl, gl.CW); gl.frontFace = m => face.call(gl, m === gl.CW ? gl.CCW : gl.CW);
           cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); cam.near = camera.near; cam.far = camera.far;
           for (let i = 0; i < n; i++) {
-            const p = rank[i], rt = rts[i]; if (!(p.w > 0)) continue; const W = Math.max(4, Math.round(q.x * K.scale)), H = Math.max(4, Math.round(q.y * K.scale)), b = p.box, m = 3; if (rt.width !== W || rt.height !== H) { rt.setSize(W, H); rt.scissorTest = true; }
+            const p = rank[i], rt = rts[i]; if (!(p.w > 0)) continue; const W = Math.max(4, Math.round(q.x * this.scale)), H = Math.max(4, Math.round(q.y * this.scale)), b = p.box, m = 3; if (rt.width !== W || rt.height !== H) { rt.setSize(W, H); rt.scissorTest = true; }
             const x0 = Math.max(0, Math.floor((b[0] + 1) / 2 * W) - m), y0 = Math.max(0, Math.floor((b[1] + 1) / 2 * H) - m), x1 = Math.min(W, Math.ceil((b[2] + 1) / 2 * W) + m), y1 = Math.min(H, Math.ceil((b[3] + 1) / 2 * H) + m); if (x1 <= x0 || y1 <= y0) { p.w = 0; continue; } rt.scissor.set(x0, y0, x1 - x0, y1 - y0);
             cam.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, p.m); cam.matrixWorld.multiplyMatrices(p.m, camera.matrixWorld); this.clips[0] = p.clip;
             R.setRenderTarget(rt); R.render(scene, cam);
@@ -161,6 +181,7 @@
         if (gl.frontFace !== face) { delete gl.frontFace; R.state.setFlipSided(false); face.call(gl, gl.CCW); }
         this.restore(); R.shadowMap.autoUpdate = was.shadow; R.shadowMap.needsUpdate = was.need; R.localClippingEnabled = was.clip; scene.matrixWorldAutoUpdate = was.world; R.setRenderTarget(was.rt);
       }
+      { const c = this.w.gfx && this.w.gfx.real.court; if (c) c.U.uShare.value.set(slot[0].y, slot[1].y, slot[2].y, slot[3].y); }
       back.visible = slot[1].y > 0; sides.visible = slot[0].y > 0 || slot[2].y > 0 || slot[3].y > 0;
     }
   }

@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const U = process.env.U || 'http://127.0.0.1:8123/';
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 1440, height: 900 } }); p.on('pageerror', e => console.log('ERR', e.message));
-  const t = Date.now(); await p.goto(U); await p.waitForFunction(() => window.__padel && __padel.S); const load = Date.now() - t;
+  const t = Date.now(); await p.goto(U); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy)); const load = Date.now() - t;
   const out = await p.evaluate(() => {
     const A = __padel, W = A.world, med = a => { a.sort((x, y) => x - y); return [a[a.length >> 1], a[a.length - 1]].map(v => +v.toFixed(2)).join('/'); }, res = {}; A.stop(); A.setView('play'); A.cfg.mode = 'pause'; A.stop();
     const real = W.render.bind(W); const T = f => { const t = performance.now(); f(); return performance.now() - t; };

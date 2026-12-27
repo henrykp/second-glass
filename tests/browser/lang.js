@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const [lang = 'en', w = 1440, h = 900, shot] = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), c = await b.newContext({ viewport: { width: +w, height: +h }, locale: { en: 'en-GB', es: 'es-ES', ru: 'ru-RU' }[lang] }), p = await c.newPage(), err = []; p.on('pageerror', e => err.push(e.message));
-  await p.goto(process.env.U || 'http://127.0.0.1:8123/'); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world); const auto = await p.evaluate(() => I18n.lang), other = lang === 'es' ? 'ru' : 'es';
+  await p.goto(process.env.U || 'http://127.0.0.1:8123/'); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy)); const auto = await p.evaluate(() => I18n.lang), other = lang === 'es' ? 'ru' : 'es';
   // выбор через меню: сначала чужой язык, потом нужный
   for (const l of [other, lang]) { await p.click('#lang'); await p.waitForTimeout(80); await p.click(`#langs [lang=${l}]`); } const now = await p.evaluate(() => [I18n.lang, document.documentElement.lang, document.title, JSON.parse(localStorage.getItem('padel.v1')).lang, document.querySelector('#langs').matches(':popover-open')].join(' | ')); console.log(`первый язык → ${auto}, меню → ${now}`);
   await p.evaluate(() => { __padel.stop(); __padel.world.render = () => {}; I18n.missing.clear(); window.__bad = { ru: new Set(), wide: new Set() };

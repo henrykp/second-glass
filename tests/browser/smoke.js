@@ -19,7 +19,7 @@ const err = [];
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' }));
   const step = async (name, f) => { const t = Date.now(), r = await f(); assert.deepEqual(err, [], name); console.log(`✔ ${br}: ${name}${r ? ', ' + r : ''} (${Date.now() - t} ms)`); };
 
-  await step('opens in English in a Russian browser', async () => { await p.goto(url); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world); assert.equal(await p.evaluate(() => I18n.lang), 'en'); });
+  await step('opens in English in a Russian browser', async () => { await p.goto(url); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy)); assert.equal(await p.evaluate(() => I18n.lang), 'en'); });
   await step('one click changes a setting', async () => {
     // выбор применяется при закрытии окна, но переключатель обязан ответить на первый же щелчок
     const pick = async (n, v) => { await p.click(`#settings input[name=${n}][value=${v}]`); assert.ok(await p.isChecked(`#settings input[name=${n}][value=${v}]`), `${n} ${v}`); };
@@ -117,8 +117,89 @@ const err = [];
     assert.deepEqual(r.bad, [], 'an elbow is in front of its hand'); return `${r.n} strokes, smallest lead ${Math.round(r.least * 1000)} mm`;
   });
   await step('draws every location by day and night', async () => {
-    const r = await p.evaluate(() => { const W = __padel.world; return Places.LIST.flatMap(l => [false, true].map(n => { W.setPlace(l, n); W.render(); return W.suns.filter(s => s.visible).length; })); });
-    assert.deepEqual(r, [1, 2, 1, 2, 1, 2, 1, 2]);
+    const r = await p.evaluate(() => { const W = __padel.world; return Places.LIST.flatMap(l => [false, true].map(n => { W.setPlace(l, n); W.render(); const c = []; W.scene.traverse(o => { if (o.isLight && o.castShadow && o.visible) c.push(o); }); return c.length; })); });
+    assert.deepEqual(r, [1, 4, 1, 4, 1, 4, 1, 4]);      // днём солнце, вечером четыре прожектора
+  });
+  await step('turns the physical light off and on without a trace', async () => {
+    const r = await p.evaluate(async () => {
+      const W = __padel.world, G = W.gfx, look = () => { const o = []; W.scene.traverse(x => { if (x.isMesh) o.push(x.material.type + (x.geometry.attributes.glim ? '+' : '')); else if (x.isLight) o.push(x.type + x.visible); }); return o.join(); }, turf = () => W.turf.geometry.attributes.color.array.slice(0, 300).join(), out = [];
+      for (const night of [true, false]) { W.setPlace('club', night); G.use(Gfx.LEVELS.simple); W.render(); const a = look() + turf(); G.use(Gfx.LEVELS.high); W.render(); await W.ready(); W.render(); const b = look(); G.use(Gfx.LEVELS.simple); W.render(); out.push(a === look() + turf(), a !== b, !/Lambert/.test(b), !W.scene.environment); }
+      G.use(Gfx.LEVELS[Gfx.FIRST]); W.render(); return { out, broken: Object.keys(G.broken) };
+    });
+    assert.deepEqual(r, { out: Array(8).fill(true), broken: [] });
+  });
+  await step('shows real players only in physical light, with both hands outside the racket head and the feet on the floor', async () => {
+    const r = await p.evaluate(async () => {
+      const W = __padel.world, G = W.gfx, F = __padel.fig, seen = [], bad = []; let n = 0, deep = 0, grip = 0, arm = 0, low = 9, cost = 0; const see = () => { for (const k in F) { const f = F[k]; f.show(true); seen.push(f.g.m.visible, f.h.m.visible); } };
+      G.use(Gfx.LEVELS.high); await W.ready(); see(); for (const who in F) { const f = F[who], D = f.h.d, at = b => new THREE.Vector3().copy(D.P[D.id[b]]).applyMatrix4(f.h.bones[D.id[b]].matrixWorld), hs0 = f.hs;
+      for (const hs of [-1, 1]) for (const side of [-1, 1]) for (const [y, air] of [[0.3, false], [0.9, false], [1.2, true], [2.5, true]]) for (const x0 of [0.4, 2]) {
+        f.hs = hs; const s = side * hs, path = Drills.makePath({ x: -x0 * s, z: 6.4 }, { x: 0, z: 7.2 }, 0.36), th = path.end + 0.6, contact = { x: (y > 1.65 ? 0.2 : 0.62) * s, y, z: 6.78 }, aim = { x: 0.1, z: -1 }, L = hs < 0 ? 'L' : 'R', sw = { t: th, contact, aim, s, air, open: 0.18, shot: 'drive', start: -9 };
+        const tr = Motion.bake({ t0: -0.5, t1: th + 1.2, hs, pos: q => path.at(q), look: () => contact, base: { x: 0, z: -1 }, k: 0.55, splits: [0], hits: [{ t: th, s, aim, over: y > 1.65, air }] });
+        for (let q = -0.3; q < th + 0.9; q += 1 / 60) {
+          const a = performance.now(); f.update(Motion.sample(tr, q), q, sw, contact); cost += performance.now() - a; n++; const R = f.g.racket, h = new THREE.Vector3(0, 0.05, 0).applyQuaternion(R.quaternion).add(R.position), k = D.rest[L];
+          grip = Math.max(grip, h.distanceTo(new THREE.Vector3().copy(k.palm).applyQuaternion(f.h.q[D.id[L + 'hand']]).add(at(L + 'hand')))); arm = Math.max(arm, at(L + 'hand').distanceTo(at(L + 'arm')) / (k.l1 + k.l2)); for (const e of ['L', 'R']) low = Math.min(low, at(e + 'toe').y - D.rest[e].ball); if (n % 4 === 0) deep = Math.max(deep, f.h.depth('L'), f.h.depth('R')); if (f.h.bones.some(b => !b.matrixWorld.elements.every(Number.isFinite))) bad.push(`${hs} ${side} ${y}`);
+        }
+      }
+      f.hs = hs0; }
+      G.use(Gfx.LEVELS.simple); see(); G.use(Gfx.LEVELS[Gfx.FIRST]); W.render(); return { seen, bad, deep, grip, arm, low, n, ms: cost / n };
+    });
+    assert.deepEqual(r.seen, [0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0].map(Boolean)); assert.ok(r.deep < 0.002, `a hand is ${r.deep} m inside the racket head`); assert.deepEqual(r.bad, []); assert.ok(r.grip < 0.06, `the hand is ${r.grip} m from the handle`); assert.ok(r.arm < 1.08, `the arm is ${r.arm} of its length`); assert.ok(r.low > -0.005, `a shoe is ${r.low} m under the floor`);
+    return `${r.n} poses, ${r.ms.toFixed(2)} ms each, arm up to ${r.arm.toFixed(2)}`;
+  });
+  await step('shows the detailed court only in physical light, with its three texture sheets', async () => {
+    const r = await p.evaluate(async () => {
+      const W = __padel.world, G = W.gfx, C = G.real.court, look = () => [W.solids[0].visible, W.wireSides.visible, W.net.visible, W.paneSides.visible, C.mine.every(o => o.visible)], seen = []; G.use(Gfx.LEVELS.high); await W.ready(); W.render(); seen.push(...look()); const size = ['uTurf', 'uDirt', 'uTape'].map(k => C.U[k].value.image.width);
+      const back = []; const cam = W.cam.position.clone(), wide = W.wide; W.wide = true; W.cam.position.set(0, 2.3, 10.5); W.render(); back.push(C.front.some(o => o.visible), W.solids[1].visible); W.cam.position.set(0, 1.6, 8); W.render(); back.push(C.front.every(o => o.visible), W.solids[1].visible); W.wide = wide; W.cam.position.copy(cam);
+      G.use(Gfx.LEVELS.simple); W.render(); seen.push(...look(), C.front.some(o => o.visible)); G.use(Gfx.LEVELS[Gfx.FIRST]); W.render(); return { seen, size, back, broken: Object.keys(G.broken) };
+    });
+    assert.deepEqual(r.seen, [0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0].map(Boolean)); assert.deepEqual(r.size, [1024, 768, 512]); assert.deepEqual(r.back, [false, false, true, false]); assert.deepEqual(r.broken, []);
+  });
+  await step('shows the felt ball and the free hand only with physical light, and the bounces on the flight line always', async () => {
+    const r = await p.evaluate(async () => {
+      const A = __padel, W = A.world, G = W.gfx, eye0 = A.cfg.eye, mode0 = A.cfg.mode, drill0 = A.cfg.drill, out = {}; A.stop(); A.cfg.mode = 'pause'; A.cfg.drill = 'double'; A.setView('play'); A.stop(); A.setEye('pano'); const render = W.render; W.render = () => {};      // кадры рисуются только в конце: на процессоре каждый стоит секунду
+      for (const level of ['high', 'simple']) {
+        G.use(Gfx.LEVELS[level]); await W.ready(); A.newRally(917); A.start(); const H = A.fp.h, D = H.d, o = H.side === 'L' ? 'R' : 'L', q = out[level] = { deep: 0, reach: 0, up: -9, n: 0 }; let spots = false;
+        for (let i = 0; i < 3000 && A.S.st !== 'review'; i++) {
+          if (A.S.st === 'freezeA') { if (!spots) { A.draw(1 / 60); spots = true; q.fine = !!W.fine; q.felt = W.ball.geometry.attributes.lay !== undefined; q.line = W.path1.visible && W.path1.n > 20; q.bounces = W.bounces.filter(m => m.visible).length; q.events = A.S.long.events.filter(e => e.t < A.S.miss && /floor|side|back/.test(e.type)).length; } A.chooseSpot(A.S.spots.findIndex(z => z.good)); A.choosePhase(A.S.r.best.phase); } if (A.S.st === 'freezeB') A.confirmShot();
+          A.step(1 / 60); A.draw(1 / 60); if (!H.live || A.S.st === 'review' || i % 4) continue; const at = b => new THREE.Vector3().copy(D.P[D.id[o + b]]).applyMatrix4(H.bones[D.id[o + b]].matrixWorld), hand = at('hand'); q.n++; q.deep = Math.max(q.deep, H.depth('L'), H.depth('R')); q.reach = Math.max(q.reach, at('arm').distanceTo(hand) / (D.rest[o].l1 + D.rest[o].l2)); q.up = Math.max(q.up, hand.applyMatrix4(W.cam.matrixWorldInverse).y);
+        }
+        A.draw(1 / 60); render.call(W); q.contact = W.bounces.some(m => m.visible && m.userData.e.type === 'hit');
+      }
+      W.render = render; G.use(Gfx.LEVELS[Gfx.FIRST]); A.cfg.mode = mode0; A.cfg.drill = drill0; A.setEye(eye0); await W.ready(); W.render(); return { ...out, broken: Object.keys(G.broken) };
+    });
+    assert.deepEqual([r.high.fine, r.high.felt, r.simple.fine, r.simple.felt], [true, true, false, false]); for (const q of [r.high, r.simple]) { assert.ok(q.line, 'no flight line'); assert.ok(q.events > 1); assert.equal(q.bounces, q.events); assert.ok(q.contact, 'no contact mark in the review'); }
+    assert.ok(r.high.n > 20 && r.simple.n === 0); assert.ok(r.high.deep < 0.002, `a hand is ${r.high.deep} m inside the racket head`); assert.ok(r.high.reach < 1.03, `the free arm is ${r.high.reach} of its length`); assert.ok(r.high.up > -0.6, 'the free hand never comes into view'); assert.deepEqual(r.broken, []); return `free hand up to ${r.high.up.toFixed(2)} m`;
+  });
+  await step('swaps the surroundings with the location, and returns the simple ones in Basic graphics', async () => {
+    const r = await p.evaluate(async () => {
+      const W = __padel.world, G = W.gfx, was = [__padel.cfg.place, !!__padel.cfg.night], out = {}, mem = [], old = () => W.placed.group.children.filter(o => !W.placed.flood.includes(o)).map(o => o.visible); G.use(Gfx.LEVELS.high);
+      for (let k = 0; k < 2; k++) { for (const pl of Places.LIST) for (const n of k ? [true] : [true, false]) { W.setPlace(pl, n); await W.ready(); W.render(); out[pl + n] = [!!W.land, !!W.land && W.land.children.length > 9, old().some(Boolean), W.scene.children.filter(o => o === W.land).length, W.scene.fog.far > 300]; } mem.push(W.r.info.memory.geometries, W.r.info.memory.textures); }
+      W.setPlace('sea', true); W.setPlace('club', false); await W.ready(); const last = W.land && G.real.land.where.place;      // второй выбор пришёл, пока грузился первый
+      G.use(Gfx.LEVELS.simple); W.render(); const simple = [!!W.land, old().every(Boolean), W.scene.fog.far < 300]; W.setPlace(...was); G.use(Gfx.LEVELS[Gfx.FIRST]); await W.ready(); W.render(); return { out, mem, last, simple, broken: Object.keys(G.broken) };
+    });
+    assert.equal(Object.keys(r.out).length, 8); for (const [k, v] of Object.entries(r.out)) assert.deepEqual(v, [true, true, false, 1, true], k); assert.ok(r.mem[2] <= r.mem[0] + 12 && r.mem[3] <= r.mem[1] + 8, `memory grows: ${r.mem}`); assert.equal(r.last, 'club'); assert.deepEqual(r.simple, [false, true, true]); assert.deepEqual(r.broken, []); return `memory ${r.mem.join(' ')}`;
+  });
+  await step('prepares another time of day before it shows it, and holds the rally meanwhile', async () => {
+    const r = await p.evaluate(async () => {
+      const A = __padel, W = A.world, G = W.gfx, R = W.r, night = !!A.cfg.night, place = A.cfg.place, nap = t => new Promise(ok => { setTimeout(ok, t); }), out = { async: W.warm.async, built: [], seen: 0 }, draw = W.render; A.stop(); G.use(Gfx.LEVELS.balanced); await W.ready();
+      const go = n => W.warm.change(() => W.setPlace(place, n), { ...Gfx.LEVELS.balanced, place, night: n }); A.setView('play'); A.newRally(3); A.start(); await nap(60); const t0 = A.S.t; let shown = 0; W.render = function () { if (W.warm.busy) shown++; return draw.call(W); };
+      const job = go(!night), held = []; while (W.warm.busy) { held.push(A.S.t); await nap(15); } await job; A.stop(); W.render = draw; out.held = held.length > 1 && held.every(t => t === held[0]) && held[0] - t0 < 0.5; out.shown = shown;
+      for (let i = 0; i < 2; i++) { const n = R.info.programs.length; W.render(); out.built.push(R.info.programs.length - n); } out.night = G.real.lamps[0].visible === !night && G.real.sun.visible === night;
+      // три щелчка подряд: остаётся последний, первые два бросаются на полпути
+      go(night); go(!night); await go(night); out.last = G.real.lamps[0].visible === night && !W.warm.busy; W.render(); out.broken = Object.keys(G.broken); G.use(Gfx.LEVELS[Gfx.FIRST]); await W.ready(); return out;
+    });
+    assert.equal(r.shown, 0, 'a half-ready picture was drawn'); assert.ok(r.held, 'the rally went on behind a still picture'); assert.ok(r.night && r.last); if (r.async) assert.deepEqual(r.built, [0, 0], 'a program was built inside a frame'); assert.deepEqual(r.broken, []); return r.async ? 'background programs' : 'no background programs here';
+  });
+  await step('holds the racket with a real arm in first person, and with the simple arm in Basic graphics', async () => {
+    const r = await p.evaluate(async () => {
+      const A = __padel, W = A.world, G = W.gfx, C = W.cam, hs0 = A.fp.hs, eye0 = A.cfg.eye, seen = []; let deep = 0, grip = 0, bad = 0, n = 0; A.stop(); G.use(Gfx.LEVELS.high); await W.ready(); const F = A.fp, H = F.h, V = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(C.matrixWorld); C.updateMatrixWorld();
+      F.show(true); seen.push(F.g.m.visible, H.m.visible, H.racket.m.visible);
+      for (let i = 0; i < 240; i++) { const a = i / 38, hand = V(0.6 * Math.sin(a), -0.3 + 0.6 * Math.sin(a * 1.7), -0.6 + 0.2 * Math.cos(a)), dir = V(0.4 * Math.sin(a), 1, -0.3).sub(C.position).normalize(), normal = V(0.3, 0, 1).sub(C.position); F.set({ hand, q: Figures.turnOf(dir, normal) }, V(0.62 * hs0, -0.95, -0.16), 50 + i / 60, V(0.4 * hs0, -0.7, -0.12), V(0.8 * hs0, -0.6, 0.1).sub(C.position));
+        const D = H.d, L = H.side, k = D.rest[L], h = new THREE.Vector3(0, 0.05, 0).applyQuaternion(H.racket.racket.quaternion).add(hand), wrist = new THREE.Vector3().copy(D.P[D.id[L + 'hand']]).applyMatrix4(H.bones[D.id[L + 'hand']].matrixWorld); n++; grip = Math.max(grip, h.distanceTo(new THREE.Vector3().copy(k.palm).applyQuaternion(H.q[D.id[L + 'hand']]).add(wrist))); if (i % 6 === 0) deep = Math.max(deep, H.depth(L)); if (H.bones.concat(H.racket.bones).some(b => !b.matrixWorld.elements.every(Number.isFinite))) bad++; }
+      F.show(false); seen.push(F.g.m.visible, H.m.visible, H.racket.m.visible); G.use(Gfx.LEVELS.simple); F.show(true); seen.push(F.g.m.visible, H.m.visible, H.racket.m.visible); G.use(Gfx.LEVELS[Gfx.FIRST]); A.cfg.eye = eye0; W.render(); return { seen, deep, grip, bad, n, side: H.side === (hs0 < 0 ? 'L' : 'R') };
+    });
+    assert.deepEqual(r.seen, [0, 1, 1, 0, 0, 0, 1, 0, 0].map(Boolean)); assert.ok(r.side, 'the arm is on the wrong side'); assert.equal(r.bad, 0); assert.ok(r.deep < 0.002, `the hand is ${r.deep} m inside the racket head`); assert.ok(r.grip < 0.06, `the hand is ${r.grip} m from the handle`);
+    return `${r.n} poses, hand up to ${(r.grip * 1000).toFixed(0)} mm from the handle centre`;
   });
   await step('keeps the ground level at the court edge and hides the floodlights from above', async () => {
     const r = await p.evaluate(() => {
