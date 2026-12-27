@@ -1,11 +1,11 @@
-/* Карта навыков: корт в перспективе, упражнения стоят там, где они нужны в игре. */
+/* Skill map: the court in perspective; the drills stand where the game needs them. */
 (function (root) {
   'use strict';
   const W = 1000, H = 760, ZONE = { serve: [0.2, 8.2], double: [3.7, 8.2], net: [2.6, 1.3], over: [2.6, 4.75], pair: [-2.6, 3.1] }, R = 0.95, ORDER = ['serve', 'double', 'net', 'over', 'pair'];
-  // Камера за задним стеклом, чуть выше его края.
+  // A camera behind the back glass, slightly above its edge.
   const EYE = { y: 19, z: 20, c: Math.cos(0.92), s: Math.sin(0.92) };
   function raw(x, y, z) { const dy = y - EYE.y, dz = EYE.z - z, d = dz * EYE.c - dy * EYE.s; return [x / d, -(dy * EYE.c + dz * EYE.s) / d]; }
-  // Вписываем корт со стёклами в рамку.
+  // Fit the court with its glass into the frame.
   const box = [[-5, 3, 10], [5, 3, 10], [5, 0, 10], [-5, 0.92, 0], [5, 3, 6]].map(p => raw(...p)), min = i => Math.min(...box.map(p => p[i])), max = i => Math.max(...box.map(p => p[i])), K = Math.min((W - 20) / (max(0) - min(0)), (H - 20) / (max(1) - min(1)));
   function proj(x, y, z) { const p = raw(x, y, z); return [W / 2 + p[0] * K, H / 2 + (p[1] - (min(1) + max(1)) / 2) * K]; }
   const path = (a, close) => 'M' + a.map(p => proj(...p).map(v => v.toFixed(1)).join(' ')).join('L') + (close ? 'Z' : '');
@@ -13,7 +13,7 @@
   function avg(k) { return k && k.last && k.last.length ? Math.round(k.last.reduce((a, b) => a + b, 0) / k.last.length) : null; }
   const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  // Что делать дальше: сначала то, что ещё не пробовал, затем самое слабое.
+  // What to do next: first what the user has not tried, then the weakest.
   function advise(cfg) {
     const fresh = ORDER.find(d => !cfg.stats[d]); if (fresh) return { d: fresh, first: !Object.keys(cfg.stats).length, fresh: true };
     const d = ORDER.slice().sort((a, b) => avg(cfg.stats[a]) - avg(cfg.stats[b]))[0]; return { d, v: avg(cfg.stats[d]) };
@@ -29,8 +29,8 @@
     const best = a.d;
     const zone = d => { const [x, z] = ZONE[d], a = proj(x * sx - R, 0, z), b = proj(x * sx + R, 0, z), t = proj(x * sx, 0, z - R)[1], u = proj(x * sx, 0, z + R)[1], v = avg(cfg.stats[d]), pc = (n, of) => (n / of * 100).toFixed(2) + '%'; return `<button class="zone${d === best && v === null ? ' now' : ''}" data-play="${d}" style="left:${pc(a[0], W)};width:${pc(b[0] - a[0], W)};top:${pc(t, H)};height:${pc(u - t, H)}">${v === null ? d === best ? root.Icons.play : '' : `<b>${v}</b>`}<span>${$t(N[d].name)}${v === null ? `<small>${$t('не начато')}</small>` : ''}</span></button>`; };
     const now = new Date(), week = Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setDate(now.getDate() - 6 + i); return { n: Number((cfg.days || {})[key(d)]) || 0, t: [$t('вс'), $t('пн'), $t('вт'), $t('ср'), $t('чт'), $t('пт'), $t('сб')][d.getDay()] }; }), top = Math.max(20, ...week.map(w => w.n)), sum = week.reduce((s, w) => s + w.n, 0);
-    box.innerHTML = `<div class="next in"><h1><small>${a.first ? $t('Начни отсюда') : a.fresh ? $t('Ещё не пробовал') : $t('Сейчас полезнее всего')}</small>${$t(N[a.d].name)}</h1><p>${a.v === undefined ? $t(WHY[a.d]) : a.v >= 85 ? $t('Средний балл {n}, и это твоё самое слабое место. Пора играть «Вживую».', { n: a.v }) : `${$t('Средний балл {n}, ниже остальных.', { n: a.v })} ${$t(WHY[a.d])}`}</p><div class="acts"><button class="main" data-play="${a.d}">${$t('На корт')}</button><button class="link" data-learn="${TOPIC[a.d]}">${$t('Сначала теория')}</button></div>
-      <div class="field level"><span id="l-level">${$t('Уровень')}</span><div class="seg" role="group" aria-labelledby="l-level"><button data-level="easy">${$t('Лёгкий')}</button><button data-level="hard">${$t('Тяжёлый')}</button></div><span class="what" role="status"></span></div></div>
+    box.innerHTML = `<div class="next in"><h1><small>${a.first ? $t('Начни отсюда') : a.fresh ? $t('Ещё не пробовал') : $t('Сейчас полезнее всего')}</small>${$t(N[a.d].name)}</h1><p>${a.v === undefined ? $t(WHY[a.d]) : a.v >= 85 ? $t('Средний балл {n}, и это твоё самое слабое место. Пора поднять уровень.', { n: a.v }) : `${$t('Средний балл {n}, ниже остальных.', { n: a.v })} ${$t(WHY[a.d])}`}</p><div class="acts"><button class="main" data-play="${a.d}">${$t('На корт')}</button><button class="link" data-learn="${TOPIC[a.d]}">${$t('Сначала теория')}</button></div>
+      <div class="field level"><span id="l-level">${$t('Уровень')}</span><div class="seg" role="group" aria-labelledby="l-level">${root.Levels.ORDER.map(k => `<button data-level="${k}">${$t(root.Levels.LEVELS[k].name)}</button>`).join('')}</div><span class="what" role="status"></span></div></div>
       <div class="field3d"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${path([[-5, 0, 10], [5, 0, 10], [5, 0, -1.600], [-5, 0, -1.600]], 1)}" fill="var(--court)" stroke="none"/><g stroke="#fff" stroke-width="5" stroke-linecap="butt">${line([[-5, 0, 6.950], [5, 0, 6.950]])}${line([[0, 0, 0], [0, 0, 7.150]])}</g><path d="${mesh}" stroke="#fff" stroke-opacity=".38" stroke-width="1.500"/><path d="${path([[-5, 0.920, 0], [5, 0.920, 0]])}" stroke="#fff" stroke-width="7"/>${ORDER.map(ring).join('')}<g fill="var(--glass)" fill-opacity=".08" stroke="var(--glass)" stroke-width="3" stroke-linejoin="miter">${wall.map(w => `<path d="${path(w, 1)}"/>`).join('')}</g><path d="${[-3, -1, 1, 3].map(x => path([[x, 0, 10], [x, 3, 10]])).join('')}" stroke="var(--glass)" stroke-opacity=".6" stroke-width="2"/></svg>${ORDER.map(zone).join('')}</div>
       <div class="log"><div><h2>${sum ? $t('За неделю {x}', { x: sum + ' ' + $n(sum, 'розыгрыш|розыгрыша|розыгрышей') }) : $t('Здесь появится твоя неделя')}</h2><div class="week">${week.map((w, i) => `<div class="${i === 6 ? 'today' : ''}"><i style="--h:${Math.round(w.n / top * 100)}%" title="${w.n}"></i>${w.t}</div>`).join('')}</div></div>
       <div><h2>${$t('Теория')}</h2><p class="big">${begun ? $t('{n} из {m}', { n: begun, m: root.Topics.TOPICS.length }) : `${root.Topics.TOPICS.length} ${$n(root.Topics.TOPICS.length, 'тема|темы|тем')}`}</p><button class="link" data-view="theory">${begun ? `${$n(begun, 'тема начата|темы начаты|тем начато')}, ${$t('продолжить')}` : $t('открыть первую')}</button></div>
@@ -38,7 +38,7 @@
       <div><h2>${$t('На слух')}</h2><p class="big">${heard ? $t('{n} из {m}', { n: heard, m: root.EarsCore.ORDER.length }) : `${root.EarsCore.ORDER.length} ${$n(root.EarsCore.ORDER.length, 'упражнение|упражнения|упражнений')}`}</p><button class="link" data-view="ears">${heard ? $t('продолжить') : $t('закрыть глаза и слушать')}</button></div></div>`;
     level(box, cfg);
   }
-  // Переключатель меняется на месте: экран не мигает и фокус не теряется.
-  function level(box, cfg) { const hard = cfg.level === 'hard', w = box.querySelector('.level .what'); if (!w) return; box.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.level === 'hard') === hard)); w.textContent = hard ? $t('Траектория скрыта, читай мяч сам') : $t('Пунктир показывает, куда летит мяч'); }
+  // The switch changes in place: the screen does not blink and the focus stays.
+  function level(box, cfg) { const L = root.Levels, w = box.querySelector('.level .what'), p = L.of(cfg.level, cfg.own); if (!w) return; box.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', b.dataset.level === cfg.level)); w.textContent = `${$t(L.AIDS[p.aid].text)} ${$t(L.MODES[p.mode].text)}`; }
   root.Home = { render, level, avg, advise, key, TOPIC };
 })(self);

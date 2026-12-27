@@ -12,7 +12,8 @@ Second Glass is a padel trainer for your browser. It trains decisions: where to 
 ## Functions
 - **Five drills on a 3D court:** return of serve, two glass walls, net play, overhead shots and play with a partner.
 - **Theory:** 11 topics with animated diagrams and 51 quiz questions.
-- **Three tempos and two levels.** In the easy level, you can see the path of the ball.
+- **Five levels and a custom level.** The easy level shows the path of the ball and waits for you. The realistic level gives no hints and uses the real speed.
+- **A tour for new users.** You play one real rally, and you can stop the tour at any time.
 - **A review after each rally.** Physics calculates the correct answer.
 - **Settings for left-handed and right-handed players,** and for each opponent.
 - **Four locations,** by day and by night, with three levels of graphics quality.
