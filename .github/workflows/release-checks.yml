@@ -69,7 +69,7 @@ jobs:
             elif [ "$(call "$api/user/tokens/verify")" != 200 ] && [ "$(call "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")" != 200 ]; then
               echo "::error title=Incorrect token::Cloudflare does not accept CLOUDFLARE_API_TOKEN. Make a new token and save it again."
             elif [ "$(call "$api/accounts?per_page=50")" = 200 ] && ! jq -e 'any(.result[]; .id == env.CLOUDFLARE_ACCOUNT_ID)' "$RUNNER_TEMP/answer.json" > /dev/null; then
-              echo "::error title=Different account::The token is correct, but it has no access to the account in CLOUDFLARE_ACCOUNT_ID. Compare the account ID and the account of the token."
+              echo "::error title=Different account::The token is correct and shows $(jq '.result | length' "$RUNNER_TEMP/answer.json") accounts, but not the account in CLOUDFLARE_ACCOUNT_ID. Compare the account ID and the account of the token."
             else
               echo "::error title=No permission::The token is correct. It must have the permission Account, Cloudflare Pages, Edit."
             fi
