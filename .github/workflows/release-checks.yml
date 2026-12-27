@@ -1,0 +1,33 @@
+# Checks the release branch and reports the result to its pull request. prepare-release.yml starts it. Refer to docs/ci.md.
+# It runs on the release branch itself. Thus it needs no input, and its cache is separate from the cache of main.
+name: Release checks
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    if: startsWith(github.ref, 'refs/heads/release/v')
+    uses: ./.github/workflows/checks.yml
+
+  # GitHub does not start ci.yml for a pull request from GITHUB_TOKEN until a person approves it.
+  # The jobs of a workflow_dispatch run do not count for the branch rules, but a commit status does.
+  status:
+    name: Report the result
+    needs: checks
+    if: always() && startsWith(github.ref, 'refs/heads/release/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - run: |
+          if [ "$RESULT" = success ]; then state=success; else state=failure; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" --silent -f state="$state" -f context='Checks passed' -f description="The checks of the release branch: $RESULT" -f target_url="$RUN"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.checks.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

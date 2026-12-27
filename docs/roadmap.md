@@ -18,6 +18,7 @@ The levels, the hints about the ball, the target parts and the tour are complete
 - The sounds, by ear. This includes the new schedule and the mixer.
 - The sound by ear in Safari and on a phone. The automatic test in WebKit passes.
 - The translations. A native speaker did not read them.
+- The release pipeline on GitHub. We did tests of its script and its commands, but there is no release yet.
 
 ## Ideas without a decision
 - Move the progress between localhost and the artifact. The browser keeps separate scores for each address.
