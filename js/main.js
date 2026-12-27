@@ -6,12 +6,12 @@
   const cfg = { hand: 'left', side: 'right', foeL: 'right', foeR: 'right', spin: 'mix', level: 'easy', place: 'club', night: false, courts: true, hear: 'court', ears: {}, sound: true, mode: 'pause', drill: 'serve', variant: { serve: 'mix', double: 'mix' }, stats: {}, slot: 0, days: {}, sets: {}, view: 'home' };
   try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) { Object.assign(cfg, o); if (o.ui !== 2) cfg.view = 'home'; } } catch (e) { /* storage can be blocked */ }
   cfg.gfx = Gfx.read(cfg.gfx); cfg.ui = 2; delete cfg.hint; const SET = 10;
-  // The easy level shows the ball path and the hard level does not. Sets of the two levels are compared separately; older sets were played without the path.
-  // The level can change in the middle of a set: the set is easy if the path was visible at least once.
-  const easy = () => cfg.level !== 'hard';
+  // The level gives the hint about the ball and the tempo, see levels.js. cfg.mode is the tempo of the next rally; the rally in progress keeps its own in S.mode, because its pauses are already planned.
+  { const v = Levels.read(cfg); cfg.level = v.level; cfg.own = v.own; cfg.mode = Levels.of(cfg.level, cfg.own).mode; }
+  const aid = () => Levels.of(cfg.level, cfg.own).aid, played = () => ({ aid: aid(), mode: S.mode });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* not critical */ } };
 
-  const MODES = { pause: { name: 'С паузой', rate: 0.75 }, slow: { name: 'Замедленно', rate: 0.4 }, real: { name: 'Вживую', rate: 1 } };
+  const { MODES, LEVELS, AIDS } = Levels;
   const PHASE_BTN = [['air', 'С лёта'], ['floor', 'После пола'], ['glass1', 'После стекла'], ['glass2', 'После двух']];
   const INTRO = {
     serve: 'Соперник подаёт в твой квадрат. Следи за ракеткой: какое у мяча вращение и дойдёт ли он до бокового стекла?',
@@ -61,7 +61,7 @@
   function newRally(seed, variant) {
     if (!world) return; if (set.d !== cfg.drill || set.list.length >= SET) set = { d: cfg.drill, list: [] };
     const o = wish(variant), got = seed === undefined && ahead && ahead.k === named(o) ? ahead.b : build(seed, o), { r, long, pre } = got; if (got === (ahead && ahead.b)) ahead = null;
-    S = { r, long, pre, st: 'ready', t: -pre.T - pre.lead, segs: [{ from: r.home, to: r.home, t0: -9, end: -9, at: () => ({ x: r.home.x, z: r.home.z, v: 0, dx: 0, dz: 0 }) }], stand: { ...r.home }, spots: got.spots, tracks: {}, spot: null, target: { x: -2.4 * r.sx, z: -8.3 }, slot: cfg.slot || 0, by: null, paSegs: [], phase: null, contact: null, our: null, sounded: -9, swings: [], hits: [] };
+    S = { r, long, pre, mode: cfg.mode, st: 'ready', t: -pre.T - pre.lead, segs: [{ from: r.home, to: r.home, t0: -9, end: -9, at: () => ({ x: r.home.x, z: r.home.z, v: 0, dx: 0, dz: 0 }) }], stand: { ...r.home }, spots: got.spots, tracks: {}, spot: null, target: { x: -2.4 * r.sx, z: -8.3 }, slot: cfg.slot || 0, by: null, paSegs: [], phase: null, contact: null, our: null, sounded: -9, swings: [], hits: [] };
     fig.o1.hs = r.foes[0]; fig.o2.hs = r.foes[1];
     S.first = r.tr.events[0].t; S.miss = r.tr.dur; prepare();
     cam.yaw = Math.PI; cam.pitch = -0.27; $('stage').dataset.side = cfg.side; cam.ox = cam.oy = 0; head.reset();
@@ -75,7 +75,7 @@
 
   function sendPartner(to, t0) { const n = partnerAt(t0); S.paSegs = S.paSegs.filter(s => s.t0 < t0); S.paSegs.push(Drills.makePath({ x: n.x, z: n.z }, to, t0, (n.v || 0) * 0.4)); }
   const airSet = r => r.lob ? 'over' : r.back ? 'net' : 'ground';
-  const setNow = () => S.st === 'freezeB' || cfg.mode === 'pause' && S.plan ? Drills.setFor(S.plan) : S.t < S.first ? airSet(S.r) : 'ground';
+  const setNow = () => S.st === 'freezeB' || S.mode === 'pause' && S.plan ? Drills.setFor(S.plan) : S.t < S.first ? airSet(S.r) : 'ground';
   // Until the user picks a target, it follows the shot.
   const AIM = { lob: [-2.4, -8.3], low: [-2.4, -4.6], drive: [-2, -7], deep: [-2.4, -8], short: [-3.6, -3.2], punch: [-2, -7], bandeja: [-2.4, -7.8], vibora: [-3.6, -7.4], smash: [0, -6] };
   function autoAim() { if (S.aimed) return; const a = AIM[Drills.SETS[setNow()][S.slot]]; S.target = { x: a[0] * S.r.sx, z: a[1] }; }
@@ -189,7 +189,7 @@
   function think() { if (!S.think) return; const t = performance.now(); while (performance.now() - t < 2) { const n = S.think.next(); if (n.done || n.value) { S.think = null; return; } } }
   // now: the time of the frame start; S.t belongs to it, and the sound counts from it
   function step(dt, now) {
-    if (!S) return; if (S.st === 'out') think(); const pause = cfg.mode === 'pause';
+    if (!S) return; if (S.st === 'out') think(); const pause = S.mode === 'pause';
     if (S.st === 'fly' || S.st === 'pre' || S.st === 'out') {
       S.t += dt * rate();
       if (S.st === 'pre' && S.t >= 0) { S.st = 'fly'; panel(); }
@@ -207,7 +207,7 @@
     }
     hear(now);
   }
-  const rate = () => over() ? 0.7 : MODES[cfg.mode].rate;
+  const rate = () => over() ? 0.7 : MODES[S.mode].rate;
   // Contacts in order: the scene and the sound read them. f: a hit that is about to happen.
   const events = f => { const x = f || S; return SoundEvents.timeline({ seed: S.r.seed, pre: S.pre, from: S.r.from, v: S.r.v, spin: S.r.spin, long: S.long, foeShot: S.r.serve ? 'serve' : S.r.lob ? 'lob' : S.r.back ? 'defence' : 'drive', contact: x.contact, our: x.our, by: x.by, shot: x.shot, reply: S.reply }); };
   function allEvents() { if (!S.evs || S.evs.our !== S.our) { S.evs = events(); S.evs.our = S.our; } return S.evs; }
@@ -223,7 +223,7 @@
   }
   // Until what time the future is decided: sounds are not prepared beyond a pause or beyond the user's own hit.
   function known() {
-    if (over() || S.st === 'out') return S.end; let u = S.miss + 0.35; if (cfg.mode === 'pause' && !S.asked) u = Math.min(u, S.r.read);
+    if (over() || S.st === 'out') return S.end; let u = S.miss + 0.35; if (S.mode === 'pause' && !S.asked) u = Math.min(u, S.r.read);
     if (S.plan && !S.committed) u = Math.min(u, S.freezeAt); const c = S.committed ? S.plan : S.paPlan; return c ? Math.min(u, c.t) : u;
   }
   /* Movement sounds of all four players: steps from the tracks that move the figures, breaths on hits, the ball near the head, breathing. Computed again only when somebody's plan changes. */
@@ -243,7 +243,7 @@
     const r = S.r; if (!S.contact) S.end = S.miss + 0.35;
     const path = S.contact ? { t0: r.read, end: endBefore(S.contact.t), at: meAt } : livePath();
     if (S.contact) { const segs = S.segs; path.at = t => { const c = S.contact.t; if (t <= c) return meAt(t); let q = segs[0]; for (const s of segs) if (s.t0 <= c) q = s; return q.at(t); }; }
-    S.told = () => Coach.review({ ral: r, stand: S.stand, contact: S.contact, phase: S.contact ? S.phase : cfg.mode === 'pause' ? S.phase : null, path, by: S.by === 'pa' || S.phase === 'pa' && !S.contact ? 'pa' : 'me', paHit: S.by === 'pa' ? S.contact : null, spots: S.spots, meAt: meAt(S.contact ? S.contact.t : S.miss), shotId: S.shot, target: S.target, our: S.our, illegal: S.illegal, whiff: S.whiff }); S.rev = S.told();
+    S.told = () => Coach.review({ ral: r, stand: S.stand, contact: S.contact, phase: S.contact ? S.phase : S.mode === 'pause' ? S.phase : null, path, by: S.by === 'pa' || S.phase === 'pa' && !S.contact ? 'pa' : 'me', paHit: S.by === 'pa' ? S.contact : null, spots: S.spots, meAt: meAt(S.contact ? S.contact.t : S.miss), shotId: S.shot, target: S.target, our: S.our, illegal: S.illegal, whiff: S.whiff }); S.rev = S.told();
     if (!S.again) count(S.rev);
     if (S.rev.total >= 80) Sound.play('good');
     S.st = 'review'; S.t = -0.35; S.playing = true; cam.orbit = 0; cam.lift = 0; panel(); prepare();
@@ -252,8 +252,8 @@
     const k = cfg.stats[cfg.drill] = cfg.stats[cfg.drill] || { n: 0, sum: 0, last: [] }, d = Home.key(new Date()); k.n++; k.sum += v.total; k.last = k.last.concat(v.total).slice(-10);
     cfg.days[d] = (cfg.days[d] || 0) + 1; for (const x of Object.keys(cfg.days).sort().slice(0, -60)) delete cfg.days[x];
     set.list.push({ v: v.total, rows: v.rows.map(r => [r.name, r.v]) });
-    if (easy() || S.eased) set.easy = true;
-    if (set.list.length === SET) { const q = cfg.drill + (set.easy ? ':easy' : ''), a = cfg.sets[q] = cfg.sets[q] || []; set.prev = a[a.length - 1]; set.avg = Math.round(set.list.reduce((s, x) => s + x.v, 0) / SET); a.push(set.avg); cfg.sets[q] = a.slice(-20); }
+    if (S.had) set.had = set.had ? Levels.easier(set.had, S.had) : S.had;
+    if (set.list.length === SET) { const q = cfg.drill + Levels.tag(set.had || played()), a = cfg.sets[q] = cfg.sets[q] || []; set.prev = a[a.length - 1]; set.avg = Math.round(set.list.reduce((s, x) => s + x.v, 0) / SET); a.push(set.avg); cfg.sets[q] = a.slice(-20); }
     save();
   }
   const endBefore = t => { let e = 0; for (const s of S.segs) if (s.t0 <= t) e = s.end; return e; };
@@ -278,7 +278,7 @@
     const dx = g.x - p.x, dz = g.z - p.z, h = Math.hypot(dx, dz), off = h < 0.45 ? 0 : wrap(Math.atan2(dx, dz) - Math.PI), e = Math.atan2(g.y - p.y, Math.max(0.55, h)), free = back ? 0.6 : 0.42;
     const ty = Math.PI + Math.sign(off) * Math.max(0, Math.min(Math.abs(off), 2.4) - free) * (back ? 0.35 : 1), base = back ? -0.26 : -0.27, low = back ? 0.5 : 0.24, up = back ? 0.5 : 0.46, eb = b.z > p.z - 6 ? Math.atan2(b.y - p.y, Math.max(0.55, Math.hypot(b.x - p.x, b.z - p.z))) - (back ? 0.7 : 0.48) : -9, tp = Math.max(eb, e > base + up ? e - up : e < base - low ? e + low : base);   // the decision panel takes the space at the bottom
     if (live || S.st === 'ready' || !cam.ox && !cam.oy) {     // in a pause the camera turns by itself until you look around
-      const k = 1 - Math.exp(-dt * MODES[cfg.mode].rate * 8), lim = 7 * dt * MODES[cfg.mode].rate, d = wrap(ty - cam.yaw) * k; cam.yaw += Math.max(-lim, Math.min(lim, d)); cam.pitch += (Math.max(-0.85, Math.min(back ? 0.35 : 1.2, tp)) - cam.pitch) * k;
+      const k = 1 - Math.exp(-dt * MODES[S.mode].rate * 8), lim = 7 * dt * MODES[S.mode].rate, d = wrap(ty - cam.yaw) * k; cam.yaw += Math.max(-lim, Math.min(lim, d)); cam.pitch += (Math.max(-0.85, Math.min(back ? 0.35 : 1.2, tp)) - cam.pitch) * k;
       if (live || S.st === 'ready') { cam.ox *= 0.9; cam.oy *= 0.9; if (Math.abs(cam.ox) + Math.abs(cam.oy) < 1e-3) cam.ox = cam.oy = 0; }
     }
     const y = cam.yaw + cam.ox, q = Math.max(-1.3, Math.min(1.3, cam.pitch + cam.oy)); if (back) head.reset(); else { const o = head.move(dt, m, cam.yaw, cam.pitch, S.t); p.x += o.x; p.y += o.y; p.z += o.z; } if (back) { p.x -= Math.sin(y) * 2.9; p.z -= Math.cos(y) * 2.9; p.y = 2.35; }
@@ -290,7 +290,7 @@
     const on = !over() && cfg.eye !== 'back'; fp.show(on); if (!on) return;
     const c = world.cam; c.updateMatrixWorld(); const e = c.matrixWorld.elements, R = V(e[0], e[1], e[2]), U = V(e[4], e[5], e[6]), F = V(-e[8], -e[9], -e[10]), hs = fp.hs, at = (r, u, f) => c.position.clone().addScaledVector(R, r).addScaledVector(U, u).addScaledVector(F, f), d = (r, u, f) => V(0, 0, 0).addScaledVector(R, r).addScaledVector(U, u).addScaledVector(F, f);
     const bob = Math.sin(S.t * 2.4) * 0.006 + Math.abs(head.step) * 0.5 + head.ly, sway = head.lx + head.step, wide = Math.tan(c.fov * Math.PI / 360) / 0.754, ready = { hand: at(hs * 0.72 * Math.min(1.1, c.aspect / 1.25) + sway, -0.64 + bob, 0.84 / wide), dir: d(-hs * 0.5, 0.72, 0.42), normal: d(hs * 0.75, 0.1, -0.7) };
-    let ps = ready, fr = null; const k = mine() || (S.committed || cfg.mode === 'pause' ? S.plan : null) || (S.whiffT ? { t: S.whiffT + 0.12, ghost: true } : S.guess);
+    let ps = ready, fr = null; const k = mine() || (S.committed || S.mode === 'pause' ? S.plan : null) || (S.whiffT ? { t: S.whiffT + 0.12, ghost: true } : S.guess);
     if (k) {
       const SHOT = mine() ? S.shot : k.ghost ? 'low' : Drills.SETS[Drills.setFor(k)][S.slot], sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, aim = V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
       const up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : SHOT === 'smash' ? -0.35 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
@@ -325,13 +325,24 @@
   function draw(dt) {
     camera(dt); const rev = over(), t = S.t, ball = ballAt(t); people(t, rev); firstPerson();
     world.drawBall(ballAt, t, allEvents(), rev ? 0.02 : 0.011);
-    const choose = S.st === 'freezeA' || cfg.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre'), aim = S.st === 'freezeB' || choose && cfg.mode !== 'pause', tgt = aim || rev && S.contact ? S.target : null, hov = hover && hover.z < 0 && aim ? hover : null, me = here('me', t);
+    const choose = S.st === 'freezeA' || S.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre'), aim = S.st === 'freezeB' || choose && S.mode !== 'pause', tgt = aim || rev && S.contact ? S.target : null, hov = hover && hover.z < 0 && aim ? hover : null, me = here('me', t);
     world.put(world.stand, rev ? S.stand : null); world.showSpots(spotsOn() ? S.spots : rev ? S.spots.map((p, i) => i === S.spot ? null : p) : null, S.spot); world.put(world.ideal, rev ? S.rev.ideal : null);
     world.put(world.target, tgt); world.put(world.reach, rev || S.st === 'out' ? null : me); world.put(world.hover, hov);
-    const hint = easy() && !rev && t >= 0 && S.st !== 'out'; if (hint) S.eased = true; const pk = `${rev}${hint}${!!S.our}`;
+    const fly = !rev && t >= 0 && S.st !== 'out', hint = fly && aid() === 'path'; if (fly || !S.had) S.had = S.had ? Levels.easier(S.had, played()) : played(); reading(fly && aid() !== 'none', t); const pk = `${rev}${hint}${!!S.our}`;
     if (S.pathKey !== pk) { S.pathKey = pk; world.setPath(world.path1, rev || hint ? S.long : null, 0, rev ? (S.contact ? S.contact.t : S.miss) : S.miss); world.setPath(world.path2, rev && S.our ? S.our.tr : null, 0, S.our ? (S.our.result.hit ? S.our.result.hit.t : S.end - S.contact.t) : 0); mapLines(rev, hint); world.setBounces(touches(rev, hint)); } world.passed(world.path1, t); if (S.our) world.passed(world.path2, t - S.contact.t);
-    map.draw({ me, partner: here('pa', t), opps: [here('o1', t), here('o2', t)], spots: spotsOn() || rev ? S.spots : null, spot: S.spot, ideal: rev ? S.rev.ideal : null, target: tgt, hover: hov, lines: S.lines, dots: rev ? [S.contact && S.contact.ball].filter(Boolean) : [], ball: rev ? ball : null });
-    const pickable = aim || spotsOn(), zk = `${S.st === 'freezeA'}${aim && cfg.mode === 'pause'}${pickable}`; if (S.zoneKey !== zk) { S.zoneKey = zk; map.zones(S.st === 'freezeA', aim && cfg.mode === 'pause'); $('map').classList.toggle('idle', !pickable); view.classList.toggle('aim', pickable); } world.render();
+    map.draw({ me, partner: here('pa', t), opps: [here('o1', t), here('o2', t)], spots: spotsOn() || rev ? S.spots : null, spot: S.spot, ideal: rev ? S.rev.ideal : null, target: tgt, hover: hov, lines: S.lines, dots: rev ? [S.contact && S.contact.ball].filter(Boolean) : [], ball: rev || S.read ? ball : null, arrow: S.read && !hint ? S.read : null });
+    const pickable = aim || spotsOn(), zk = `${S.st === 'freezeA'}${aim && S.mode === 'pause'}${pickable}`; if (S.zoneKey !== zk) { S.zoneKey = zk; map.zones(S.st === 'freezeA', aim && S.mode === 'pause'); $('map').classList.toggle('idle', !pickable); view.classList.toggle('aim', pickable); } world.render();
+  }
+  /* Speed and spin near the ball. The numbers change six times a second: a person cannot read them faster. */
+  const chip = $('ball'); let chipAt = 0;
+  function reading(on, t) {
+    const q = S.read = on ? Flight.at(S.long, S.r.spin, t) : null; world.setHint(q, S.t, aid() === 'dir'); const p = q && world.project(world.ball.position); chip.hidden = !p; if (!p) return;
+    const now = performance.now(), key = `${q.kind}|${S.st}|${I18n.lang}`; if (now - chipAt > 160 || chip.dataset.k !== key) {
+      chipAt = now; chip.dataset.k = key; const h = `<b>${$t('{n} км/ч', { n: Math.round(q.kmh) })}</b><span>${$t(Flight.NAME[q.kind])}${q.kind === 'flat' ? '' : ', ' + $t('{n} об/с', { n: Math.round(q.rps) })}</span>`; if (chip.innerHTML !== h) { chip.innerHTML = h; chip.w = chip.offsetWidth; chip.h = chip.offsetHeight; }
+    }
+    // The label is on the outer side of the ball, inside the frame and above the decision.
+    const [w, h] = world.box, x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, right = x < w * 0.5 ? x + 34 + chip.w < w : x - 34 - chip.w < 12, low = S.dock || (S.dock = $('dock').childElementCount ? h - $('dock').offsetHeight - 36 : h - 12);
+    chip.style.transform = `translate(${Math.round(Drills.clamp(right ? x + 34 : x - 34 - chip.w, 12, w - chip.w - 12))}px,${Math.round(Drills.clamp(y - chip.h - 14, 12, low - chip.h))}px)`;
   }
   // Contact points on the visible lines: yellow for the opponent's ball, white for our shot.
   function touches(rev, hint) {
@@ -348,13 +359,13 @@
   /* ---------- Input ---------- */
   function pick(p) {
     if (!S) return; Sound.boot();
-    const live = cfg.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre');
+    const live = S.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre');
     if (p.z > 0.4) { let k = -1, m = 1.5; S.spots.forEach((s, i) => { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < m) { m = d; k = i; } }); if (k >= 0) chooseSpot(k); }
     else if (p.z < -0.4 && (S.st === 'freezeB' || live && !S.committed)) { S.aimed = true; S.target = { x: Drills.clamp(p.x, -4.7, 4.7), z: Drills.clamp(p.z, -9.6, -0.8) }; }
   }
   const map = new CourtMap($('map'), { k: 1.6, ghost: true, pick, hover: p => { hover = p; } });
-  function start() { if (!S) return; Sound.boot(); S.st = 'pre'; panel(); }
-  function main() { if (!S) return; Sound.boot(); if (S.st === 'ready') start(); else if (S.st === 'review' && set.list.length >= SET && !set.seen) { set.seen = true; S.st = 'summary'; S.playing = false; panel(); } else if (over()) { newRally(); start(); } else if (S.st === 'freezeB') confirmShot(); else if (cfg.mode !== 'pause') swing(); }
+  function start() { if (!S) return; Sound.boot(); S.mode = cfg.mode; S.st = 'pre'; panel(); }
+  function main() { if (!S) return; Sound.boot(); if (S.st === 'ready') start(); else if (S.st === 'review' && set.list.length >= SET && !set.seen) { set.seen = true; S.st = 'summary'; S.playing = false; panel(); } else if (over()) { newRally(); start(); } else if (S.st === 'freezeB') confirmShot(); else if (S.mode !== 'pause') swing(); }
   function again() { const seed = S.r.seed, v = S.r.variant; const full = set; newRally(seed, cfg.variant[cfg.drill] === 'mix' ? 'mix' : v); set = full; S.again = true; start(); }
   function setShot(n) { S.slot = cfg.slot = +n; save(); if (!over() && S.st !== 'out') autoAim(); document.querySelectorAll('[data-shot]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shot === S.slot)); }
   addEventListener('keydown', e => {
@@ -364,13 +375,13 @@
     if (own && (act || /select|input/i.test(own.tagName) && e.code !== 'Escape')) return;      // a control has the focus, so the key belongs to it
     if (act) { e.preventDefault(); if (!e.repeat) main(); }
     else if (e.code === 'Escape' && S.st !== 'ready') setup();
-    else if (/^(Digit|Numpad)[1-5]$/.test(e.code)) { const n = +e.code.slice(-1) - 1; if (S.st === 'freezeA' && S.spot === null || S.st === 'fly' && cfg.mode !== 'pause') chooseSpot(n); else if (S.st === 'freezeA') { if (n < 4) choosePhase(PHASE_BTN[n][0]); else if (S.r.pair) choosePhase('pa'); } else if (n < 3 && S.st === 'freezeB') setShot(n); }
+    else if (/^(Digit|Numpad)[1-5]$/.test(e.code)) { const n = +e.code.slice(-1) - 1; if (S.st === 'freezeA' && S.spot === null || S.st === 'fly' && S.mode !== 'pause') chooseSpot(n); else if (S.st === 'freezeA') { if (n < 4) choosePhase(PHASE_BTN[n][0]); else if (S.r.pair) choosePhase('pa'); } else if (n < 3 && S.st === 'freezeB') setShot(n); }
     else if (/^Key[QWE]$/.test(e.code) && !over()) setShot('QWE'.indexOf(e.code[3]));
     else if (e.code === 'Backspace' && S.st === 'freezeA') { e.preventDefault(); S.spot = null; panel(); }
     else if (e.code === 'KeyV') flipEye(); else if (e.code === 'KeyL') { if (!e.repeat) flipLevel(); } else if (e.code === 'KeyN') { if (!e.repeat) flipNight(); }
     else if (e.code === 'KeyR' && S.st === 'review') again();
   });
-  const spotsOn = () => S.st === 'freezeA' || cfg.mode !== 'pause' && S.st === 'fly' && !S.committed;
+  const spotsOn = () => S.st === 'freezeA' || S.mode !== 'pause' && S.st === 'fly' && !S.committed;
   function chooseSpot(i) {
     if (!S.spots[i] || !spotsOn()) return; const q = { x: S.spots[i].x, z: S.spots[i].z };
     if (S.st === 'freezeA') { S.spot = i; S.stand = q; panel(); } else if (S.spot !== i) { S.spot = i; moveTo(q, Math.max(S.t, 0.02)); document.querySelectorAll('[data-spot]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.spot === i)); }
@@ -401,19 +412,19 @@
     put('hud', `<b>${$t(Drills.DRILLS[cfg.drill].name)}<span>${S.again ? $t('повтор, без зачёта') : $t('{n} из {m}', { n: Math.min(SET, now < 0 ? n : n + 1), m: SET })}</span></b><div class="set" aria-hidden="true">${Array.from({ length: SET }, (_, i) => { const x = set.list[i]; return x ? `<i class="${tone(x.v / 100)}" style="background:var(--c);height:${4 + Math.round(x.v * 0.22)}px"></i>` : `<i${i === now && !S.again ? ' class="now"' : ''}></i>`; }).join('')}</div>`);
   }
   function startBox() {
-    if (S.st !== 'ready') return put('start', ''); const live = cfg.mode !== 'pause';
+    if (S.st !== 'ready') return put('start', '');
     put('start', `<h1>${$t('Что тренируем')}</h1>` + Object.keys(Drills.DRILLS).map(d => {
       const D = Drills.DRILLS[d], on = d === cfg.drill, v = Home.avg(cfg.stats[d]), vs = D.variants, go = set.list.length && on;
       return `<div class="drill"><button data-d="${d}" aria-expanded="${on}">${$t(D.name)}<span>${v === null ? $t('не начато') : $t('{n} из {m}', { n: v, m: 100 })}</span></button>${on ? `<div><p>${$t(INTRO[d])}</p>
-        <div class="field"><span id="l-mode">${$t('Темп')}</span><div class="seg" role="group" aria-labelledby="l-mode">${Object.keys(MODES).map(m => `<button data-mode="${m}" aria-pressed="${cfg.mode === m}">${$t(MODES[m].name)}</button>`).join('')}</div><span>${live ? $t('Мяч не ждёт: место 1, 2, 3, вид удара Q, W, E, удар пробелом.') : $t('Мяч замирает, пока ты выбираешь место, момент и удар.')}</span></div>
+        <label class="field" for="lvl">${$t('Уровень')}<select id="lvl">${levelOpts()}</select><span>${cfg.mode === 'pause' ? $t('Мяч замирает, пока ты выбираешь место, момент и удар.') : $t('Мяч не ждёт: место 1, 2, 3, вид удара Q, W, E, удар пробелом.')}</span></label>
         <label class="field" for="variant">${$t('Мячи')}<select id="variant"><option value="mix">${$t('Вперемешку')}</option>${Object.keys(vs).map(x => `<option value="${x}"${cfg.variant[d] === x ? ' selected' : ''}>${$t(vs[x].name)}</option>`).join('')}</select></label>${d === 'serve' ? `
         <label class="field" for="spin">${$t('Вращение подачи')}<select id="spin"><option value="mix">${$t('Вперемешку')}</option>${Object.keys(Drills.SPINS).map(x => `<option value="${x}"${cfg.spin === x ? ' selected' : ''}>${$t(Drills.SPINS[x].name)}</option>`).join('')}</select></label>` : ''}
         <button class="main wide" data-go>${go ? $t('Продолжить, {n} из {m}', { n: set.list.length, m: SET }) : $t('Начать подход, {n} мячей', { n: SET })} <kbd>${$t('Пробел')}</kbd></button></div>` : ''}</div>`;
     }).join(''));
   }
   function dock() {
-    const st = S.st, live = cfg.mode !== 'pause', box = $('dock'), was = box.dataset.k; let h = '', cap = '', k = '';
-    if (st === 'freezeA' && S.spot === null) { k = 'a'; h = `<div class="ask"><h2>${S.r.pair ? $t('Чей мяч и куда встанешь?') : $t('Куда встанешь?')}</h2>${pathBar(0)}</div>${easy() && S.r.spinKind ? `<p class="muted spin">${$t('Подача: {x}', { x: Coach.spinName(S.r) })}</p>` : ''}${spotBtns()}`; }
+    S.dock = 0;     const st = S.st, live = S.mode !== 'pause', box = $('dock'), was = box.dataset.k; let h = '', cap = '', k = '';
+    if (st === 'freezeA' && S.spot === null) { k = 'a'; h = `<div class="ask"><h2>${S.r.pair ? $t('Чей мяч и куда встанешь?') : $t('Куда встанешь?')}</h2>${pathBar(0)}</div>${aid() !== 'none' && S.r.spinKind ? `<p class="muted spin">${$t('Подача: {x}', { x: Coach.spinName(S.r) })}</p>` : ''}${spotBtns()}`; }
     else if (st === 'freezeA') { k = 'b'; h = `<div class="ask"><h2>${S.r.pair ? $t('Кто бьёт и когда?') : $t('Когда бьёшь?')}</h2>${pathBar(1)}</div>${phaseBtns()}`; }
     else if (st === 'freezeB') { k = 'c'; autoAim(); cap = $t('Кликни, куда послать мяч'); h = `<div class="ask"><h2>${$t('Каким ударом и куда?')}</h2>${pathBar(2)}</div><div class="row2">${shotBtns()}<button class="main" data-hit>${$t('Бить')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
     else if (live && (st === 'fly' || st === 'pre')) { k = 'live'; autoAim(); cap = $t('Кликни, куда послать мяч'); h = `${st === 'fly' ? spotBtns() : `<div class="pick"><button disabled class="wait">${$t('Жди удара соперника. Здесь появятся три точки.')}</button></div>`}<div class="row2">${shotBtns(true)}<button class="main" data-hit>${$t('Удар##кнопка')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
@@ -435,15 +446,15 @@
   const learn = () => ({ centre: 'centre', mine: 'centre', lobPa: 'switch', cross: 'switch', sideOnly: 'side', first: 'attack' }[S.r.variant] || Home.TOPIC[cfg.drill]);
   function summary() {
     const by = {}; for (const x of set.list) for (const [n, v] of x.rows) (by[n] = by[n] || []).push(v); const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
-    const names = Object.keys(by).sort((a, b) => avg(by[a]) - avg(by[b])), low = names[0], lv = Math.round(avg(by[low]) * 100), d = set.prev === undefined ? null : set.avg - set.prev, best = Math.max(...set.list.map(x => x.v)), next = $t(MODES[cfg.mode].name);
-    const up = set.avg >= 80 && cfg.mode !== 'real', to = cfg.mode === 'pause' ? 'slow' : 'real', FIX = { 'Позиция': $t('Перед следующим подходом посмотри схему: где выходит мяч и где ждёт игрок.'), 'Момент': $t('Чаще пропускай мяч до стекла: после него он медленнее и ближе к сетке.'), 'Удар и цель': $t('Когда неудобно, играй свечу или глубокий мяч. Сильный удар оставь для лёгких мячей.'), 'Чей мяч': $t('Смотри, у кого мяч спереди и под форхендом. Он и бьёт.'), 'Страховка': $t('Двигайся вместе с партнёром: на одной глубине и без дыры в центре.') };
+    const names = Object.keys(by).sort((a, b) => avg(by[a]) - avg(by[b])), low = names[0], lv = Math.round(avg(by[low]) * 100), d = set.prev === undefined ? null : set.avg - set.prev, best = Math.max(...set.list.map(x => x.v)), had = set.had || played(), lvl = Levels.find(had);
+    const to = Levels.next(lvl), up = set.avg >= 80 && to, FIX = { 'Позиция': $t('Перед следующим подходом посмотри схему: где выходит мяч и где ждёт игрок.'), 'Момент': $t('Чаще пропускай мяч до стекла: после него он медленнее и ближе к сетке.'), 'Удар и цель': $t('Когда неудобно, играй свечу или глубокий мяч. Сильный удар оставь для лёгких мячей.'), 'Чей мяч': $t('Смотри, у кого мяч спереди и под форхендом. Он и бьёт.'), 'Страховка': $t('Двигайся вместе с партнёром: на одной глубине и без дыры в центре.') };
     put('info', `<div class="score"><b>${set.avg}</b><h1 style="font-size:33px">${set.avg >= 88 ? $t('Отличный подход') : set.avg >= 72 ? $t('Крепкий подход') : set.avg >= 50 ? $t('Подход есть, растём дальше') : $t('Трудный подход, это нормально')}</h1></div>
-      <p class="muted">${$t(Drills.DRILLS[cfg.drill].name)}, ${next.toLowerCase()}, ${set.easy ? $t('лёгкий уровень') : $t('тяжёлый уровень')}. ${d === null ? $t('Это твой первый результат, от него и считаем.') : d > 0 ? $t('На {n} больше, чем в прошлый раз.', { n: d }) : d < 0 ? $t('Прошлый раз было {n}.', { n: set.prev }) : $t('Ровно как в прошлый раз.')}</p>
+      <p class="muted">${$t(Drills.DRILLS[cfg.drill].name)}, ${lvl === 'own' ? pairName(had).toLowerCase() : $t('уровень «{x}»', { x: $t(LEVELS[lvl].name).toLowerCase() })}. ${d === null ? $t('Это твой первый результат, от него и считаем.') : d > 0 ? $t('На {n} больше, чем в прошлый раз.', { n: d }) : d < 0 ? $t('Прошлый раз было {n}.', { n: set.prev }) : $t('Ровно как в прошлый раз.')}</p>
       <div class="bars" role="img" aria-label="${$t('Баллы по розыгрышам: {x}', { x: set.list.map(x => x.v).join(', ') })}">${set.list.map((x, i) => `<i class="${tone(x.v / 100)}" style="--h:${Math.max(2, x.v * 0.84)}%;--n:${i}"><span>${x.v}</span></i>`).join('')}</div>
       <p class="muted">${$t('Лучший розыгрыш: {n}', { n: best })}</p>
       <p class="keep"><b>${lv > 80 ? $t('Слабых мест не видно') : $t('{x}: {n} из 100', { x: $t(low), n: lv })}</b>${lv > 80 ? $t('Все решения выше 80. Пора усложнять.') : FIX[low] || ''}</p>
       <div class="below"><button class="link" data-learn="${Home.TOPIC[cfg.drill]}">${$t('Открыть теорию')}</button><button class="link" data-view="home">${$t('К карте навыков')}</button></div>`);
-    put('acts', up ? `<div class="two"><button class="line" data-go>${$t('Ещё раз')}</button><button class="main" data-up="${to}">${to === 'slow' ? $t('Попробовать замедленно') : $t('Попробовать вживую')}</button></div>` : `<button class="main wide" data-go>${$t('Ещё подход')} <kbd>${$t('Пробел')}</kbd></button>`);
+    put('acts', up ? `<div class="two"><button class="line" data-go>${$t('Ещё раз')}</button><button class="main" data-up="${to}">${$t('Сложнее: {x}', { x: $t(LEVELS[to].name).toLowerCase() })}</button></div>` : `<button class="main wide" data-go>${$t('Ещё подход')} <kbd>${$t('Пробел')}</kbd></button>`);
     say($t('Подход закончен. Средний балл {n}.', { n: set.avg }));
   }
 
@@ -471,30 +482,33 @@
   function setup() { newRally(); }
 
   document.addEventListener('click', e => {
-    const b = e.target.closest('button,summary'); if (!b || b.closest('dialog,#langs,#places') || b.id === 'lang' || b.id === 'place') return; const d = b.dataset, mouse = e.detail > 0;
-    if (b.id === 'gear') openSettings(!mouse); else if (b.id === 'eye') flipEye(); else if (b.id === 'level') flipLevel();
+    const b = e.target.closest('button,summary'); if (!b || b.closest('dialog,#langs,#places,#levels') || b.id === 'lang' || b.id === 'place' || b.id === 'level') return; const d = b.dataset, mouse = e.detail > 0;
+    if (b.id === 'gear') openSettings(!mouse); else if (b.id === 'eye') flipEye();
     else if (d.view) setView(d.view); else if (d.play) { cfg.drill = d.play; save(); newRally(); setView('play'); }
     else if (d.level) { setLevel(d.level); }
     else if (d.learn) { setView('theory'); theory.open(d.learn); } else if ('fix' in d) { setView('theory'); theory.due(); }
     else if (b.closest('#theory') || !S) return;
-    else if (d.spot) chooseSpot(+d.spot); else if (d.mode) { cfg.mode = d.mode; save(); panel(); } else if ('go' in d) main(); else if (d.phase) choosePhase(d.phase); else if ('back' in d) { S.spot = null; panel(); }
-    else if ('hit' in d) { cfg.mode === 'pause' ? confirmShot() : swing(); } else if (d.shot) setShot(d.shot); else if ('again' in d) again(); else if ('setup' in d) setup(); else if (d.up) { cfg.mode = d.up; save(); newRally(); start(); }
+    else if (d.spot) chooseSpot(+d.spot); else if ('go' in d) main(); else if (d.phase) choosePhase(d.phase); else if ('back' in d) { S.spot = null; panel(); }
+    else if ('hit' in d) { S.mode === 'pause' ? confirmShot() : swing(); } else if (d.shot) setShot(d.shot); else if ('again' in d) again(); else if ('setup' in d) setup(); else if (d.up) { setLevel(d.up); newRally(); start(); }
     else if (d.d) { cfg.drill = d.d; save(); newRally(); }
     else if (b.id === 'play') { if (!S.playing && S.t >= S.end - 0.01) S.t = A0; S.playing = !S.playing; syncPlay(); }
     if (mouse) I.blur(b);                       // after the mouse, Space controls the rally again
   });
   document.addEventListener('pointerup', e => { if (e.target.id === 'scrub') setTimeout(() => e.target.blur()); });
   document.addEventListener('input', e => { if (e.target.id === 'scrub') { S.playing = false; S.t = +e.target.value; syncPlay(); scrub(); } });
-  document.addEventListener('change', e => { if (e.target.id === 'variant') { cfg.variant[cfg.drill] = e.target.value; save(); newRally(); } else if (e.target.id === 'spin') { cfg.spin = e.target.value; save(); newRally(); } });
+  document.addEventListener('change', e => { if (e.target.id === 'variant') { cfg.variant[cfg.drill] = e.target.value; save(); newRally(); } else if (e.target.id === 'lvl') setLevel(e.target.value); else if (e.target.id === 'spin') { cfg.spin = e.target.value; save(); newRally(); } });
   let byKey = false; const closeSettings = () => $('settings').close();
   $('scrim').addEventListener('click', closeSettings);
   addEventListener('keydown', e => { if (e.code === 'Escape' && $('settings').open) { e.preventDefault(); e.stopImmediatePropagation(); closeSettings(); } }, true);
   function openSettings(key) {
     byKey = key;
-    const f = $('settings').querySelector('form'); f.hand.value = cfg.hand; f.side.value = cfg.side; f.foeL.value = cfg.foeL; f.foeR.value = cfg.foeR; f.level.value = cfg.level; f.place.value = cfg.place; f.time.value = cfg.night ? 'night' : 'day'; soundShow(); f.theme.value = cfg.theme || 'auto'; looks(); gfxShow();
+    const f = $('settings').querySelector('form'); f.hand.value = cfg.hand; f.side.value = cfg.side; f.foeL.value = cfg.foeL; f.foeR.value = cfg.foeR; f.level.value = cfg.level; ownShow(cfg.level, cfg.own); f.place.value = cfg.place; f.time.value = cfg.night ? 'night' : 'day'; soundShow(); f.theme.value = cfg.theme || 'auto'; looks(); gfxShow();
     // A normal window and not showModal: in Safari the modal layer above the court was not always redrawn after a click. inert turns off the rest of the page.
     $('scrim').hidden = false; $('settings').show(); $('rail').inert = $('main').inert = true; $('settings').scrollTop = 0;
   }
+  // A level shows its hint and its tempo, and a change of one of them makes the user's own level.
+  function ownShow(level, own) { const f = $('settings').querySelector('form'), p = Levels.of(level, own); f.aid.value = p.aid; f.mode.value = p.mode; $('lvl-text').textContent = pairText(p); if (level === 'own') $('lvl-more').open = true; }
+  $('settings').addEventListener('change', e => { const n = e.target, f = $('settings').querySelector('form'); if (n.name === 'level') ownShow(n.value, cfg.own); else if (n.name === 'aid' || n.name === 'mode') { const p = { aid: f.aid.value, mode: f.mode.value }; f.level.value = 'own'; ownShow('own', p); } });
   // The theme changes at once under the open window, so you see what you choose.
   function looks() { const l = Look.of(cfg), t = Look.theme(cfg) === 'dark' ? $t('Для тёмной темы') : $t('Для светлой темы'); $('set-more').checked = l.more; $('set-calm').checked = l.calm; document.querySelectorAll('.for').forEach(e => { e.textContent = t; }); }
   $('settings').addEventListener('change', e => { const n = e.target; if (n.name === 'theme') { cfg.theme = n.value; Look.apply(cfg); } else if (n.id === 'set-more') Look.set(cfg, 'more', n.checked); else if (n.id === 'set-calm') Look.set(cfg, 'calm', n.checked); else return; save(); looks(); });
@@ -522,7 +536,7 @@
   $('settings').addEventListener('submit', e => { e.preventDefault(); closeSettings(); });
   $('settings').addEventListener('close', () => {
     $('scrim').hidden = true; $('rail').inert = $('main').inert = false; if (byKey) $('gear').focus();
-    const f = $('settings').querySelector('form'), KS = ['hand', 'side', 'foeL', 'foeR'], re = KS.some(k => f[k].value !== cfg[k]); for (const k of KS) cfg[k] = f[k].value; setLevel(f.level.value); setPlace(f.place.value, f.time.value === 'night'); save();
+    const f = $('settings').querySelector('form'), KS = ['hand', 'side', 'foeL', 'foeR'], re = KS.some(k => f[k].value !== cfg[k]); for (const k of KS) cfg[k] = f[k].value; setLevel(f.level.value, { aid: f.aid.value, mode: f.mode.value }); setPlace(f.place.value, f.time.value === 'night'); save();
     if (re) { if (world) { buildPeople(); newRally(); } theory.refresh(); if (tab === 'home') home(); }
   });
 
@@ -535,10 +549,18 @@
   function setLang(l) {
     cfg.lang = l; save(); I18n.use(l); words(); if (S && S.told && S.rev) S.rev = S.told(); wake(); panel(); if (tab === 'home') home(); theory.words(); ears.words();
   }
-  function showLevel() { const b = $('level'), x = easy() ? $t('Лёгкий') : $t('Тяжёлый'); b.dataset.now = cfg.level; b.querySelector('span').textContent = x; b.setAttribute('aria-label', $t('{x}: уровень, сменить клавишей L', { x })); b.title = $t('Сменить уровень: L'); Home.level($('home'), cfg); }
-  // Before a rally a change of the level starts a new set; during a rally it shows or hides the path at once.
-  function setLevel(v) { if (v === cfg.level) return; cfg.level = v; save(); showLevel(); if (!S) return; if (S.st === 'ready') { set = { d: null, list: [] }; newRally(); } else { wake(); if (S.st === 'freezeA' && S.spot === null) dock(); } }
-  function flipLevel() { setLevel(easy() ? 'hard' : 'easy'); say(easy() ? $t('Лёгкий уровень: траектория видна') : $t('Тяжёлый уровень: траектория скрыта')); }
+  const pairName = p => `${$t(AIDS[p.aid].name)}, ${$t(MODES[p.mode].name).toLowerCase()}`, pairText = p => `${$t(AIDS[p.aid].text)} ${$t(MODES[p.mode].text)}`, levelName = () => $t(LEVELS[cfg.level].name);
+  const levelOpts = () => Levels.ORDER.map(k => `<option value="${k}"${cfg.level === k ? ' selected' : ''}>${$t(LEVELS[k].name)}: ${pairName(Levels.of(k, cfg.own)).toLowerCase()}</option>`).join('');
+  function showLevel() {
+    const b = $('level'), x = levelName(); b.dataset.aid = aid(); b.querySelector('span').textContent = x; b.setAttribute('aria-label', $t('{x}: уровень, сменить клавишей L', { x })); b.title = $t('Сменить уровень: L'); Home.level($('home'), cfg);
+    const late = S && S.st !== 'ready' && !over() && S.mode !== cfg.mode; $('levels').innerHTML = Levels.ORDER.map(k => `<button role="menuitemradio" data-level="${k}" aria-checked="${k === cfg.level}"><span>${$t(LEVELS[k].name)}<small>${pairName(Levels.of(k, cfg.own))}</small></span>${I.ok}</button>`).join('') + (late ? `<p>${$t('Темп сменится со следующего мяча.')}</p>` : '');
+  }
+  // Before a rally a change of the level starts a new set. During a rally the hint changes at once, and the tempo changes from the next ball.
+  function setLevel(v, own) {
+    const o = v === 'own' && own ? own : cfg.own, same = v === cfg.level && o.aid === cfg.own.aid && o.mode === cfg.own.mode; if (same) return; cfg.level = v; cfg.own = { aid: o.aid, mode: o.mode }; cfg.mode = Levels.of(v, cfg.own).mode; save(); showLevel(); if (!S) return;
+    if (S.st === 'ready') { set = { d: null, list: [] }; newRally(); } else { wake(); if (S.st === 'freezeA' && S.spot === null) dock(); }
+  }
+  function flipLevel() { const L = Levels.ORDER; setLevel(L[(L.indexOf(cfg.level) + 1) % L.length]); say(`${$t('Уровень')}: ${levelName()}. ${pairName(Levels.of(cfg.level, cfg.own))}`); }
   /* Location and time of day: the menu on the court, the settings and the N key. */
   const PLACE = { club: 'Клуб', sea: 'Море', roof: 'Крыша', peaks: 'Горы' }, placeName = () => $t(PLACE[cfg.place]), timeName = () => cfg.night ? $t('Ночь') : $t('День');
   function showPlace() {
@@ -557,7 +579,10 @@
     m.addEventListener('toggle', e => { const on = e.newState === 'open'; $('place').setAttribute('aria-expanded', on); if (on) { mouse = false; m.querySelector('[aria-checked=true]').focus(); } else if (mouse) I.blur($('place')); });
     addEventListener('pointerdown', () => { mouse = true; }, true); addEventListener('keydown', () => { mouse = false; }, true);      // after the mouse, Space controls the rally again
     m.addEventListener('keydown', e => { const a = all(), i = a.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d) { e.preventDefault(); a[(i + d + a.length) % a.length].focus(); } e.stopPropagation(); }); }
-  function words() { I18n.page(); showLevel(); showPlace(); setEye(cfg.eye === 'back' ? 'back' : 'pano'); titles(); if ($('settings').open) { looks(); gfxShow(); } $('lang').querySelector('span').textContent = I18n.LANGS[I18n.lang]; document.querySelectorAll('#langs button').forEach(b => b.setAttribute('aria-checked', b.lang === I18n.lang)); }
+  { const m = $('levels'); m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setLevel(b.dataset.level); m.hidePopover(); if (e.detail) I.blur($('level')); });
+    m.addEventListener('toggle', e => { const on = e.newState === 'open'; $('level').setAttribute('aria-expanded', on); if (on) m.querySelector('[aria-checked=true]').focus(); });
+    m.addEventListener('keydown', e => { const a = [...m.querySelectorAll('button')], i = a.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d) { e.preventDefault(); a[(i + d + a.length) % a.length].focus(); } e.stopPropagation(); }); }
+  function words() { I18n.page(); showLevel(); showPlace(); setEye(cfg.eye === 'back' ? 'back' : 'pano'); titles(); if ($('settings').open) { looks(); gfxShow(); const f = $('settings').querySelector('form'); ownShow(f.level.value, { aid: f.aid.value, mode: f.mode.value }); } $('lang').querySelector('span').textContent = I18n.LANGS[I18n.lang]; document.querySelectorAll('#langs button').forEach(b => b.setAttribute('aria-checked', b.lang === I18n.lang)); }
   const langs = $('langs'); langs.innerHTML = Object.entries(I18n.LANGS).map(([k, n]) => `<button role="menuitemradio" lang="${k}">${n}${I.ok}</button>`).join('');
   langs.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setLang(b.lang); langs.hidePopover(); if (e.detail) I.blur($('lang')); });
   langs.addEventListener('toggle', e => { const on = e.newState === 'open'; $('lang').setAttribute('aria-expanded', on); if (on) langs.querySelector('[aria-checked=true]').focus(); });

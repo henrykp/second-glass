@@ -9,7 +9,7 @@ test('the dictionaries have the same keys and placeholders and no Cyrillic', () 
 });
 test('each text of the code and the page is in the dictionary', () => {
   const need = new Set(), ui = I.DICT.en.ui; for (const f of ['main', 'home', 'theory', 'map', 'coach']) { const s = src(`js/${f}.js`); for (const m of s.matchAll(/\$[tn]\((?:[^'()]*,\s*)?'([^']+)'/g)) if (RU.test(m[1])) need.add(m[1]); }
-  for (const f of ['main', 'home', 'coach']) for (const m of src(`js/${f}.js`).replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(x => x.replace(/\s\/\/.*$/, '')).join('\n').matchAll(/'([^'\n]*)'/g)) if (RU.test(m[1]) && !/[`$<]/.test(m[1])) need.add(m[1]);
+  for (const f of ['main', 'home', 'coach', 'levels', 'flight']) for (const m of src(`js/${f}.js`).replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(x => x.replace(/\s\/\/.*$/, '')).join('\n').matchAll(/'([^'\n]*)'/g)) if (RU.test(m[1]) && !/[`$<]/.test(m[1])) need.add(m[1]);
   for (const g of Object.values(D.DRILLS)) { need.add(g.name); for (const v of Object.values(g.variants)) need.add(v.name); } for (const s of [...Object.values(D.SPINS), ...Object.values(D.SHOTS)]) need.add(s.name);
   for (const t of T.TOPICS) for (const s of t.src) need.add(s[0]); for (const g of Object.values(T.GROUPS)) need.add(g);
   const body = src('index.html').split('<body>')[1]; for (const m of body.matchAll(/>([^<>]+)</g)) if (RU.test(m[1]) && m[1].trim() !== 'Русский') need.add(m[1].trim()); for (const m of body.matchAll(/(?:aria-label|title)="([^"]+)"/g)) if (RU.test(m[1])) need.add(m[1]);

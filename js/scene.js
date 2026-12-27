@@ -151,7 +151,8 @@
       const pool = (n, o) => Array.from({ length: n }, () => { const m = new Disc('#ffffff', o); m.visible = false; m.renderOrder = 3; S.add(m); return m; });
       this.marks = pool(6, { r: 0.09, line: 0.03 }); this.bounces = pool(10, { r: 0.13, line: 0.026, fill: 0.25, dot: 0.035 });      // a flash at the moment of the contact and permanent contact points on the flight line
       this.tv = V(0, 0, 0); this.tq = new T.Quaternion(); const line = c => { const l = new Ribbon(1500, c, { thin: 0.0052, edge: 0.55, opacity: 0.95 }); l.renderOrder = 2; S.add(l); return l; }; this.path1 = line('#f3ff5c'); this.path2 = line('#ffffff');
-      this.overlays = [this.stand, this.ideal, this.hover, this.reach, this.target, this.path1, this.path2, this.trail, this.blob, ...this.spots, ...this.marks, ...this.bounces];
+      this.arrow = line('#f3ff5c'); this.curl = line('#f3ff5c');
+      this.overlays = [this.arrow, this.curl, this.stand, this.ideal, this.hover, this.reach, this.target, this.path1, this.path2, this.trail, this.blob, ...this.spots, ...this.marks, ...this.bounces];
     }
     setPath(l, tr, t0, t1) {
       if (!tr) { l.visible = false; return; }
@@ -161,6 +162,14 @@
     }
     // Where the ball is on this line: before this time the line is paler.
     passed(l, t) { l.material.uniforms.now.value = t; }
+    /* The hint at the ball: an arrow along its flight, longer for a faster ball, and an arc that turns as the ball does.
+       q: { v, w, rps, kind } from flight.js or null; the arrow is only for the level without the flight line. */
+    setHint(q, t, arrow) {
+      this.arrow.visible = this.curl.visible = false; if (!q) return; const o = this.ball.position, eye = this.cam.position.distanceTo(o), r = Math.max(0.13, eye * 0.03), A = this.arrow, C = this.curl;
+      if (arrow) { const v = Math.hypot(q.v.x, q.v.y, q.v.z) || 1, d = [q.v.x / v, q.v.y / v, q.v.z / v], l = r * 1.5 + v * 0.075, head = Math.min(l * 0.4, Math.max(0.2, eye * 0.035)), put = (k, w) => A.add(o.x + d[0] * k, o.y + d[1] * k, o.z + d[2] * k, 9, w, 1); A.begin(); for (let i = 0; i <= 6; i++) put(r * 0.6 + (l - r * 0.6) * i / 6, 1); put(l + head * 0.02, 3.6); put(l + head * 0.5, 1.9); put(l + head, 0.05); A.end(); }
+      if (q.kind === 'flat') return; const w = this.tv.set(q.w.x, q.w.y, q.w.z).normalize(), a = Math.abs(w.y) < 0.9 ? V(0, 1, 0).cross(w).normalize() : V(1, 0, 0).cross(w).normalize(), b = w.clone().cross(a), turn = t * q.rps * 1.1, N = 30, span = 4.4, at = (i, k) => { const u = turn + span * i / N; C.add(o.x + (a.x * Math.cos(u) + b.x * Math.sin(u)) * r, o.y + (a.y * Math.cos(u) + b.y * Math.sin(u)) * r, o.z + (a.z * Math.cos(u) + b.z * Math.sin(u)) * r, 9, k, 0.9); };
+      C.begin(); for (let i = 0; i <= N; i++) at(i, 0.75); at(N + 0.1, 2.8); at(N + 5, 0.05); C.end();
+    }
     // Contact points on the flight lines: [{ type, t, x, y, z, color }].
     setBounces(list) { this.bounces.forEach((m, i) => { const e = list[i]; m.visible = !!e; m.userData.e = e; if (e) { m.lay(e, this.cam.position); m.material.uniforms.color.value.set(e.color); } }); }
     put(m, p) { m.visible = !!p; if (p) m.position.set(p.x, m.position.y, p.z); }

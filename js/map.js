@@ -70,6 +70,7 @@
       if (s.target) { el('circle', { cx: s.target.x, cy: s.target.z, r: 0.55, fill: 'var(--ink)', stroke: '#fff', 'stroke-width': 0.2 }); el('circle', { cx: s.target.x, cy: s.target.z, r: 0.2, fill: '#fff' }); }
       for (const d of s.dots || []) { el('circle', { cx: d.x, cy: d.z, r: 0.17, fill: '#fff', stroke: 'var(--ink)', 'stroke-width': 0.06 }); }
       if (s.hover) el('circle', { cx: s.hover.x, cy: s.hover.z, r: 0.45, fill: 'none', stroke: '#fff', 'stroke-width': 0.09 });
+      if (s.arrow) { const a = s.arrow, h = Math.hypot(a.v.x, a.v.z) || 1, x = a.v.x / h, z = a.v.z / h, l = 0.8 + h * 0.12, p = (k, n) => `${(a.x + x * k - z * n).toFixed(2)},${(a.z + z * k + x * n).toFixed(2)}`; el('polyline', { points: p(0, 0) + ' ' + p(l, 0), fill: 'none', stroke: 'var(--ball)', 'stroke-width': 0.16 }); el('polygon', { points: [p(l + 0.6, 0), p(l - 0.1, 0.36), p(l - 0.1, -0.36)].join(' '), fill: 'var(--ball)' }); }
       if (s.ball) el('circle', { cx: s.ball.x, cy: s.ball.z, r: 0.24, fill: 'var(--ball)', stroke: 'var(--ink)', 'stroke-width': 0.08 });
       P.end();
     }

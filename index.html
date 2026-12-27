@@ -22,7 +22,7 @@
   <div id="tools">
     <button id="lang" popovertarget="langs" aria-haspopup="menu" aria-expanded="false" title="Язык"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.700 4 5.700 4 9s-1 6.300-4 9c-3-2.700-4-5.700-4-9s1-6.300 4-9z"/></svg><span data-keep>Русский</span></button>
     <button id="place" popovertarget="places" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 20.500h19M4.500 20.500l5.200-7 3.600 4.500 2.300-2.800 4 5.300"/><g class="i-day"><circle cx="16.500" cy="7" r="2.700"/><path d="M16.500 1.300v.9M16.500 11.800v.9M10.800 7h.9M21.300 7h.9M12.500 3l.6.6M19.900 10.400l.6.6M20.500 3l-.6.6M13.100 10.400l-.6.6"/></g><path class="i-night" d="M19.800 8.900A5.200 5.200 0 1 1 15 2.300a4.100 4.100 0 0 0 4.800 6.600z"/></svg><span></span></button>
-    <button id="level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 18.500C5.500 6 13.500 3.500 17.800 13.500" stroke-dasharray=".1 3.700" stroke-linecap="round" stroke-width="2.600"/><circle cx="19" cy="17.500" r="2.800"/><path class="i-hard" d="M4 3.500 20.500 20.500"/></svg><span></span></button>
+    <button id="level" popovertarget="levels" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-path" d="M2.500 18.500C5.500 6 13.500 3.500 17.800 13.500" stroke-dasharray=".1 3.700" stroke-linecap="round" stroke-width="2.600"/><path class="i-dir" d="M15.500 14 4.500 4M4.500 11V4h7"/><circle cx="19" cy="17.500" r="2.800"/><path class="i-hard" d="M4 3.500 20.500 20.500"/></svg><span></span></button>
     <button id="eye"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="i-pano"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></g><g class="i-back"><circle cx="12" cy="6.500" r="3.300"/><path d="M5 20.500v-2.200c0-3.200 2.600-5.300 7-5.300s7 2.100 7 5.300v2.200"/></g></svg><span></span></button>
     <button id="gear" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg><span>Настройки</span></button>
   </div>
@@ -51,6 +51,7 @@
     <div id="stage">
       <canvas id="view" aria-label="Корт от первого лица"></canvas>
       <div id="hud"></div>
+      <div id="ball" hidden></div>
       <div id="mapbox"><svg id="map" role="img" aria-label="Схема корта, цель можно выбрать кликом"></svg><p id="mapcap"></p></div>
       <div id="dock"></div>
       <div id="time"></div>
@@ -61,13 +62,18 @@
   </section>
 </main>
 <div id="langs" popover role="menu" aria-label="Язык" data-keep></div>
+<div id="levels" popover role="menu" aria-label="Уровень"></div>
 <div id="places" popover role="menu" aria-label="Где играем"></div>
 <p id="live" class="sr" role="status" aria-live="polite"></p>
 <div id="scrim" hidden></div>
 <dialog id="settings" role="dialog" aria-modal="true" aria-labelledby="set-h">
   <form>
     <h2 id="set-h">Настройки</h2>
-    <fieldset><legend>Уровень</legend><div class="seg"><label><input type="radio" name="level" value="easy"><span>Лёгкий</span></label><label><input type="radio" name="level" value="hard"><span>Тяжёлый</span></label></div><small>На лёгком пунктир показывает, куда полетит мяч, а на подаче ещё и вращение</small></fieldset>
+    <fieldset><legend>Уровень</legend><div class="seg three"><label><input type="radio" name="level" value="easy"><span>Лёгкий</span></label><label><input type="radio" name="level" value="medium"><span>Средний</span></label><label><input type="radio" name="level" value="hard"><span>Тяжёлый</span></label><label><input type="radio" name="level" value="extra"><span>Очень тяжёлый</span></label><label><input type="radio" name="level" value="real"><span>Реалистичный</span></label><label><input type="radio" name="level" value="own"><span>Свой</span></label></div><small id="lvl-text"></small>
+      <details id="lvl-more"><summary>Свой уровень</summary>
+        <div role="group" aria-labelledby="l-aid"><p id="l-aid">Подсказка о мяче</p><div class="seg"><label><input type="radio" name="aid" value="path"><span>Траектория</span></label><label><input type="radio" name="aid" value="dir"><span>Направление</span></label><label><input type="radio" name="aid" value="none"><span>Без подсказок</span></label></div></div>
+        <div role="group" aria-labelledby="l-tempo"><p id="l-tempo">Темп</p><div class="seg"><label><input type="radio" name="mode" value="pause"><span>С паузой</span></label><label><input type="radio" name="mode" value="slow"><span>Замедленно</span></label><label><input type="radio" name="mode" value="real"><span>Вживую</span></label></div></div>
+      </details></fieldset>
     <fieldset><legend>Ракетка в руке</legend><div class="seg"><label><input type="radio" name="hand" value="left"><span>Левая</span></label><label><input type="radio" name="hand" value="right"><span>Правая</span></label></div></fieldset>
     <fieldset><legend>Моя сторона корта</legend><div class="seg"><label><input type="radio" name="side" value="left"><span>Слева</span></label><label><input type="radio" name="side" value="right"><span>Справа</span></label></div></fieldset>
     <fieldset><legend>Соперник слева от тебя</legend><div class="seg"><label><input type="radio" name="foeL" value="left"><span>Левша</span></label><label><input type="radio" name="foeL" value="right"><span>Правша</span></label></div></fieldset><fieldset><legend>Соперник справа от тебя</legend><div class="seg"><label><input type="radio" name="foeR" value="left"><span>Левша</span></label><label><input type="radio" name="foeR" value="right"><span>Правша</span></label></div></fieldset>
@@ -125,6 +131,8 @@
 <script src="vendor/three.min.js"></script>
 <script src="js/physics.js"></script>
 <script src="js/drills.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/flight.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/racket.js"></script>
 <script src="js/human.js"></script>
