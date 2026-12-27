@@ -114,14 +114,6 @@ const err = [];
     });
     assert.deepEqual(r, { steps: true, o: Array(6).fill(true), end: ['review', 'low', true, 0], live: [5, true] });
   });
-  await step('shows the tour to a new user one time, through a real rally, and stops it with one key', async () => {
-    const c = await b.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }), q = await c.newPage(); q.on('pageerror', e => err.push(e.message)); await q.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' })); await q.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
-    const open = async () => { await q.goto(url); await q.waitForFunction(() => window.__padel && __padel.S && __padel.world && !__padel.world.warm.busy); }, at = s => q.waitForFunction(s => __padel.tour.step === s && !document.querySelector('#tour').hidden, s), seen = [], see = async (s, click) => { await at(s); seen.push(s); if (click) await q.click(click); };
-    await open(); await at('hello'); await q.evaluate(() => { const A = __padel, W = A.world; A.stop(); W.render = () => {}; window.__run = () => { for (let i = 0; i < 2000 && /pre|fly|out/.test(A.S.st); i++) A.step(1 / 60); A.draw(1 / 60); }; });
-    const nx = '#tour .main'; await see('hello', nx); await see('level', nx); await see('court', '#home .next .main'); await see('start'); await q.evaluate(() => { __padel.newRally(7, 'wall'); }); await q.click('#start [data-go]'); await see('watch'); await q.evaluate(() => __run()); await see('ball', nx); await see('spot'); await q.click(`[data-spot="${await q.evaluate(() => __padel.S.spots.findIndex(s => s.good))}"]`); await see('time'); await q.click(`[data-phase=${await q.evaluate(() => __padel.S.r.best.phase)}]`); await q.evaluate(() => __run()); await see('shot', '[data-shot="0"]'); await see('part', '[data-part="1"]'); await q.click('#dock [data-hit]'); await q.evaluate(() => __run()); await see('review', nx); await see('tools', nx); await see('end', nx);
-    assert.deepEqual(await q.evaluate(() => [__padel.tour.step, document.querySelector('#tour').hidden, JSON.parse(localStorage.getItem('padel.v1')).tour]), [null, true, 1]); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'the tour comes back');
-    await q.evaluate(() => __padel.stop()); await q.click('#gear'); await q.click('#again-tour'); await at('hello'); await q.keyboard.press('Escape'); assert.equal(await q.evaluate(() => __padel.tour.step), null); await q.evaluate(() => localStorage.setItem('padel.v1', '{"ui":2,"level":"easy"}')); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'a user from before the tour sees it'); await c.close(); return `${seen.length} steps`;
-  });
   await step('keeps the elbows down in every backhand', async () => {
     const r = await p.evaluate(() => {
       const bad = [], sc = new THREE.Scene(); let n = 0;
@@ -312,6 +304,17 @@ const err = [];
       return { lang: I18n.lang, missing: [...I18n.missing], topics: Topics.TOPICS.length, n };
     });
     assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 11 && r.n >= 51, JSON.stringify(r)); return `${r.n} answers`;
+  });
+  // This step is the last one, and the first page is closed. Two courts in one browser share the software renderer, and a slow computer then does not start the second court in time.
+  // It does not wait for the load event: the app can start to build the court before that event, and the event then comes late.
+  await p.close();
+  await step('shows the tour to a new user one time, through a real rally, and stops it with one key', async () => {
+    const c = await b.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }), q = await c.newPage(); q.setDefaultTimeout(60000); q.on('pageerror', e => err.push(e.message)); await q.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' })); await q.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    const open = async () => { await q.goto(url, { waitUntil: 'commit' }); await q.waitForFunction(() => window.__padel && __padel.S && __padel.world && !__padel.world.warm.busy); }, at = s => q.waitForFunction(s => __padel.tour.step === s && !document.querySelector('#tour').hidden, s), seen = [], see = async (s, click) => { await at(s); seen.push(s); if (click) await q.click(click); };
+    await open(); await at('hello'); await q.evaluate(() => { const A = __padel, W = A.world; A.stop(); W.render = () => {}; window.__run = () => { for (let i = 0; i < 2000 && /pre|fly|out/.test(A.S.st); i++) A.step(1 / 60); A.draw(1 / 60); }; });
+    const nx = '#tour .main'; await see('hello', nx); await see('level', nx); await see('court', '#home .next .main'); await see('start'); await q.evaluate(() => { __padel.newRally(7, 'wall'); }); await q.click('#start [data-go]'); await see('watch'); await q.evaluate(() => __run()); await see('ball', nx); await see('spot'); await q.click(`[data-spot="${await q.evaluate(() => __padel.S.spots.findIndex(s => s.good))}"]`); await see('time'); await q.click(`[data-phase=${await q.evaluate(() => __padel.S.r.best.phase)}]`); await q.evaluate(() => __run()); await see('shot', '[data-shot="0"]'); await see('part', '[data-part="1"]'); await q.click('#dock [data-hit]'); await q.evaluate(() => __run()); await see('review', nx); await see('tools', nx); await see('end', nx);
+    assert.deepEqual(await q.evaluate(() => [__padel.tour.step, document.querySelector('#tour').hidden, JSON.parse(localStorage.getItem('padel.v1')).tour]), [null, true, 1]); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'the tour comes back');
+    await q.evaluate(() => __padel.stop()); await q.click('#gear'); await q.click('#again-tour'); await at('hello'); await q.keyboard.press('Escape'); assert.equal(await q.evaluate(() => __padel.tour.step), null); await q.evaluate(() => localStorage.setItem('padel.v1', '{"ui":2,"level":"easy"}')); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'a user from before the tour sees it'); await c.close(); return `${seen.length} steps`;
   });
   await b.close();
 })().catch(e => { console.error(`✖ ${br}:`, e.message, ...err); process.exitCode = 1; }).finally(() => { server.close(); setTimeout(() => process.exit(), 500).unref(); });
