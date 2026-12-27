@@ -1,4 +1,4 @@
-name: Code review
+name: Code review # the federation rule in the Claude Console accepts only this name
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]

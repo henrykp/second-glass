@@ -42,7 +42,9 @@ The federation rule in the Console must accept the subject of a pull request in 
 repo:henrykp@26636958/second-glass@1513729043:pull_request
 ```
 
-If the job stops with `Authentication failed`, open the [authentication history](https://platform.claude.com/keys/workload-identity?tab=history) in the Console. It shows the reason. The reason `match_subject_prefix` tells you that the rule has a different subject.
+The rule also has two claims: `repository_owner` is `henrykp`, and `workflow` is `Code review`. If you change the name of the workflow, change the rule also. Do not add the claim `ref`, because each pull request has a different value.
+
+If the job stops with `Authentication failed`, open the [authentication history](https://platform.claude.com/keys/workload-identity?tab=history) in the Console. It shows the reason. The reason `match_subject_prefix` tells you that the rule has a different subject. The reason `match_claim_value_mismatch` tells you that a claim has a different value.
 
 ## Make a release
 You start the release and you merge one pull request. The pipeline does all other work.
