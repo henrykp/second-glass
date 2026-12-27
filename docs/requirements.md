@@ -48,7 +48,11 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 36 | Better 3D graphics: settings, PBR textures, reflections, bloom, volumetric light and color correction | complete. The owner did not see it yet |
 | 37 | A realistic picture that is near to modern sports games: light, court, players, surroundings, view and speed | phases 1–6 of 6 are complete. Phones and a mid-range graphics card are not tested. The owner saw a free hand in a racket, and we corrected it. Refer to [graphics.md](graphics.md) |
 | 38 | Realistic spatial sound: events, mixer, impacts, reflections, steps, surroundings and modes for the user | all 7 phases complete. The owner accepted phases 2, 3, 5 and 6. Refer to [audio.md](audio.md) |
-| 39 | A release pipeline that works with the protected `main` branch | complete. The owner must do the first release. Refer to [ci.md](ci.md) |
+| 39 | A release pipeline that works with the protected `main` branch | complete. Refer to [ci.md](ci.md) |
+| 40 | The user selects the part of the court for the target | complete, no feedback yet |
+| 41 | A third display mode for the ball: direction, speed and spin. The path mode also shows the speed and the spin | complete, no feedback yet |
+| 42 | Levels that include the tempo: easy, medium, hard, extra hard and realistic. A custom level in the settings | complete, no feedback yet |
+| 43 | An interactive tour for new users that they can stop at any time | complete, no feedback yet |
 | 44 | A public playground for release candidates | complete. Refer to [ci.md](ci.md) |
 
 ## How to work with the owner

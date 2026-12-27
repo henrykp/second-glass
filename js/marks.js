@@ -1,11 +1,11 @@
-/* Подсказки поверх корта, как в спортивной трансляции: линия полёта, кольца на полу и стекле, таблички с номерами.
-   Они одинаковы при любой графике, не освещаются и не участвуют в отражениях. Правил игры файл не знает. */
+/* Hints above the court, as in a sports broadcast: the flight line, rings on the floor and the glass, number plates.
+   They are the same at each graphics level, have no light and are not in reflections. This file does not know the rules of the game. */
 (function (root) {
   'use strict';
   const T = root.THREE, INK = '#0b1a2c';
 
-  /* Лента, повёрнутая к глазам. Толщина задана углом, поэтому на экране она одинакова вблизи и вдали; wide — предел в метрах, меньше которого лента не сужается.
-     У точки: at = сторона (−1, 1), время, толщина (доля), непрозрачность. */
+  /* A ribbon that faces the eyes. An angle sets its thickness, so it looks the same near and far; wide is the limit in metres below which the ribbon does not become narrower.
+     A point has at = side (−1, 1), time, thickness (fraction), opacity. */
   const LINE_V = `attribute vec3 dir; attribute vec4 at; uniform float thin, wide; varying vec4 vAt;
     void main() {
       vec3 e = position - cameraPosition, s = cross(dir, e); s /= max(length(s), 1e-6); vAt = at; vec3 transformed = position + s * at.x * max(wide, thin * length(e)) * at.z;
@@ -14,13 +14,13 @@
   const LINE_F = `uniform vec3 color, ink; uniform float opacity, now, edge, past; varying vec4 vAt;
     void main() {
       float x = abs(vAt.x), s = fwidth(vAt.x), core = 1. - smoothstep(edge - s, edge + s * .5, x), rim = (1. - smoothstep(edge, 1., x)) * .42;
-      // Пройденная часть пути бледнее: видно, где мяч сейчас и что впереди.
+      // The part of the path behind the ball is paler: you see where the ball is and what comes next.
       float k = opacity * vAt.w * mix(past, 1., smoothstep(now - .03, now + .03, vAt.y)), a = max(core, rim); if (a * k < .004) discard;
       gl_FragColor = vec4(mix(ink, color, core / a), a * k);
       #include <colorspace_fragment>
     }`;
   class Ribbon extends T.Mesh {
-    // o: thin — половина толщины в радианах, wide — в метрах, edge — доля сердцевины, остальное тёмная кайма
+    // o: thin is half of the thickness in radians, wide is in metres, edge is the fraction of the core, and the rest is a dark rim
     constructor(max, color, o) {
       const g = new T.BufferGeometry(), buf = (n, k) => { const a = new T.BufferAttribute(new Float32Array(max * 2 * n), n); a.setUsage(T.DynamicDrawUsage); g.setAttribute(k, a); return a; }, ix = []; for (let i = 0; i < max - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); g.setIndex(ix);
       super(g, new T.ShaderMaterial({ vertexShader: LINE_V, fragmentShader: LINE_F, transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { color: { value: new T.Color(color) }, ink: { value: new T.Color(o.ink || INK) }, opacity: { value: 1 }, now: { value: -99 }, past: { value: 0.32 }, thin: { value: o.thin || 0 }, wide: { value: o.wide || 0 }, edge: { value: o.edge || 0.5 } } }));
@@ -34,7 +34,7 @@
     }
   }
 
-  /* Кольцо. Рисуется формулой, поэтому край ровный на любом расстоянии. r — радиус, line — толщина, fill — заливка, dot — точка в центре, ticks — засечки. */
+  /* A ring. A formula draws it, so the edge is smooth at each distance. r: radius, line: thickness, fill: fill, dot: a dot in the centre, ticks: tick marks. */
   const DISC_V = 'varying vec2 vQ; uniform float size; void main() { vQ = uv * 2. - 1.; vQ *= size; vec3 transformed = position;\n#include <project_vertex>\n}';
   const DISC_F = `uniform vec3 color, ink; uniform float opacity, r, line, fill, dot0, ticks; varying vec2 vQ;
     void main() {
@@ -51,11 +51,11 @@
       this.frustumCulled = false; const m = this.material; m.opacity = o.opacity || 1; this.onBeforeRender = () => { m.uniforms.opacity.value = m.opacity; m.uniformsNeedUpdate = true; };
     }
     flat(y) { this.rotation.x = -Math.PI / 2; this.position.y = y; return this; }
-    // Ложится на поверхность, которой коснулся мяч. eye — для удара ракеткой: кольцо смотрит на камеру.
+    // Lies on the surface that the ball touched. eye: for a racket hit the ring faces the camera.
     lay(e, eye) { this.position.set(e.x, e.y, e.z); this.rotation.set(0, 0, 0); if (e.type === 'floor') { this.rotation.x = -Math.PI / 2; this.position.y = 0.018; } else if (e.type === 'side') this.rotation.y = Math.PI / 2; else if (e.type === 'hit' && eye) this.lookAt(eye); }
   }
 
-  // Табличка с номером. Шрифт мог загрузиться позже сцены, поэтому рисунок можно повторить.
+  // A number plate. The font can load later than the scene, so the drawing can repeat.
   function plate(n, face, line, ink) {
     const c = document.createElement('canvas'); c.width = c.height = 256; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
     t.redraw = () => { const x = c.getContext('2d'); x.clearRect(0, 0, 256, 256); x.save(); x.shadowColor = 'rgba(6,16,30,.55)'; x.shadowBlur = 14; x.shadowOffsetY = 3; x.beginPath(); x.arc(128, 128, 104, 0, 7); x.fillStyle = face; x.fill(); x.restore(); x.beginPath(); x.arc(128, 128, 98, 0, 7); x.lineWidth = 9; x.strokeStyle = line; x.stroke(); x.fillStyle = ink; x.font = '800 168px "Sofia Sans Extra Condensed","Arial Narrow",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 128, 139); t.needsUpdate = true; }; t.redraw(); return t;

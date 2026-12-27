@@ -11,7 +11,20 @@ Date of last change: 27 December 2026.
 - **Locations:** club, beach, rooftop and mountains, by day and by night. Use the `#place` button, the settings or the N key. On phones there is no button. The fields are `cfg.place` and `cfg.night`.
 - **Graphics:** the settings have the levels Basic, Balanced, High and Ultra, and a switch for each effect. Balanced is the default. The field is `cfg.gfx`. Balanced and High use physical light. Refer to [graphics.md](graphics.md). Basic has no effects. Its picture is the same as before, but the floodlight panels now point at the court.
 - **Languages:** English (the default), Spanish and Russian. The button with the globe is in the left menu.
-- **Levels.** The easy level shows the ball path, and the hard level does not. The switch is on the map, in the settings and on the court (`#level`, L key). The field is `cfg.level`.
+- **Levels** (`js/levels.js`). A level is a hint about the ball and a tempo. The fields are `cfg.level` and, for the custom level, `cfg.own`. The levels are on the map, in the settings, in the drill list and in the `#level` menu. The L key selects the next level.
+
+| Level | Hint | Tempo |
+|---|---|---|
+| Easy | Full path | With pauses |
+| Medium | Direction | With pauses |
+| Hard | No hints | With pauses |
+| Extra hard | No hints | Slow motion |
+| Realistic | No hints | Real time |
+| Custom | The user selects it | The user selects it |
+
+- **Hints about the ball.** "Full path" shows the flight line. "Direction" shows an arrow on the court and on the diagram. The two hints also show the speed and the spin in a label (`#ball`) and an arc that turns with the ball (`World.setHint`).
+- **Target.** The user selects the shot, then one of six parts of the opponents' half (`PARTS` in `drills.js`). A click on the court still selects an exact point. Without pauses, the keys are A, S, D, Z, X and C.
+- **Tour** (`js/tour.js`). It starts at the first visit. The settings can start it again. The field is `cfg.tour`.
 - **Settings window.** It does not use `showModal`. The theme attribute is `data-tone`, because `data-theme` belongs to the Claude page.
 - **Sound:** all 7 phases are complete. The glass, the fence, the net, the players and the surroundings have temporary recordings. Refer to [audio.md](audio.md). The fields are `cfg.vol`, `cfg.out` (headphones or speakers), `cfg.courts` (far rallies), `cfg.hear` (sound mode) and `cfg.ears` (best results of the exercises).
 - **Safari.** The owner reported that one click did not operate the settings. We could not reproduce this problem in WebKit on Linux. We removed the possible causes. Wait for the owner to confirm the result.
@@ -34,6 +47,9 @@ To update the artifact:
 |---|---|
 | `js/physics.js` | Ball flight, bounces and aim. Constants `COURT`, `BALL`, `SURF` |
 | `js/drills.js` | Rallies, contact score, best point, three options (`spots`), shots, replies of the opponents |
+| `js/levels.js` | Levels, custom level, history of the sets for each level, and old saves |
+| `js/flight.js` | Speed, direction and spin of the ball at one moment |
+| `js/tour.js` | The tour: steps, card and ring |
 | `js/coach.js` | The rally review in words |
 | `js/places.js` | Sky, ground, buildings, plants and light. The app makes a location in 20–70 ms |
 | `js/motion.js` | Steps, body turns and split step. The app calculates them one time for each rally |
@@ -88,7 +104,9 @@ To update the artifact:
 
 **Coordinates.** The x axis goes across the court (−5…5). The z axis goes along the court (−10…10), and y goes up. Your half is z > 0, and the net is z = 0. The code describes scenes for a player on the right. For the left side, `sx` mirrors the x axis.
 
-**Rally states** (`S.st`): `ready` → `pre` → `fly` → `freezeA` (position and timing) → `fly` → `freezeB` (shot and target) → `out` → `review`. After rally 10, the state is `summary`. Without pauses there is no `freezeA` or `freezeB`.
+**Rally states** (`S.st`): `ready` → `pre` → `fly` → `freezeA` (position and timing) → `fly` → `freezeB` (shot, then target: `S.aiming`) → `out` → `review`. After rally 10, the state is `summary`. Without pauses there is no `freezeA` or `freezeB`.
+
+**Tempo of a rally.** `cfg.mode` is the tempo of the next rally. The rally in progress keeps its tempo in `S.mode`.
 
 **Set** (`set` in `main.js`): 10 rallies of one drill. A new page load deletes it. A repeated ball (`S.again`) does not count.
 
@@ -109,8 +127,8 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 188 tests of the release script, physics, drills, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
-| `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine |
+| `npm test` | 205 tests of the release script, physics, drills, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |
 
@@ -124,7 +142,7 @@ The scripts in `tests/browser/` give more detail. Start the server first with `n
 | `misc.js keys` (also `dialog look nogl live phone contrast`) | Keyboard, settings, themes, WebGL failure, phone, contrast. `T=dark` sets the dark theme |
 | `arms.js left\|right [quantity] [0\|1]` | Finds sudden movements of the hands, the racket and the feet |
 | `contact.js left\|right [hand of the opponents]` | Distance between the racket and the ball |
-| `level.js [chromium\|webkit] [folder]` | Levels, sets and the level switch. `WK` sets the WebKit program |
+| `level.js [chromium\|webkit] [folder]` | Hint and tempo of each level, old saves, sets, the custom level and small screens. It fails if it finds a problem. `WK` sets the WebKit program |
 | `sandbox.js [opaque]` | The app in a sandbox with the same policy as the artifact |
 | `lang.js en\|es\|ru [width] [height] [folder]` | Finds text without a translation and text that does not fit. It fails if it finds a problem |
 | `scenarios.js` | 12 fixed sound scenarios: level, direction, same result two times, no clipped sound and no lost sound. `U` sets the address |

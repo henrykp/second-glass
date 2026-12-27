@@ -1,11 +1,11 @@
-/* Значки и мини-схемы решений. Всё рисуется линиями, как разметка. */
+/* Icons and small diagrams of the decisions. Everything is drawn with lines, like the court lines. */
 (function (root) {
   'use strict';
   const s = (d, c) => `<svg viewBox="0 0 24 24" aria-hidden="true"${c ? ` class="${c}"` : ''}>${d}</svg>`;
   const I = {
     ok: s('<path d="M4.5 12.5 10 18 20 6.500"/>', 'mark'), mid: s('<path d="M4 9.500c3-3 5 3 8 0s5 3 8 0M4 16c3-3 5 3 8 0s5 3 8 0"/>', 'mark'), no: s('<path d="M6 6l12 12M18 6 6 18"/>', 'mark'),
     chev: s('<path d="m5 9 7 7 7-7"/>', 'chev'), left: s('<path d="M15 5l-7 7 7 7"/>'), right: s('<path d="M9 5l7 7-7 7"/>'), play: s('<path d="M6 4l14 8-14 8z"/>'), pause: s('<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'), redo: s('<path d="M19 12a7 7 0 1 1-2.200-5.100M19 3v5h-5"/>'),
-    // Стрелка от себя к точке: вверх — к сетке. Короткий шаг — кружок.
+    // An arrow from you to the point: up is towards the net. A short step is a circle.
     arrow(dx, dz) { return Math.hypot(dx, dz) < 0.4 ? s('<circle cx="12" cy="12" r="5"/>', 'arrow') : s(`<g transform="rotate(${(Math.atan2(dx, -dz) * 180 / Math.PI).toFixed(0)} 12 12)"><path d="M12 21V4M5.500 10.500 12 4l6.500 6.500"/></g>`, 'arrow'); },
   };
   const g = d => `<svg class="gfx" viewBox="0 0 120 52" aria-hidden="true">${d}</svg>`, dot = (x, y) => `<circle class="hit" cx="${x}" cy="${y}" r="5.500"/>`, floor = '<path class="net" d="M6 48h108"/>', wall = '<path class="wall" d="M112 6v40"/>';
@@ -19,13 +19,13 @@
     lob: fly('M14 38Q58 -34 104 44', 14, 38), low: fly('M14 38Q62 14 88 45', 14, 38), drive: fly('M14 32Q62 20 108 42', 14, 32), deep: fly('M22 30Q70 12 106 45', 22, 30), short: fly('M22 30Q60 14 78 45', 22, 30), punch: fly('M22 24 102 44', 22, 24),
     bandeja: fly('M20 14Q74 8 104 45', 20, 14), vibora: fly('M20 14Q80 14 100 45L112 38', 20, 14), smash: fly('M20 9 88 46 104 14', 20, 9),
   };
-  // Перерисовка блока без потери фокуса: находим тот же элемент по его data-атрибуту или id.
+  // Draws a block again without losing the focus: finds the same element by its data attribute or id.
   I.html = (box, h) => {
     const f = document.activeElement, own = f && f !== box && box.contains(f) ? f : null; let q = null;
     if (own) { const a = [...own.attributes].find(x => x.name.startsWith('data-')); q = own.id ? '#' + own.id : a ? `[${a.name}="${a.value}"]` : null; }
     box.innerHTML = h; const n = q && box.querySelector(q); if (n) n.focus({ preventScroll: true });
   };
-  // После мыши фокус снимаем и с самой кнопки, и с её копии после перерисовки: иначе пробел нажмёт её снова.
+  // After the mouse, remove the focus from the button and from its copy after a redraw: otherwise Space presses it again.
   I.blur = b => { b.blur(); const a = document.activeElement; if (a && a !== document.body && !a.closest('dialog')) a.blur(); };
   root.Icons = I;
 })(self);

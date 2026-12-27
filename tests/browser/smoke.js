@@ -1,5 +1,5 @@
-// Быстрая проверка всего приложения для сборки: ошибка в любом шаге завершает её с кодом 1.
-// node tests/browser/smoke.js [chromium|webkit]; папка сайта в SITE, программа WebKit в WK
+// A quick test of the full app for the pipeline: an error in any step ends it with code 1.
+// node tests/browser/smoke.js [chromium|webkit]; the site folder is in SITE, the WebKit program is in WK; ONLY=words does only the steps with these words in their name (a regular expression)
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), pw = require('playwright');
 const br = process.argv[2] || 'chromium', root = path.resolve(process.env.SITE || path.join(__dirname, '../..'));
@@ -17,16 +17,16 @@ const err = [];
   const p = await (await b.newContext({ viewport: { width: 1280, height: 720 }, locale: 'ru-RU', reducedMotion: 'reduce' })).newPage();
   p.setDefaultTimeout(30000); p.on('pageerror', e => err.push(e.message)); p.on('console', m => m.type() === 'error' && err.push(m.text())); p.on('response', r => r.status() >= 400 && err.push(`${r.status()} ${r.url()}`));
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' }));
-  const step = async (name, f) => { const t = Date.now(), r = await f(); assert.deepEqual(err, [], name); console.log(`✔ ${br}: ${name}${r ? ', ' + r : ''} (${Date.now() - t} ms)`); };
+  const only = new RegExp(process.env.ONLY || ''), step = async (name, f) => { if (!only.test(name) && !/^opens/.test(name)) return; const t = Date.now(), r = await f(); assert.deepEqual(err, [], name); console.log(`✔ ${br}: ${name}${r ? ', ' + r : ''} (${Date.now() - t} ms)`); };
 
   await step('opens in English in a Russian browser', async () => { await p.goto(url); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy)); assert.equal(await p.evaluate(() => I18n.lang), 'en'); });
   await step('one click changes a setting', async () => {
-    // выбор применяется при закрытии окна, но переключатель обязан ответить на первый же щелчок
+    // the choice applies when the window closes, but the switch must respond to the first click
     const pick = async (n, v) => { await p.click(`#settings input[name=${n}][value=${v}]`); assert.ok(await p.isChecked(`#settings input[name=${n}][value=${v}]`), `${n} ${v}`); };
     for (const level of ['hard', 'easy']) {
       await p.click('#gear'); assert.ok(await p.isVisible('#settings')); await pick('level', level); await pick('hand', 'right'); await p.click('#settings button.main');
       assert.ok(!await p.isVisible('#settings'));
-      await p.waitForFunction(l => __padel.cfg.level === l && __padel.cfg.hand === 'right', level, { timeout: 3000 });      // браузер сообщает о закрытии окна чуть позже щелчка
+      await p.waitForFunction(l => __padel.cfg.level === l && __padel.cfg.hand === 'right', level, { timeout: 3000 });      // the browser reports the closed window slightly later than the click
     }
   });
   await step('changes the volume and loads every recording', async () => {
@@ -38,7 +38,7 @@ const err = [];
   await step('shapes the rendered sound from the physics', async () => {
     const q = await p.context().newPage(); q.on('pageerror', e => err.push(e.message)); await q.goto(url); await q.waitForFunction(() => window.__padel);
     const r = await q.evaluate(async () => {
-      // одна и та же запись при разных условиях касания: уровень, дБ, ниже 700 Гц и выше 2,5 кГц
+      // the same recording under different contact conditions: level, dB, below 700 Hz and above 2.5 kHz
       const render = async e => {
         const c = new OfflineAudioContext(2, 22050, 44100); Sound.boot(c); Sound.volumes({ room: 0 }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10));
         Sound.play(e.kind, { event: { seed: 5, nth: 1, id: 'x', slip: 0, ...e }, take: 0, dist: 1, turn: 0, at: 0.02 }); const a = (await c.startRendering()).getChannelData(0);
@@ -59,7 +59,7 @@ const err = [];
         const m = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0); return { l: e(0), r: e(1), tilt: 10 * Math.log10(hi / lo), at: x.findIndex(v => Math.abs(v) > m * 0.2) / 44.1 };
       }, o = {};
       for (const m of ['phones', 'speakers']) o[m] = { left: await go(m, { x: -3, y: 0, z: 0 }), right: await go(m, { x: 3, y: 0, z: 0 }), front: await go(m, { x: 0, y: 0, z: -3 }), back: await go(m, { x: 0, y: 0, z: 3 }), far: await go(m, { x: 0, y: 0, z: -14 }) };
-      // настоящая камера игры: соперник, который на экране слева, слышен слева
+      // the real camera of the game: an opponent on the left of the screen is heard on the left
       A.stop(); A.setView('play'); A.stop(); A.newRally(7); A.draw(1 / 60); const h = A.listener(0), v = new THREE.Vector3(-4, 1, -7).applyMatrix4(A.world.cam.matrixWorldInverse); o.game = await go('phones', { x: -4, y: 1, z: -7 }, h); o.screen = v.x; return o;
     }); await q.close();
     for (const m of ['phones', 'speakers']) { const x = r[m]; assert.ok(x.left.l - x.left.r > 4 && x.right.r - x.right.l > 4, m + ': left and right'); assert.ok(Math.abs(x.front.l - x.front.r) < 1, m + ': front is in the center'); assert.ok(Math.abs(x.front.tilt - x.back.tilt) > 0.8, `${m}: front and rear are different, ${x.front.tilt} ${x.back.tilt}`); assert.ok(x.front.l - x.far.l > 5, m + ': distance'); assert.ok(Math.abs(x.far.at - x.front.at - 11 / 0.343) < 3, m + ': time of travel ' + (x.far.at - x.front.at)); }
@@ -95,6 +95,33 @@ const err = [];
     });
     assert.equal(r.length, 10); for (const [d, m, st, total] of r) assert.ok(st === 'review' && total >= 0 && total <= 100, `${d} ${m}: ${st}, ${total}`); return `${r.length} rallies`;
   });
+  await step('has a level for each hint and tempo, and changes the hint in the middle of a rally', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, was = [A.cfg.level, A.cfg.drill], o = {}; W.render = () => {}; A.cfg.drill = 'serve'; const set = k => document.querySelector(`#levels [data-level=${k}]`).click(), see = () => { A.draw(1 / 60); return [W.path1.visible, W.arrow.visible, W.curl.visible, !document.querySelector('#ball').hidden].map(Number).join(''); };
+      A.setView('play'); A.stop(); A.newRally(); set('hard'); for (const k of Levels.ORDER) { A.newRally(); set(k); A.newRally(77, 'wall'); A.start(); for (let i = 0; i < 900 && A.S.st !== 'freezeA' && A.S.t < 0.5; i++) A.step(1 / 60); o[k] = [A.S.st, A.S.mode, see()].join(' '); }
+      A.newRally(); set('easy'); A.newRally(77, 'wall'); A.start(); for (let i = 0; i < 900 && A.S.st !== 'freezeA'; i++) A.step(1 / 60); const s = A.S; set('real'); o.middle = [A.S === s, A.S.mode, A.cfg.mode, see()].join(' ');
+      A.newRally(); set(was[0]); A.cfg.drill = was[1]; A.newRally(); W.render = render; return o;
+    });
+    assert.deepEqual(r, { easy: 'freezeA pause 1011', medium: 'freezeA pause 0111', hard: 'freezeA pause 0000', extra: 'fly slow 0000', real: 'fly real 0000', own: 'fly slow 0111', middle: 'true pause real 0000' }); return Object.keys(r).length - 1 + ' levels';
+  });
+  await step('lets the user select the part of the court with keys, and goes one step back', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, key = code => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })), head = () => document.querySelector('#dock h2').textContent, o = []; W.render = () => {}; A.setView('play'); A.stop(); A.cfg.drill = 'double'; A.cfg.mode = 'pause'; A.newRally(194, 'sideBack'); document.activeElement.blur(); A.start();
+      for (let i = 0; i < 2000 && A.S.st !== 'freezeB'; i++) { if (A.S.st === 'freezeA') { A.chooseSpot(A.S.spots.findIndex(q => q.good)); A.choosePhase(A.S.r.best.phase); } A.step(1 / 60); }
+      const a = head(); key('Digit2'); const b = head(); for (let i = 1; i <= 6; i++) { key('Digit' + i); A.draw(1 / 60); o.push(Drills.partOf(A.S.target) === i - 1 && W.part.visible && document.querySelector(`[data-part="${i - 1}"]`).getAttribute('aria-pressed') === 'true'); }
+      key('Backspace'); const c = head(); key('Space'); key('KeyA'); const t = { ...A.S.target }; key('Space'); for (let i = 0; i < 2000 && A.S.st !== 'review'; i++) A.step(1 / 60); const end = [A.S.st, A.S.shot, A.S.target.x === t.x, Drills.partOf(A.S.target)];
+      A.cfg.mode = 'real'; A.newRally(194, 'sideBack'); A.start(); for (let i = 0; i < 400 && A.S.t < 0.4; i++) A.step(1 / 60); key('KeyC'); A.draw(1 / 60); const live = [Drills.partOf(A.S.target), W.part.visible]; A.cfg.mode = 'pause'; A.newRally(); W.render = render; return { steps: a !== b && a === c, o, end, live };
+    });
+    assert.deepEqual(r, { steps: true, o: Array(6).fill(true), end: ['review', 'low', true, 0], live: [5, true] });
+  });
+  await step('shows the tour to a new user one time, through a real rally, and stops it with one key', async () => {
+    const c = await b.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }), q = await c.newPage(); q.on('pageerror', e => err.push(e.message)); await q.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' })); await q.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    const open = async () => { await q.goto(url); await q.waitForFunction(() => window.__padel && __padel.S && __padel.world && !__padel.world.warm.busy); }, at = s => q.waitForFunction(s => __padel.tour.step === s && !document.querySelector('#tour').hidden, s), seen = [], see = async (s, click) => { await at(s); seen.push(s); if (click) await q.click(click); };
+    await open(); await at('hello'); await q.evaluate(() => { const A = __padel, W = A.world; A.stop(); W.render = () => {}; window.__run = () => { for (let i = 0; i < 2000 && /pre|fly|out/.test(A.S.st); i++) A.step(1 / 60); A.draw(1 / 60); }; });
+    const nx = '#tour .main'; await see('hello', nx); await see('level', nx); await see('court', '#home .next .main'); await see('start'); await q.evaluate(() => { __padel.newRally(7, 'wall'); }); await q.click('#start [data-go]'); await see('watch'); await q.evaluate(() => __run()); await see('ball', nx); await see('spot'); await q.click(`[data-spot="${await q.evaluate(() => __padel.S.spots.findIndex(s => s.good))}"]`); await see('time'); await q.click(`[data-phase=${await q.evaluate(() => __padel.S.r.best.phase)}]`); await q.evaluate(() => __run()); await see('shot', '[data-shot="0"]'); await see('part', '[data-part="1"]'); await q.click('#dock [data-hit]'); await q.evaluate(() => __run()); await see('review', nx); await see('tools', nx); await see('end', nx);
+    assert.deepEqual(await q.evaluate(() => [__padel.tour.step, document.querySelector('#tour').hidden, JSON.parse(localStorage.getItem('padel.v1')).tour]), [null, true, 1]); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'the tour comes back');
+    await q.evaluate(() => __padel.stop()); await q.click('#gear'); await q.click('#again-tour'); await at('hello'); await q.keyboard.press('Escape'); assert.equal(await q.evaluate(() => __padel.tour.step), null); await q.evaluate(() => localStorage.setItem('padel.v1', '{"ui":2,"level":"easy"}')); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'a user from before the tour sees it'); await c.close(); return `${seen.length} steps`;
+  });
   await step('keeps the elbows down in every backhand', async () => {
     const r = await p.evaluate(() => {
       const bad = [], sc = new THREE.Scene(); let n = 0;
@@ -111,7 +138,7 @@ const err = [];
   await step('keeps the arms outside the body in every backhand', async () => {
     const r = await p.evaluate(() => {
       const bad = [], sc = new THREE.Scene(); let n = 0, worst = 0, front = -1;
-      // глубина точки в туловище и тазе, м: размеры те же, что у фигуры
+      // the depth of a point in the torso and the pelvis, m: the same dimensions as the figure
       const depth = (q, g) => Math.max(...[['torso', 0.17, 0.155, 0.115, 0.16], ['hips', 0.16, 0.14, 0.12, 0]].map(([part, rx, ry, rz, half]) => {
         const d = q.clone().sub(g[part].position).applyQuaternion(g[part].quaternion.clone().invert()); d.y -= Math.max(-half, Math.min(half, d.y));
         return (1 - Math.hypot(d.x / rx, d.y / ry, d.z / rz)) * rz;
@@ -123,7 +150,7 @@ const err = [];
         for (let q = -0.3; q < th + 0.85; q += 1 / 120) {
           f.update(Motion.sample(tr, q), q, sw, contact); const g = f.g;
           for (const k of ['L', 'R']) for (let i = 0; i <= 8; i++) deep = Math.max(deep, depth(g[k + 'elbow'].position.clone().lerp(g[k + 'hand'].position, i / 8), g));
-          // вперёд — это куда смотрит грудь: пока ракетка идёт к мячу, свободный локоть не должен выходить перед ней, даже если корпус наклонён
+          // forward is where the chest looks: while the racket goes to the ball, the free elbow must not go in front of it, even if the body leans
           const free = hs < 0 ? 'R' : 'L'; if (!air && q > th - 0.2 && q < th - 0.07) ahead = Math.max(ahead, g[free + 'elbow'].position.clone().sub(g[free + 'sh'].position).applyQuaternion(g.torso.quaternion.clone().invert()).z);
         }
         f.remove(); n++; worst = Math.max(worst, deep); front = Math.max(front, ahead);
@@ -139,7 +166,7 @@ const err = [];
       for (const hs of [-1, 1]) for (const [name, x0, z0, x1, z1] of [['short right', 0, 7, 2, 7], ['short left', 0, 7, -2, 7], ['long right', -2, 7, 2, 7], ['long left', 2, 7, -2, 7], ['back', 1, 3.5, 1.4, 7], ['forward', 1, 7, 1.4, 4]]) for (const fh of [false, true]) {
         const s = fh ? hs : -hs, f = new Figures.Figure(sc, { shirt: '#fff', shorts: '#223', skin: '#dba', hair: '#432', racket: '#fff', trim: '#16a', hs }), path = Drills.makePath({ x: x0, z: z0 }, { x: x1, z: z1 }, 0.36), th = path.end + 0.55, aim = { x: 0.1 * s, z: -1 };
         const tr = Motion.bake({ t0: -0.5, t1: th + 1.2, hs, pos: q => path.at(q), look: () => ({ x: 0, z: -7 }), base: { x: 0, z: -1 }, k: 0.55, splits: [0], hits: [{ t: th, s, aim, over: false, air: false }] }), sw = { t: th, contact: { x: x1 + 0.6 * s, y: 0.75, z: z1 - 0.42 }, aim, s, air: false, fh, open: 0.18, start: -9 };
-        // свободная рука до самого удара, рука с ракеткой до начала замаха
+        // the free hand until the hit, the racket hand until the start of the swing
         let free = -1, own = -1; for (let q = -0.3; q < th; q += 1 / 120) { f.update(Motion.sample(tr, q), q, sw, sw.contact); const h = k => f.g[k + 'elbow'].position.y - f.g[k + 'sh'].position.y, [a, b] = hs < 0 ? ['L', 'R'] : ['R', 'L']; free = Math.max(free, h(b)); if (q < th - 0.95) own = Math.max(own, h(a)); }
         f.remove(); n++; if (free > -0.05 || own > -0.08) bad.push(`${hs < 0 ? 'left' : 'right'} ${name} ${fh ? 'forehand' : 'backhand'}: free ${Math.round(free * 100)} cm, racket ${Math.round(own * 100)} cm`);
       }
@@ -156,7 +183,7 @@ const err = [];
         const tr = Motion.bake({ t0: -0.5, t1: th + 1.3, hs, pos: q => path.at(q), look: () => ({ x: 0, z: -7 }), base: { x: 0, z: -1 }, k: 0.55, splits: [0], hits: [{ t: th, s, aim, over, air: !!air }] }), sw = { t: th, contact, aim, s, air: !!air, over, fh: !!fh, open: shot === 'lob' ? 0.9 : 0.18, shot, start: -9 };
         let worst = 9, when = 0, arm = '';
         for (let q = -0.3; q < th + 0.9; q += 1 / 120) {
-          f.update(Motion.sample(tr, q), q, sw, contact); const g = f.g, d = new THREE.Vector3(0, 0, 1).applyQuaternion(g.torso.quaternion).setY(0).normalize();      // вперёд — куда смотрит грудь
+          f.update(Motion.sample(tr, q), q, sw, contact); const g = f.g, d = new THREE.Vector3(0, 0, 1).applyQuaternion(g.torso.quaternion).setY(0).normalize();      // forward is where the chest looks
           for (const k of ['L', 'R']) { const lead = g[k + 'hand'].position.clone().sub(g[k + 'elbow'].position).dot(d); if (lead < worst) { worst = lead; when = q - th; arm = (k === 'L') === (hs < 0) ? 'racket' : 'free'; } }
         }
         f.remove(); n++; least = Math.min(least, worst); if (worst < -0.01) bad.push(`${hs < 0 ? 'left' : 'right'} ${name} from ${x0} ${z0}: ${arm} elbow ${Math.round(-worst * 100)} cm in front of the hand at ${when.toFixed(2)}`);
@@ -167,7 +194,7 @@ const err = [];
   });
   await step('draws every location by day and night', async () => {
     const r = await p.evaluate(() => { const W = __padel.world; return Places.LIST.flatMap(l => [false, true].map(n => { W.setPlace(l, n); W.render(); const c = []; W.scene.traverse(o => { if (o.isLight && o.castShadow && o.visible) c.push(o); }); return c.length; })); });
-    assert.deepEqual(r, [1, 4, 1, 4, 1, 4, 1, 4]);      // днём солнце, вечером четыре прожектора
+    assert.deepEqual(r, [1, 4, 1, 4, 1, 4, 1, 4]);      // the sun by day, four floodlights in the evening
   });
   await step('turns the physical light off and on without a trace', async () => {
     const r = await p.evaluate(async () => {
@@ -205,7 +232,7 @@ const err = [];
   });
   await step('shows the felt ball and the free hand only with physical light, and the bounces on the flight line always', async () => {
     const r = await p.evaluate(async () => {
-      const A = __padel, W = A.world, G = W.gfx, eye0 = A.cfg.eye, mode0 = A.cfg.mode, drill0 = A.cfg.drill, out = {}; A.stop(); A.cfg.mode = 'pause'; A.cfg.drill = 'double'; A.setView('play'); A.stop(); A.setEye('pano'); const render = W.render; W.render = () => {};      // кадры рисуются только в конце: на процессоре каждый стоит секунду
+      const A = __padel, W = A.world, G = W.gfx, eye0 = A.cfg.eye, mode0 = A.cfg.mode, drill0 = A.cfg.drill, out = {}; A.stop(); A.cfg.mode = 'pause'; A.cfg.drill = 'double'; A.setView('play'); A.stop(); A.setEye('pano'); const render = W.render; W.render = () => {};      // frames are drawn only at the end: on a processor each one costs a second
       for (const level of ['high', 'simple']) {
         G.use(Gfx.LEVELS[level]); await W.ready(); A.newRally(917); A.start(); const H = A.fp.h, D = H.d, o = H.side === 'L' ? 'R' : 'L', q = out[level] = { deep: 0, reach: 0, up: -9, n: 0 }; let spots = false;
         for (let i = 0; i < 3000 && A.S.st !== 'review'; i++) {
@@ -223,7 +250,7 @@ const err = [];
     const r = await p.evaluate(async () => {
       const W = __padel.world, G = W.gfx, was = [__padel.cfg.place, !!__padel.cfg.night], out = {}, mem = [], old = () => W.placed.group.children.filter(o => !W.placed.flood.includes(o)).map(o => o.visible); G.use(Gfx.LEVELS.high);
       for (let k = 0; k < 2; k++) { for (const pl of Places.LIST) for (const n of k ? [true] : [true, false]) { W.setPlace(pl, n); await W.ready(); W.render(); out[pl + n] = [!!W.land, !!W.land && W.land.children.length > 9, old().some(Boolean), W.scene.children.filter(o => o === W.land).length, W.scene.fog.far > 300]; } mem.push(W.r.info.memory.geometries, W.r.info.memory.textures); }
-      W.setPlace('sea', true); W.setPlace('club', false); await W.ready(); const last = W.land && G.real.land.where.place;      // второй выбор пришёл, пока грузился первый
+      W.setPlace('sea', true); W.setPlace('club', false); await W.ready(); const last = W.land && G.real.land.where.place;      // the second choice came while the first one was loading
       G.use(Gfx.LEVELS.simple); W.render(); const simple = [!!W.land, old().every(Boolean), W.scene.fog.far < 300]; W.setPlace(...was); G.use(Gfx.LEVELS[Gfx.FIRST]); await W.ready(); W.render(); return { out, mem, last, simple, broken: Object.keys(G.broken) };
     });
     assert.equal(Object.keys(r.out).length, 8); for (const [k, v] of Object.entries(r.out)) assert.deepEqual(v, [true, true, false, 1, true], k); assert.ok(r.mem[2] <= r.mem[0] + 12 && r.mem[3] <= r.mem[1] + 8, `memory grows: ${r.mem}`); assert.equal(r.last, 'club'); assert.deepEqual(r.simple, [false, true, true]); assert.deepEqual(r.broken, []); return `memory ${r.mem.join(' ')}`;
@@ -234,7 +261,7 @@ const err = [];
       const go = n => W.warm.change(() => W.setPlace(place, n), { ...Gfx.LEVELS.balanced, place, night: n }); A.setView('play'); A.newRally(3); A.start(); await nap(60); const t0 = A.S.t; let shown = 0; W.render = function () { if (W.warm.busy) shown++; return draw.call(W); };
       const job = go(!night), held = []; while (W.warm.busy) { held.push(A.S.t); await nap(15); } await job; A.stop(); W.render = draw; out.held = held.length > 1 && held.every(t => t === held[0]) && held[0] - t0 < 0.5; out.shown = shown;
       for (let i = 0; i < 2; i++) { const n = R.info.programs.length; W.render(); out.built.push(R.info.programs.length - n); } out.night = G.real.lamps[0].visible === !night && G.real.sun.visible === night;
-      // три щелчка подряд: остаётся последний, первые два бросаются на полпути
+      // three clicks in sequence: the last one stays, the first two stop halfway
       go(night); go(!night); await go(night); out.last = G.real.lamps[0].visible === night && !W.warm.busy; W.render(); out.broken = Object.keys(G.broken); G.use(Gfx.LEVELS[Gfx.FIRST]); await W.ready(); return out;
     });
     assert.equal(r.shown, 0, 'a half-ready picture was drawn'); assert.ok(r.held, 'the rally went on behind a still picture'); assert.ok(r.night && r.last); if (r.async) assert.deepEqual(r.built, [0, 0], 'a program was built inside a frame'); assert.deepEqual(r.broken, []); return r.async ? 'background programs' : 'no background programs here';
