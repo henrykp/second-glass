@@ -7,6 +7,8 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 ### Added
 - Open-source documents: license, contribution rules, code of conduct, security rules and templates.
 - A pipeline with code checks, tests in two browser engines, releases and automated code review.
+- A release pipeline. One action prepares a release pull request, and its merge publishes the release.
+- The public site shows only stable releases.
 - A public site on GitHub Pages: https://henrykp.github.io/second-glass/
 - Physical light: real floodlight positions, a photographed sky, soft shadows, corner shadows and a film tone curve.
 - Real models for all four players at the Balanced and High levels. Their fingers close around the handle, and no hand goes into the racket head.
@@ -51,7 +53,7 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ## 1.0.0
 
-The first full version. It does not have a release tag yet.
+The first full version.
 
 ### Added
 - Five drills on a 3D court with three tempos and two levels.

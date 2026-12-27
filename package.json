@@ -18,7 +18,8 @@
     "test": "node --test 'tests/*.test.js'",
     "test:smoke": "node tests/browser/smoke.js",
     "site": "rm -rf _site && mkdir _site && cp -r index.html css js vendor LICENSE THIRD_PARTY_NOTICES.md _site/",
-    "lint:docs": "node tools/docs.js"
+    "lint:docs": "node tools/docs.js",
+    "release": "node tools/release.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
