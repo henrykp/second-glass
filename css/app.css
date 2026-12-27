@@ -7,12 +7,12 @@
   --bg:#f3f4f5;--surface:#ffffff;--sunken:#eaecee;--hover:#dfe2e5;--text:#22262b;--soft:#565d65;--line:#d9dcdf;--edge:#858c94;
   --accent:#1f5fc4;--accent-h:#184da1;--on-accent:#ffffff;--tint:#e5edf9;
   --ok:#1f7048;--ok-bg:#e6f2eb;--fair:#80600f;--fair-bg:#f6efdc;--weak:#a63a55;--weak-bg:#f9eaee;
-  --court:#3f72a2;--glass:#5e93a5;--mesh:#5b636c;--scrim:#22262b99;--veil:#14181ca8;--view:none}
+  --court:#3f72a2;--glass:#5e93a5;--mesh:#5b636c;--scrim:#22262b99;--veil:#14181ca8;--halo:#ffffff;--glow:#ffffff73;--view:none}
 [data-tone=dark]{color-scheme:dark;
   --bg:#15181b;--surface:#1f2327;--sunken:#2a2f34;--hover:#363c42;--text:#e6e8ea;--soft:#a9b0b7;--line:#363b41;--edge:#7b838b;
   --accent:#84b1f5;--accent-h:#a3c5f9;--on-accent:#10233f;--tint:#263750;
   --ok:#79c79c;--ok-bg:#1f3329;--fair:#dcbb6c;--fair-bg:#352e1d;--weak:#eb9db0;--weak-bg:#3c252c;
-  --court:#2f587e;--glass:#7fb2c1;--mesh:#8a929a;--scrim:#000000a6;--veil:#000000b0;--view:brightness(.84) saturate(.92)}
+  --court:#2f587e;--glass:#7fb2c1;--mesh:#8a929a;--scrim:#000000a6;--veil:#000000b0;--halo:#ffffff;--glow:#ffffff73;--view:brightness(.84) saturate(.92)}
 [data-tone=light][data-contrast=more]{
   --bg:#ffffff;--sunken:#eceef0;--text:#0c0e10;--soft:#34393f;--line:#8b9299;--edge:#4a5159;--accent:#0c419a;--accent-h:#082f73;--tint:#dfe9fa;
   --ok:#0f5231;--fair:#5c4304;--weak:#822039;--court:#2c5a86;--glass:#35697b;--mesh:#30363c}
@@ -301,7 +301,7 @@ ul.yes>li,ul.no>li{color:var(--text)}.yes svg,svg.yes{color:var(--ok)}.no svg,sv
 [data-touring] body :not(#tour,#tour *,[data-lit],[data-lit] *),[data-touring] [data-unlit]{pointer-events:none}[data-touring] :is([data-lit],#tour){pointer-events:auto}[data-touring] #mapcap{display:none}   /* the caption offers a click on the court, which is dark in the tour */
 #tour{position:fixed;z-index:20;width:min(340px,calc(100vw - 24px));background:var(--surface);color:var(--text);border:2px solid var(--accent);border-radius:var(--r);padding:16px 18px 14px;display:grid;gap:8px;box-shadow:0 10px 34px #0b1a2c4d}#tour[hidden],#tour-ring[hidden]{display:none}
 #tour h2{font-size:30px}#tour p{font-size:16px;line-height:1.4}#tour .n{font-size:14px;color:var(--soft)}#tour div{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}#tour .main{min-height:46px}
-#tour-ring{position:fixed;z-index:19;border:3px solid var(--accent);border-radius:8px;box-shadow:0 0 0 3px #fff,0 0 26px 6px #ffffff73;pointer-events:none;animation:beat 1.600s 3}
+#tour-ring{position:fixed;z-index:19;border:3px solid var(--accent);border-radius:8px;box-shadow:0 0 0 3px var(--halo),0 0 26px 6px var(--glow);pointer-events:none;animation:beat 1.600s 3}
 @media(max-width:860px){#tour{padding:12px 14px 10px;gap:4px}#tour h2{font-size:25px}#tour p{font-size:15px;line-height:1.3}}
 /* symbolic colors: the caption below the diagram and the terms in the step text */
 .legend{display:flex;gap:4px 18px;flex-wrap:wrap;justify-content:center;font-size:14px;color:var(--soft);list-style:none;padding:0}.legend li{display:flex;align-items:center;gap:7px}

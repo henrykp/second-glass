@@ -93,8 +93,8 @@
     root.addEventListener('keydown', e => {
       if (!now || e.ctrlKey || e.metaKey || e.altKey) return; const menu = menus && doc.querySelector('[popover]:popover-open'), at = e.target.closest ? e.target : doc.body;
       if (e.code === 'Escape') { if (!menu) { cut(e); stop(); } return; }      // an open menu closes first
-      if (e.code === 'Tab') {      // the focus goes around the permitted controls and the card
-        const L = [...(menu ? [menu] : lit), card].flatMap(b => [b, ...b.querySelectorAll('*')]).filter(b => b.matches('button:not(:disabled),a[href],input:not(:disabled),summary,[tabindex="0"]') && b.getClientRects().length && mine(b)), k = L.indexOf(doc.activeElement), n = L.length; cut(e); if (n) L[e.shiftKey ? (Math.max(k, 0) - 1 + n) % n : (k + 1) % n].focus(); return;
+      if (e.code === 'Tab') { light();      // a change of a setting makes the panel again, so find its controls now. The focus goes around the permitted controls and the card
+        const L = [...(menu ? [menu] : lit), card].flatMap(b => [b, ...b.querySelectorAll('*')]).filter(b => b.matches('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]') && b.getClientRects().length && mine(b)), k = L.indexOf(doc.activeElement), n = L.length; cut(e); if (n) L[e.shiftKey ? (Math.max(k, 0) - 1 + n) % n : (k + 1) % n].focus(); return;
       }
       const own = mine(at) && (at.closest('input,select') ? 'field' : at.closest('button,a,summary') ? 'button' : null); if (!passes(now, e.code, own)) cut(e);
     }, true);
