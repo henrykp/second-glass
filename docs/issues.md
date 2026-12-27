@@ -28,7 +28,7 @@ The other labels show the type: `bug`, `enhancement`, `content` and `accessibili
 4. Write a comment when the status changes, or when you stop before the work is complete. Write what is complete, what is not complete and what you did not verify.
 5. If you must have a decision, write one question in a comment and set `status: needs owner`.
 6. Write `Closes #12` in the pull request, with the number of the issue. Then set `status: in review`.
-7. Do not close the issue. The merge of the pull request closes it.
+7. Do not close the issue. The merge of the pull request closes it. If the owner refuses the task, close it as "not planned".
 
 If you find a different problem during the work, make a new issue without a status label. Do not correct it in the same pull request.
 

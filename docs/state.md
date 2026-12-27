@@ -36,13 +36,6 @@ Date of last change: 27 December 2026.
 - **Site:** https://henrykp.github.io/second-glass/. The pipeline updates it only when it publishes a release.
 - **Playground:** a Cloudflare Pages project with the release candidates and a preview of each pull request. Refer to [ci.md](ci.md).
 - **Old repository:** `henrykp/second-glass-archive`, private. It has the first two pull requests and the commits with the personal email of the owner. Do not push its branches to the public repository.
-- **Artifact:** https://claude.ai/artifact/KoLV3chPX8v5dKCEWU1pHz (slug `983cb769-a169-4789-bba8-6860cc360805`). All persons with the link can open it. Version `1798235235-2661` is from 25 December 2026. It does not have the new arm movements.
-
-To update the artifact:
-1. Ask the owner for permission. Do this before each update.
-2. Get the current version with `list_files`.
-3. Call `publish_files` with the slug, `base_version`, `shared_live: public`, `artifact_title` and the changed files. Keep the same paths.
-4. Send only `index.html`, `css/`, `js/`, `vendor/three.min.js` and `vendor/rocketbox.LICENSE`.
 
 ## Code structure
 | File | Function |
@@ -145,7 +138,7 @@ The scripts in `tests/browser/` give more detail. Start the server first with `n
 | `arms.js left\|right [quantity] [0\|1]` | Finds sudden movements of the hands, the racket and the feet |
 | `contact.js left\|right [hand of the opponents]` | Distance between the racket and the ball |
 | `level.js [chromium\|webkit] [folder]` | Hint and tempo of each level, old saves, sets, the custom level and small screens. It fails if it finds a problem. `WK` sets the WebKit program |
-| `sandbox.js [opaque]` | The app in a sandbox with the same policy as the artifact |
+| `sandbox.js [opaque]` | The app in a frame with a strict security policy |
 | `lang.js en\|es\|ru [width] [height] [folder]` | Finds text without a translation and text that does not fit. It fails if it finds a problem |
 | `scenarios.js` | 12 fixed sound scenarios: level, direction, same result two times, no clipped sound and no lost sound. `U` sets the address |
 | `sound.js [folder]` | Six rallies in real time: time of each sound and each step, same replay, silence in a pause, maximum level. It fails if it finds a problem. Writes wav files |

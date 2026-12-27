@@ -178,8 +178,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The storage key stays `padel.v1`,** so that users keep their scores.
 
 ### Artifact
-- **The Claude artifact has separate files.** This makes an update easy. Only the owner can share it.
-- **The theme in the app settings has priority** over the theme of the Claude page.
+- **The Claude artifact is not in use.** The public site and the previews replace it. The owner decided this on 27 December 2026.
+- **The theme in the app settings has priority** over the theme of a page that contains the app.
 
 ### Levels
 - **The app ignores the old "off" value of the ball path,** because it was the default for all users.

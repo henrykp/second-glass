@@ -3,7 +3,7 @@
 This file has ideas and questions. The [GitHub issues](https://github.com/henrykp/second-glass/issues) show the status of selected work. When the owner selects an idea, make an issue and delete the idea from this file. Refer to [issues.md](issues.md).
 
 ## Current status
-All four stages are complete. The trainer is in an [artifact](https://claude.ai/artifact/KoLV3chPX8v5dKCEWU1pHz) that all persons with the link can open. It is also a [public site](https://henrykp.github.io/second-glass/). Wait for feedback from the owner. Discuss new changes before you make them.
+All four stages are complete. The trainer is on a [public site](https://henrykp.github.io/second-glass/). Wait for feedback from the owner. Discuss new changes before you make them.
 
 ## Realistic graphics
 All six phases are complete. Refer to [graphics.md](graphics.md) for the results and the limits. The work is not published. Before the publication, do a test on a real phone.
@@ -15,10 +15,9 @@ The work has seven phases. All of them are complete. The glass, the fence, the n
 The levels, the hints about the ball, the target parts and the tour are complete. Wait for feedback from the owner.
 
 ## Not verified
-The items that nobody verified are in the issues with the label [`status: needs owner`](https://github.com/henrykp/second-glass/issues?q=is%3Aopen+label%3A%22status%3A+needs+owner%22).
+The [open issues](https://github.com/henrykp/second-glass/issues) show the items that nobody verified.
 
 ## Ideas without a decision
-- Move the progress between localhost and the artifact. The browser keeps separate scores for each address.
 - Show a history of sets, and export it.
 - At the net in the "Real time" tempo, stop the ball for a short time while the user selects a point.
 - Add a setting for the angle of view.

@@ -172,7 +172,7 @@ gh variable set DEPLOY_PAGES --body false --repo henrykp/second-glass
 
 The site shows only the newest release. A merge into `main` without a release does not change the site. Versions such as `1.2.0-beta.1` are not possible, thus each release is a stable version.
 
-If you release an older version, the site does not change. The Claude artifact is separate, and the pipeline does not update it.
+If you release an older version, the site does not change.
 
 The environment `github-pages` accepts deployments only from `main`. This is sufficient for the usual release. If you push a tag yourself, the pipeline publishes the release, but GitHub stops the deployment. To permit deployments from tags, do this command one time:
 
