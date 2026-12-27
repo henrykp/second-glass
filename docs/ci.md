@@ -32,9 +32,10 @@ The review cannot approve, change or merge code. It is not part of `Checks passe
 
 The review must have a secret. Without the secret, the job shows a notice and stops without an error. To add the secret:
 
-1. If you have a Claude Pro or Max plan, run `claude setup-token` in a terminal. It gives you a token.
-2. If you do not have such a plan, make an API key in the [Claude Console](https://platform.claude.com/). Each review then has a cost.
-3. Add one secret with the applicable command. The command asks for the value.
+1. If you have a Claude Max plan, use an API key. The plan includes [monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans) for it. Connect the plan to an organization of the [Claude Console](https://platform.claude.com/) and make the key in that organization.
+2. If you have a Claude Pro plan, run `claude setup-token` in a terminal. It gives you a token that uses the limits of your plan.
+3. Without a plan, make an API key in the Claude Console. Each review then has a cost.
+4. Add one secret with the applicable command. The command asks for the value. Do not add the two secrets together.
 
 ```bash
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo henrykp/second-glass
