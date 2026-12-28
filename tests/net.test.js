@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const P = require('../js/physics.js'), D = require('../js/drills.js');
+const P = require('../js/physics.js'), D = require('../js/drills.js'), C = require('../js/coach.js');
 const all = (kind, v, n = 6) => Array.from({ length: n }, (_, i) => D.makeRally(kind, { seed: 11 + i * 37, side: 'right', hand: 'left', variant: v }));
 const count = (a, f) => a.filter(f).length;
 
@@ -31,7 +31,7 @@ test('three points: one is the best, the others are clearly worse, the order cha
   for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) for (const r of all(k, v, 3)) {
     const s = D.spots(r), val = p => { const b = D.fromStand(r, D.makePath(r.home, p, r.read)).best; return b ? D.worth(r, b) : 0; };
     assert.equal(s.length, 3, k + v); place.add(s.findIndex(p => p.good));
-    for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(s[i].x - s[j].x, s[i].z - s[j].z) >= 1.05);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(s[i].x - s[j].x, s[i].z - s[j].z) >= 1.195);
     if (r.pair) continue;
     const g = s.find(p => p.good); for (const p of s) if (p !== g) assert.ok(val(p) < val(g) * 0.8, `${k} ${v} ${val(p).toFixed(2)} against ${val(g).toFixed(2)}`);
   }
@@ -42,4 +42,81 @@ test('the ball does not fly through the player: the best point is not on its pat
     const r = D.makeRally(k, { seed: 3 + i * 53, side: 'right', hand, variant: v }), path = D.makePath(r.home, r.best.stand, r.read), o = {};
     for (let t = 0.05; t < r.best.t; t += 0.01) { P.at(r.tr, t, o); const p = path.at(t); assert.ok(o.y > 1.8 || Math.hypot(o.x - p.x, o.z - p.z) > 0.33, `${v} ${hand} ${i}`); }
   }
+});
+/* The lesson and the drill must agree in many rallies, not only in one fixed ball. The lessons say: play a bandeja for a medium lob and keep the net,
+   stop and volley on the way to the net, and leave a lob that is too deep. */
+const many = (kind, variant, f) => { for (let s = 1; s <= 15; s++) for (const side of ['right', 'left']) for (const hand of ['left', 'right']) f(D.makeRally(kind, { seed: s * 101, side, hand, variant })); };
+test('the best place for a medium lob and for the first volley keeps the net', () => {
+  for (const [k, v, far] of [['over', 'mid', 7], ['net', 'first', 6.2]]) many(k, v, r => { assert.equal(r.best.phase, 'air', `${k} ${v} ${r.seed}`); assert.ok(r.best.stand.z < far, `${k} ${v} ${r.seed}: ${r.best.stand.z} m from the net`); });
+});
+test('no answer of these two quiz questions is a good place behind the lesson', () => {
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => { for (const p of D.spots(r)) { const c = D.fromStand(r, D.makePath(r.home, p, r.read)).best, w = c ? D.worth(r, c) / r.best.score : 0; if (p.good) assert.equal(c.phase, 'air'); else assert.ok(w <= 0.75, `${k} ${v} ${r.seed}: ${w.toFixed(2)}`); } });
+});
+test('a deep lob stays a ball for the glass, and a ball at the feet a ball after the bounce', () => {
+  let n = 0, floor = 0; many('over', 'deep', r => assert.match(r.best.phase, /glass/)); many('net', 'feet', r => { n++; if (r.best.phase === 'floor') floor++; }); assert.ok(floor / n > 0.9, `${floor} of ${n}`);
+});
+test('a ball after the glass is worth less only where the lesson keeps the net', () => {
+  const at = { q: 1, player: { z: 3 } }, w = (r, phase) => D.worth(r, { ...at, phase }), hold = { back: true, hold: true, walls: ['back'] }, net = { back: true, walls: ['back'] };
+  for (const ph of ['floor', 'glass1', 'glass2']) { assert.ok(w(hold, ph) < 0.6 * w(hold, 'air')); assert.equal(w(net, ph), w(net, 'air')); }
+});
+// The review says "comfortable" and "the correct moment" above 0.85 of (value / best value) ** 0.7.
+const praised = (r, f) => Object.keys(r.byPhase).some(ph => f(ph) && (r.byPhase[ph].score / r.best.score) ** 0.7 > 0.85);
+test('the review does not praise a hit that the lesson refuses', () => {
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => assert.ok(!praised(r, ph => ph !== 'air'), `${k} ${v} ${r.seed}`));
+  many('over', 'deep', r => assert.ok(!praised(r, ph => ph === 'air'), `over deep ${r.seed}`));
+});
+test('the review of a hit from a place that is too deep says that it gives up the net', () => {
+  let n = 0;
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => { const S = D.spots(r); for (const p of S.concat([-3.6, 3.6].flatMap(x => [8, 8.6, 9.2].map(z => ({ x, z }))))) {
+    const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path), c = here.best; if (!c || here.air) continue; n++;
+    const best = D.shotOptions(r, c, 12).best, our = { ...D.hitBall(r, c, best.id, best.target, 1), result: { code: 'comfort', value: best.value, hit: { y: 1 } } };
+    const o = C.review({ ral: r, stand: p, contact: c, phase: c.phase, path, by: 'me', spots: S, meAt: c.player, shotId: best.id, target: best.target, our }), row = o.rows[1];
+    assert.ok(row.v < 0.85 && /отдаёшь сетку/.test(row.text) && !/Момент выбран верно/.test(row.text), `${k} ${v} ${r.seed}: ${row.text}`); assert.ok(o.total < 72, `${k} ${v} ${r.seed}: ${o.total}`);
+  } });
+  assert.ok(n > 20, `${n} deep hits`);
+});
+test('the review never calls a later hit of these two balls the correct moment, from all places on the half', () => {
+  let weak = 0, n = 0;
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => {
+    const S = D.spots(r), places = S.concat([-3.6, -1.2, 1.2, 3.6].flatMap(x => [3.5, 6.5, 8].map(z => ({ x, z }))));
+    for (const p of places) {
+      const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path);
+      for (const ph of ['floor', 'glass1', 'glass2']) {
+        const c = here[ph]; if (!c) continue; n++; if (here.air) weak++;
+        const id = D.shotsFor(c)[0], target = { x: 0, z: -8 }, our = { ...D.hitBall(r, c, id, target, 1), result: { code: 'comfort', value: 0.5, hit: { y: 1 } } };
+        const row = C.review({ ral: r, stand: p, contact: c, phase: ph, path, by: 'me', spots: S, meAt: c.player, shotId: id, target, our }).rows[1];
+        assert.ok(row.v < 0.5 && !/Момент выбран верно/.test(row.text), `${k} ${v} ${r.seed} ${ph}: ${row.v.toFixed(2)} ${row.text}`);
+        assert.match(row.text, here.air ? /лучше бить с лёта/ : /отдаёшь сетку/);
+      }
+    }
+  });
+  assert.ok(n > 200 && weak > 100, `${n} later hits, ${weak} from a place where a volley is possible`);
+});
+test('after a missed ball, the review of these two balls does not recommend a later hit', () => {
+  let deep = 0, air = 0;
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => {
+    const S = D.spots(r);
+    for (const p of S.concat([-3.6, 3.6].flatMap(x => [6.5, 8, 9.2].map(z => ({ x, z }))))) {
+      const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path), top = here.air || here.best;
+      for (const phase of ['air', 'floor', 'glass1', 'glass2']) {
+        if (!top || here[phase] || !r.phases[phase]) continue;
+        const text = C.review({ ral: r, stand: p, contact: null, phase, path, by: 'me', spots: S, meAt: p }).rows[1].text;
+        if (top.phase === 'air') { air++; assert.match(text, /получилось бы с лёта/); } else { deep++; assert.match(text, /отдаёшь сетку/); assert.doesNotMatch(text, /получилось бы/); }
+      }
+    }
+  });
+  assert.ok(deep > 20 && air > 20, `${deep} and ${air} missed balls`);
+});
+test('the review of a volley of these two balls does not recommend a later hit, also if the volley is weak', () => {
+  let weak = 0;
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => {
+    const S = D.spots(r);
+    for (const p of S.concat([-3.6, 3.6].flatMap(x => [5, 6.5, 7.45, 8.5].map(z => ({ x, z }))))) {
+      const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path), c = here.air; if (!c) continue; if (here.best !== c) weak++;
+      const id = D.shotsFor(c)[0], target = { x: 0, z: -8 }, our = { ...D.hitBall(r, c, id, target, 1), result: { code: 'comfort', value: 0.5, hit: { y: 1 } } };
+      const text = C.review({ ral: r, stand: p, contact: c, phase: 'air', path, by: 'me', spots: S, meAt: c.player, shotId: id, target, our }).rows[1].text;
+      assert.match(text, /Момент выбран верно/); assert.doesNotMatch(text, /после (отскока|первого|второго)/, `${k} ${v} ${r.seed}`);
+    }
+  });
+  assert.ok(weak > 20, `${weak} weak volleys`);
 });
