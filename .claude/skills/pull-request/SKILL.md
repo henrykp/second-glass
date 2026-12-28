@@ -34,7 +34,7 @@ In each command, replace `<number>` with the number of your pull request. Withou
 ## Stages
 
 ### Prepare
-1. Do `git fetch origin`. Make the branch from `origin/main`, in a worktree if a different session uses the folder.
+1. Do `git fetch origin`. Make the branch from `origin/main`, in a worktree if a different session uses the folder. If the change needs a branch that is not merged, obey "Chained branches".
 2. Find the issue, and obey [docs/issues.md](../../../docs/issues.md). Set `status: in progress`.
 3. One pull request has one purpose. Put a different problem in a new issue.
 4. Update the documents, as [CLAUDE.md](../../../CLAUDE.md) specifies.
@@ -106,6 +106,29 @@ gh api graphql -f query='mutation{resolveReviewThread(input:{threadId:"<thread>"
 
 `node tools/pr.js` shows the numbers of the comment and of the thread.
 
+### Chained branches
+Use a chain if a change needs the code of a pull request that is not merged.
+
+1. Make the new branch from the previous branch. Open the pull request with `--base <previous branch>`. Then it shows only its own change.
+2. Write in its text: "Merge #<previous number> first. Do not merge this pull request while its base is `<previous branch>`." An early merge goes into the previous branch, not into `main`.
+3. If the previous branch changes, merge it into the next branch. Do this for each branch of the chain, in sequence.
+4. Tell the owner the sequence of the merges. The owner merges one pull request at a time, and its base must be `main`.
+
+The owner uses squash merges. Thus `main` gets a new commit that the next branch does not contain, and conflicts occur also with the correct base. Do these steps immediately after each merge:
+
+1. Do `git fetch origin`. Compare `main` with the merged branch: `git diff origin/<merged branch> origin/main`.
+2. If there is no difference, and the next branch contains the merged branch, do `git merge -s ours origin/main` in the next branch. This keeps its files and removes the conflicts.
+3. If there is a difference, do `git merge origin/main` and obey "Conflicts".
+4. Push. Then change the base to `main`, and correct the text of the pull request:
+
+```bash
+gh api -X PATCH repos/henrykp/second-glass/pulls/<number> -f base=main
+```
+
+5. Make sure that the pull request shows only its own change and has no conflict. Then tell the owner that it can be merged after its checks.
+
+Do not delete the merged branch before the base of the next pull request is `main`.
+
 ### Conflicts
 1. Do `git fetch origin` and `git merge origin/main`. Do not use a rebase, because it changes commits that are on GitHub.
 2. Read the two sides of each conflict, and keep the purpose of both. In tables, keep the lines of both sides and correct the numbers.
@@ -122,7 +145,7 @@ gh api graphql -f query='mutation{resolveReviewThread(input:{threadId:"<thread>"
 ### After the merge
 1. Make sure that the state is `MERGED`, and that the linked issues are closed.
 2. If the change completed an issue that is open, write the result in it.
-3. Look at the other open pull requests. Tell the owner if one of them now has a conflict.
+3. Look at the other open pull requests. If one of them is the next in a chain, obey "Chained branches" immediately. Tell the owner if a different one now has a conflict.
 4. Ask the owner before you delete the branch or the worktree. First make sure that they have no work that is not in `main`.
 
 A merge does not change the public site. Only a release does this.

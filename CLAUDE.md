@@ -31,6 +31,8 @@ Read these documents when your task is about their subject:
 - Discuss large changes of the plan with the owner first.
 - Do not publish the app, commit or push without a request from the owner.
 - The repository is `henrykp/second-glass`. Make a branch from `origin/main` and a pull request for each change.
+- **Chained branches:** if a change needs a branch that is not merged, make the new branch from that branch. Use that branch as the base of the pull request, not `main`.
+- After each merge in a chain, immediately update the next branch, as the skill `pull-request` specifies. A squash merge causes conflicts there, and the owner must not see them.
 - `main` is protected. A change must have a pull request and the status `Checks passed`. The owner merges it.
 - You can use a git worktree for parallel work. Run `npm ci` in each new worktree. Do not change the files in the worktree of a different session.
 - Theory and drills must give the same advice. If you change a score in `js/drills.js`, run `tests/theory.test.js`.
