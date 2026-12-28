@@ -96,6 +96,11 @@ test('a review tip names the chiquita only if the drill offers it', () => {
   }
   assert.ok(seen.weaktrue && seen.weakfalse && seen.closetrue, Object.keys(seen).join());
 });
+test('the review says that the ball was at the feet only if the opponent hit it low after the bounce', () => {
+  const C = require('../js/coach.js'), r = rally('back', 'close'), c = r.best, aim = { x: -2 * r.sx, z: -3 };
+  const said = (code, y) => C.review({ ral: r, stand: c.stand, contact: c, phase: c.phase, path: D.makePath(r.home, c.stand, r.read), by: 'me', spots: D.spots(r), meAt: c.player, shotId: 'chiquita', target: aim, our: { ...D.hitBall(r, c, 'chiquita', aim, 1), result: { code, value: 0.7, hit: { y } } } }).rows[2].text;
+  assert.match(said('floorBall', 0.5), /упал сопернику в ноги/); assert.match(said('floorBall', 0.9), /отбил после отскока/); assert.doesNotMatch(said('pushed', 0.5), /упал сопернику в ноги/);
+});
 test('there is no chiquita from deep, and none if the opponents are at their glass', () => {
   for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) for (let s = 1; s <= 3; s++) { const r = rally(k, v, s * 97); for (const c of Object.values(r.byPhase)) if (r.back || c.ball.z >= D.STEP || c.phase === 'air') assert.ok(!D.shotsFor(c).includes('chiquita'), k + v); assert.equal(!!r.best && r.best.foesUp, !!r.best && !r.back, k + v); }
 });
