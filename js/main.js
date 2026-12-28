@@ -75,13 +75,13 @@
   }
 
   function sendPartner(to, t0) { const n = partnerAt(t0); S.paSegs = S.paSegs.filter(s => s.t0 < t0); S.paSegs.push(Drills.makePath({ x: n.x, z: n.z }, to, t0, (n.v || 0) * 0.4)); }
-  const airSet = r => r.lob ? 'over' : r.back ? 'net' : 'ground';
-  const setNow = () => S.st === 'freezeB' || S.mode === 'pause' && S.plan ? Drills.setFor(S.plan) : S.t < S.first ? airSet(S.r) : 'ground';
+  const setNow = () => S.st === 'freezeB' || S.mode === 'pause' && S.plan ? Drills.setFor(S.plan) : Drills.setAhead(S.r, S.t >= S.first);
+  // The shot that the user selected: now, and for the contact c.
+  const shotNow = () => Drills.SETS[setNow()][S.slot], shotAt = c => Drills.shotsFor(c)[S.slot];
   // Until the user picks a target, it follows the shot.
-  const AIM = { lob: [-2.4, -8.3], low: [-2.4, -4.6], drive: [-2, -7], deep: [-2.4, -8], short: [-3.6, -3.2], punch: [-2, -7], bandeja: [-2.4, -7.8], vibora: [-3.6, -7.4], smash: [0, -6] };
   // S.part: a part of the court that the user selected; its point follows the shot. S.aimed: an exact point from a click.
   function autoAim() {
-    if (S.aimed) return; if (S.part !== null) { const c = S.plan; S.target = Drills.partAim(S.part, Drills.SETS[c ? Drills.setFor(c) : setNow()][S.slot], S.r, c); return; } const a = AIM[Drills.SETS[setNow()][S.slot]]; S.target = { x: a[0] * S.r.sx, z: a[1] };
+    if (S.aimed) return; if (S.part !== null) { const c = S.plan; S.target = Drills.partAim(S.part, c ? shotAt(c) : shotNow(), S.r, c); return; } const a = Drills.SHOTS[shotNow()].aim; S.target = { x: a[0] * S.r.sx, z: a[1] };
   }
   const mine = () => S.by === 'me' ? S.contact : null;
 
@@ -108,7 +108,7 @@
     if (k === 'pa' && S.pre.hit) L.push(mk(-S.pre.T, S.pre.hit, S.pre.v, { air: r.back }));
     if (k === 'pa' && S.by === 'pa') L.push(mk(S.contact.t, S.contact.ball, dirTo(S.contact.ball, S.target), { air: S.phase === 'air', shot: S.shot, open: S.shot === 'lob' ? 0.9 : 0.18, fh: S.contact.fh }));
     if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, dirTo(S.paPlan.ball, o.target), { air: S.paPlan.phase === 'air', shot: o.id, open: o.id === 'lob' ? 0.9 : 0.18, fh: S.paPlan.fh })); }
-    if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan, shot = c && (S.by ? S.shot : Drills.SETS[Drills.setFor(c)][S.slot]); if (c) L.push(mk(c.t, c.ball, dirTo(c.ball, S.target), { air: S.phase === 'air', shot, open: shot === 'lob' ? 0.9 : 0.18, fh: c.fh, ...(over() ? null : S.go) })); }
+    if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan, shot = c && (S.by ? S.shot : shotAt(c)); if (c) L.push(mk(c.t, c.ball, dirTo(c.ball, S.target), { air: S.phase === 'air', shot, open: shot === 'lob' ? 0.9 : 0.18, fh: c.fh, ...(over() ? null : S.go) })); }
     const h = S.our && S.our.result.hit; if (h && k === (h.i ? 'o2' : 'o1')) L.push(mk(S.contact.t + h.t, h, S.reply ? dirTo(h, S.replyTo) : DOWNF, { air: /olley|smash|bandeja|Over/.test(h.code), fh: h.fh, start: S.contact.t }));
     // adjacent swings do not overlap: the first has time to end, the second starts from the same stance
     for (let i = 1; i < L.length; i++) { const d = L[i].t - L[i - 1].t, m = L[i - 1].t + d * 0.45; if (d < 1.95) L[i - 1].to = m; L[i].start = Math.max(d < 1.95 ? m : L[i].t - 1, L[i].start === undefined ? -99 : L[i].start); }
@@ -145,7 +145,7 @@
   /* ---------- The hit ---------- */
   function strike(c, phase, by) {
     S.by = by || 'me'; S.contact = c; S.phase = c.phase = phase;
-    if (S.by === 'pa') { const o = Drills.shotOptions(S.r, c, 14).best; S.shot = o.id; S.target = o.target; } else S.shot = Drills.SETS[Drills.setFor(c)][S.slot]; S.illegal = S.r.serve && c.t < S.first;
+    if (S.by === 'pa') { const o = Drills.shotOptions(S.r, c, 14).best; S.shot = o.id; S.target = o.target; } else S.shot = shotAt(c); S.illegal = S.r.serve && c.t < S.first;
     S.our = struck(c, S.shot, S.target); const h = S.our.result.hit, base = S.our.opps, t = c.t;
     S.oppPath = base.map((o, i) => {
       if (h && h.i === i) { const p = Drills.replyFrom(o, h, S.r.foes[i]); h.fh = p.fh; return Drills.makePath(o, p, t + p.wait, 0, { v: p.v, a: 24 }); }
@@ -162,7 +162,7 @@
   function struck(c, shot, target) { const k = [c.t, shot, target.x, target.z].join(), q = S.early; if (q && q.k === k) return q.our; const our = Drills.hitBall(S.r, c, shot, target, S.r.seed ^ Math.round(c.t * 1000)); S.early = { k, our }; return our; }
   function foresee() {
     const c = S.committed ? S.plan : S.paPlan; if (S.st !== 'fly' || !c || c.t - S.t > 0.35 * rate()) return null;
-    if (S.committed) return { contact: c, by: 'me', shot: Drills.SETS[Drills.setFor(c)][S.slot], our: struck(c, Drills.SETS[Drills.setFor(c)][S.slot], S.target) };
+    if (S.committed) return { contact: c, by: 'me', shot: shotAt(c), our: struck(c, shotAt(c), S.target) };
     const o = Drills.shotOptions(S.r, c, 14).best; return { contact: c, by: 'pa', shot: o.id, our: struck(c, o.id, o.target) };
   }
   function partnerTakes() { S.paBusy = true; S.paPlan = S.r.paBest; S.guess = null; if (S.paPlan) { Drills.shotOptions(S.r, S.paPlan, 14); sendPartner(S.paPlan.stand, S.r.read); } }
@@ -296,7 +296,7 @@
     const bob = Math.sin(S.t * 2.4) * 0.006 + Math.abs(head.step) * 0.5 + head.ly, sway = head.lx + head.step, wide = Math.tan(c.fov * Math.PI / 360) / 0.754, ready = { hand: at(hs * 0.72 * Math.min(1.1, c.aspect / 1.25) + sway, -0.64 + bob, 0.84 / wide), dir: d(-hs * 0.5, 0.72, 0.42), normal: d(hs * 0.75, 0.1, -0.7) };
     let ps = ready, fr = null; const k = mine() || (S.committed || S.mode === 'pause' ? S.plan : null) || (S.whiffT ? { t: S.whiffT + 0.12, ghost: true } : S.guess);
     if (k) {
-      const SHOT = mine() ? S.shot : k.ghost ? 'low' : Drills.SETS[Drills.setFor(k)][S.slot], sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, aim = V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
+      const SHOT = mine() ? S.shot : k.ghost ? 'low' : shotAt(k), sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, aim = V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
       const up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : SHOT === 'smash' ? -0.35 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
       const back = up ? { hand: at(hs * 0.42, 0.02, 0.4), dir: d(hs * 0.25, 0.8, -0.5), normal: nrm } : { hand: at(s * 0.5, -0.24, 0.42), dir: d(s * 0.5, 0.75, -0.25), normal: nrm }, hit = { hand: ball.clone().addScaledVector(dir, -0.32), dir, normal: nrm }, fol = { hand: at(-s * 0.12, SHOT === 'lob' ? 0.12 : up ? -0.3 : -0.12, 0.72), dir: d(-s * 0.45, 0.75, 0.3), normal: nrm };
       // the racket moves in an arc: back, down behind the ball, through the contact point and on towards the target
@@ -411,7 +411,7 @@
   /* ---------- Court screen ---------- */
   const put = (id, h) => Icons.html($(id), h), I = Icons, say = t => { $('live').textContent = t; };
   const tone = v => v > 0.8 ? 'good' : v > 0.5 ? 'fair' : 'weak', mark = v => v > 0.8 ? I.ok : v > 0.5 ? I.mid : I.no, WORD = { good: 'хорошо', fair: 'средне', weak: 'слабо' };
-  const pathBar = n => `<ol class="path" aria-label="${$t('Шаги решения')}">${[$t('Место'), $t('Момент'), $t('Удар'), $t('Цель')].map((x, i) => `<li${i === n ? ' aria-current="step"' : i < n ? ' class="done"' : ''}>${i === 0 && n === 1 ? `<button data-back title="Backspace">${$t('Место: {n}', { n: S.spot + 1 })}</button>` : i === 2 && n === 3 ? `<button data-back title="Backspace">${$t('Удар: {x}', { x: $t(Drills.SHOTS[Drills.SETS[setNow()][S.slot]].name).toLowerCase() })}</button>` : x}</li>`).join('')}</ol>`;
+  const pathBar = n => `<ol class="path" aria-label="${$t('Шаги решения')}">${[$t('Место'), $t('Момент'), $t('Удар'), $t('Цель')].map((x, i) => `<li${i === n ? ' aria-current="step"' : i < n ? ' class="done"' : ''}>${i === 0 && n === 1 ? `<button data-back title="Backspace">${$t('Место: {n}', { n: S.spot + 1 })}</button>` : i === 2 && n === 3 ? `<button data-back title="Backspace">${$t('Удар: {x}', { x: $t(Drills.SHOTS[shotNow()].name).toLowerCase() })}</button>` : x}</li>`).join('')}</ol>`;
   const spotBtns = () => '<div class="pick">' + S.spots.map((p, i) => `<button data-spot="${i}" aria-pressed="${S.spot === i}"><span class="disc">${i + 1}</span>${I.arrow(p.x - S.r.home.x, p.z - S.r.home.z)}<span>${Coach.steps(S.r.home, p).replace(', ', ',<br>')}</span></button>`).join('') + '</div>';
   const phaseBtns = () => `<div class="pick tall">${PHASE_BTN.concat(S.r.pair ? [['pa', 'Берёт партнёр']] : []).map(([p, a], i) => `<button data-phase="${p}">${I.phase[p]}<span class="t"><span class="disc">${i + 1}</span>${$t(a)}</span></button>`).join('')}</div>`;
   const shotBtns = live => `<div class="pick${live ? '' : ' tall three'}">` + Drills.SETS[S.setShown = setNow()].map((id, i) => `<button data-shot="${i}" aria-pressed="${S.slot === i}">${live ? `<kbd>${'QWE'[i]}</kbd><span>${$t(Drills.SHOTS[id].name)}</span>` : `${I.shot[id]}<span class="t"><span class="disc">${i + 1}</span>${$t(Drills.SHOTS[id].name)}</span>`}</button>`).join('') + '</div>';

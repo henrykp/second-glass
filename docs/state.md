@@ -41,7 +41,7 @@ Date of last change: 27 December 2026.
 | File | Function |
 |---|---|
 | `js/physics.js` | Ball flight, bounces and aim. Constants `COURT`, `BALL`, `SURF` |
-| `js/drills.js` | Rallies, contact score, best point, three options (`spots`), shots, replies of the opponents |
+| `js/drills.js` | Rallies, contact score, best point, three options (`spots`), replies of the opponents. The table of shots (`SHOTS`), the sets of three (`SETS`) and the situation that selects a set (`SITUATIONS`) |
 | `js/levels.js` | Levels, custom level, history of the sets for each level, and old saves |
 | `js/flight.js` | Speed, direction and spin of the ball at one moment |
 | `js/tour.js` | The tour: steps, card, ring, dark layer and the block of other controls |
@@ -122,7 +122,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 216 tests. Tools: the release script and the state of a pull request. App: physics, drills, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | 221 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |

@@ -16,7 +16,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 4 | Settings for the hand and the court side. The default is the left hand | complete |
 | 5 | The user selects a point and does not move the player with keys | complete |
 | 6 | The user selects one of three points quickly | complete |
-| 7 | First drills: return of serve and two glass walls. No separate drill for the back glass | complete |
+| 7 | First drills: return of serve and two glass walls. No separate drill for the back glass | complete. Number 50 replaces the last sentence |
 | 8 | The menu must operate correctly in full screen | complete. The menu is now on the left. The owner did not confirm it |
 | 9 | A wider first-person view that shows the body, the ball and the court. Then a slightly smaller angle | complete, 125° |
 | 10 | The view switch must not cover the court. An icon is better | complete |
@@ -59,6 +59,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 47 | A preview of each pull request on Cloudflare | complete. Refer to [ci.md](ci.md) |
 | 48 | A skill for the full cycle of a pull request, also for the review comments | complete, not used for a full cycle yet. Refer to [the skill](../.claude/skills/pull-request/SKILL.md) |
 | 49 | A new user can select the language at the start of the tour | complete, no feedback yet |
+| 50 | More shots: topspin smash, bajada, chiquita and contrapared. A separate drill for the back glass | stage 1 of 6 is complete. Refer to [the issue](https://github.com/henrykp/second-glass/issues/27) |
 
 ## How to work with the owner
 - First make a plan and discuss it. Then do the work.
