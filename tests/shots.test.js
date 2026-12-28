@@ -68,6 +68,9 @@ test('the topspin smash is the best answer to a short lob, straight ahead, and w
   }
   assert.ok(n >= 18 && win / n > 0.7, `best in ${win} of ${n}`); assert.ok(straight / n > 0.85, `straight ahead ${straight} of ${n}, the limit of the review`); assert.ok(cross / n < 0.2, `crosscourt ${cross}`); assert.ok(home / n > 0.7, `back over the net ${home} of ${n}`);
 });
+test('the smash and the bandeja keep their position when a lob is short, so an early selection stays correct', () => {
+  for (const id of ['bandeja', 'smash']) assert.equal(D.SETS.near.indexOf(id), D.SETS.over.indexOf(id), id);
+});
 test('an overhead far from the net does not offer the topspin smash', () => {
   for (const v of ['mid', 'deep']) for (let s = 1; s <= 4; s++) { const r = rally('over', v, s * 97), c = r.byPhase.air; if (c && c.ball.z >= D.NEAR) assert.ok(!D.shotsFor(c).includes('topspin') && D.shotsFor(c).includes('vibora')); }
 });

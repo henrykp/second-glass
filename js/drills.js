@@ -149,8 +149,8 @@
     smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
     topspin: { name: 'Топспин-смэш', aim: [2, -5], clear: 0.15, max: 25, spin: 38, err: 1.8, base: 2.4, straight: true },
   };
-  // In each set from left to right: safe, medium, risky.
-  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], near: ['bandeja', 'smash', 'topspin'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'] };
+  // In each set from left to right: safe, medium, risky. A shot that is in two sets of the same rally keeps its position, because the user selects a position.
+  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], near: ['bandeja', 'topspin', 'smash'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'] };
   const NEAR = 4.5;                // an overhead nearer to the net than this can finish the rally
   // The situation selects the set: the first one that agrees with the contact.
   const SITUATIONS = [['late', c => c.phase !== 'air' && c.ball.y <= HIGH.from && c.ball.z >= LATE.z && !!c.player && frontOf(c) < LATE.front], ['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['near', c => c.ball.y > OVER && c.ball.z < NEAR], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['ground', () => true]];
