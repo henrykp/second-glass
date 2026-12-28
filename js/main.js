@@ -76,13 +76,24 @@
   }
 
   function sendPartner(to, t0) { const n = partnerAt(t0); S.paSegs = S.paSegs.filter(s => s.t0 < t0); S.paSegs.push(Drills.makePath({ x: n.x, z: n.z }, to, t0, (n.v || 0) * 0.4)); }
-  const setNow = () => S.st === 'freezeB' || S.mode === 'pause' && S.plan ? Drills.setFor(S.plan) : Drills.setAhead(S.r, S.t >= S.first, S.t);
+  const setNow = () => S.plan && (S.st === 'freezeB' || S.mode === 'pause' || S.committed) ? Drills.setFor(S.plan) : setLive();
+  /* Without pauses, the buttons must show the shot that a press gives. First: the best contact that is still ahead from this position,
+     so the names do not change while the ball passes the player or rises off the glass. From 0.2 s before it: the contact of a press now. */
+  function setLive() {
+    const r = S.r; if (S.t < S.first || S.st !== 'fly') return Drills.setAhead(r, S.t >= S.first, S.t);
+    let c = null;
+    if (S.dueFor !== S.segs.length) { S.dueFor = S.segs.length; S.due = Drills.fromStand(r, livePath()); }
+    for (const ph of ['floor', 'glass1', 'glass2']) { const d = S.due[ph]; if (d && d.t > S.t && (!c || Drills.worth(r, d) > Drills.worth(r, c))) c = d; }
+    if (!c || c.t < S.t + 0.2) c = contactNow() || c; return c ? Drills.setFor(c) : Drills.setAhead(r, true, S.t);
+  }
+  // The contact that a press on Space gives now.
+  function contactNow() { const c = Drills.bestContact(S.r.tr, S.t + 0.04, Math.min(S.miss, S.t + 0.2), livePath(), S.r.handSide); if (c) c.phase = Drills.phaseAt(S.r, c.t) || 'floor'; return c; }
   // The shot that the user selected: now, and for the contact c.
   const shotNow = () => Drills.SETS[setNow()][S.slot], shotAt = c => Drills.shotsFor(c)[S.slot];
   // Until the user picks a target, it follows the shot.
   // S.part: a part of the court that the user selected; its point follows the shot. S.aimed: an exact point from a click.
   function autoAim() {
-    if (S.aimed) return; if (S.part !== null) { const c = S.plan; S.target = Drills.partAim(S.part, c ? shotAt(c) : shotNow(), S.r, c); return; } const a = Drills.SHOTS[shotNow()].aim; S.target = { x: a[0] * S.r.sx, z: a[1] };
+    if (S.aimed) return; if (S.part !== null) { const c = S.plan; S.target = Drills.partAim(S.part, c ? shotAt(c) : shotNow(), S.r, c); return; } const a = Drills.SHOTS[S.plan ? shotAt(S.plan) : shotNow()].aim; S.target = { x: a[0] * S.r.sx, z: a[1] };
   }
   const mine = () => S.by === 'me' ? S.contact : null;
 
@@ -176,9 +187,9 @@
   }
   function swing() {                         // slow motion and real time: swing on Space
     if (S.st !== 'fly' || S.whiffT && S.t < S.whiffT + 0.45) return;
-    const p = livePath(), c = Drills.bestContact(S.r.tr, S.t + 0.04, Math.min(S.miss, S.t + 0.2), p, S.r.handSide);
+    const c = contactNow();
     const g = S.guess; S.guess = null;
-    if (c) { S.go = { start: S.t, u0: g && g.fh === c.fh ? phaseOf(S.t, g, -1, 1) : undefined }; S.plan = c; S.phase = c.phase = Drills.phaseAt(S.r, c.t) || 'floor'; S.freezeAt = 1e9; S.committed = true; if (S.part !== null) autoAim(); }
+    if (c) { S.go = { start: S.t, u0: g && g.fh === c.fh ? phaseOf(S.t, g, -1, 1) : undefined }; S.plan = c; S.phase = c.phase; S.freezeAt = 1e9; S.committed = true; autoAim(); }
     else { S.whiffT = S.t; S.whiff = { s: (g ? g.fh : true) ? 1 : -1, u0: g ? phaseOf(S.t, g, -1, 1) : undefined }; }
   }
   /* Without pauses: until you hit, the player takes the racket back early on the side where the ball will arrive, and waits. Players do the same on a court. */
@@ -187,7 +198,7 @@
     if (was && was.back !== undefined) { if (S.t < was.back + 0.2) return; S.guess = null; S.readyFor = 0; }      // changed their mind: first the racket returns to the ready position
     if (S.readyFor === n) return; const c = Drills.fromStand(S.r, livePath()).best; S.readyFor = n; if (!c || c.t < S.t + 0.05) return;
     if (S.guess && S.guess.fh !== c.fh) { S.guess.back = S.t; return; }
-    S.guess = { t: c.t, contact: c.ball, ball: c.ball, aim: dirTo(c.ball, S.target), air: c.phase === 'air', open: 0.18, fh: c.fh, s: c.fh ? S.r.handSide : -S.r.handSide, held: -0.2, start: S.guess ? S.guess.start : S.t };
+    S.guess = { t: c.t, contact: c.ball, ball: c.ball, phase: c.phase, aim: dirTo(c.ball, S.target), air: c.phase === 'air', open: 0.18, fh: c.fh, s: c.fh ? S.r.handSide : -S.r.handSide, held: -0.2, start: S.guess ? S.guess.start : S.t };
   }
   function confirmShot() { if (S.st === 'freezeB') { S.st = 'fly'; S.committed = true; S.freezeAt = 1e9; cam.ox = cam.oy = 0; panel(); } }
 

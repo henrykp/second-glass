@@ -101,10 +101,28 @@ const err = [];
       A.cfg.mode = 'pause'; A.newRally(7, 'high'); A.start(); A.setShot(2);
       for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) { if (A.S.st === 'freezeA') { A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.choosePhase('glass1'); } else if (A.S.st === 'freezeB') { o.push(third()); A.confirmShot(); } A.step(1 / 60); }
       o.push(A.S.shot, A.S.rev.rows.every(x => x.v > 0.8)); A.cfg.mode = 'slow'; A.newRally(7, 'high'); A.start(); const live = [];
-      for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) { if (A.S.st === 'fly') { const x = third(); if (live[live.length - 1] !== x) live.push(x); } A.step(1 / 60); }
+      for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) { if (A.S.st === 'fly') { if (A.S.spot === null && A.S.t >= A.S.r.read) A.chooseSpot(A.S.spots.findIndex(s => s.good)); const x = third(); if (live[live.length - 1] !== x) live.push(x); } A.step(1 / 60); }
       W.render = render; A.setShot(0); return { o, live };
     });
     assert.ok(/Bajada/.test(r.o[0]) && r.o[1] === 'bajada' && r.o[2] === true, JSON.stringify(r)); assert.ok(r.live.length === 2 && /Bajada/.test(r.live[0]) && /Drive/.test(r.live[1]), JSON.stringify(r)); return r.live.join(', then ');
+  });
+  await step('without pauses strikes the shot that the button shows off the glass', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, bad = [], seen = {}; let n = 0; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'slow'; A.setShot(2);
+      for (const [d, v] of [['over', 'mid'], ['over', 'deep'], ['pair', 'cross'], ['back', 'high'], ['double', 'sideBack']]) for (const seed of [97, 194, 291]) for (const lead of [0.01, 0.06, 0.12, 0.18]) {
+        A.cfg.drill = d; A.newRally(seed, v); const S = A.S, g = S.r.byPhase.glass2 || S.r.byPhase.glass1; if (!g) continue; A.start(); let at = null, live = [];
+        for (let i = 0; i < 4000 && S.st !== 'review'; i++) {
+          if (S.st === 'fly' && S.spot === null && S.t >= S.r.read) { S.spots[0] = { ...g.stand, good: true }; A.chooseSpot(0); }
+          if (S.st === 'fly' && S.t > S.first && !S.committed) { const x = document.querySelector('[data-shot="2"] span').textContent; if (live[live.length - 1] !== x) live.push(x); }
+          if (at === null && S.st === 'fly' && S.t >= g.t - lead && /glass/.test(Drills.phaseAt(S.r, S.t))) { at = document.querySelector('[data-shot="2"] span').textContent; A.swing(); if (!S.committed) at = ''; }
+          A.step(1 / 60);
+        }
+        if (live.length > 3) bad.push([d, v, seed, lead, ...live].join(' '));
+        if (at && S.by === 'me') { const name = $t(Drills.SHOTS[S.shot].name), aim = Drills.SHOTS[S.shot].aim; n++; seen[name] = (seen[name] || 0) + 1; if (at !== name || Math.abs(S.target.z - aim[1]) > 1e-9) bad.push([d, v, seed, lead, at, name, S.target.z].join(' ')); }
+      }
+      W.render = render; A.setShot(0); return { n, bad, seen };
+    });
+    assert.deepEqual(r.bad, []); assert.ok(r.n > 25 && r.seen.Bajada > 5 && r.seen.Drive > 5, JSON.stringify(r)); return JSON.stringify(r.seen);
   });
   await step('has a level for each hint and tempo, and changes the hint in the middle of a rally', async () => {
     const r = await p.evaluate(() => {
