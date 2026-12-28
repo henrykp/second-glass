@@ -322,13 +322,16 @@
     serve: { wall: 36, body: 24, centre: 23, weak: 17 }, back: { glass: 35, close: 27, high: 20, fast: 18 }, double: { sideBack: 42, backSide: 38, sideOnly: 20 },
     net: { body: 28, feet: 27, wide: 20, first: 25 }, over: { short: 30, mid: 42, deep: 28 }, pair: { centre: 26, pulled: 20, lobPa: 22, cross: 18, mine: 14 },
   };
+  WEIGHTS.long = WEIGHTS.serve;
   const DRILLS = {
-    serve:  { name: 'Приём подачи', variants: SERVES, home: { x: 2.9, z: 8.5 }, partner: { x: -2.5, z: 7.6 } },
+    serve:  { name: 'Приём подачи', variants: SERVES, home: { x: 2.9, z: 8.5 }, partner: { x: -2.5, z: 7.6 }, serve: true },
     back:   { name: 'Заднее стекло', variants: BACKS, home: { x: 2.4, z: 8.2 }, partner: { x: -2.5, z: 8.0 } },
     double: { name: 'Два стекла', variants: DOUBLES, home: { x: 2.4, z: 8.2 }, partner: { x: -2.5, z: 8.0 } },
     net:    { name: 'У сетки', variants: NET, home: { x: 2.4, z: 2.8 }, partner: { x: -2.4, z: 2.8 }, back: true },
     over:   { name: 'Над головой', variants: OVERHEAD, home: { x: 2.4, z: 2.8 }, partner: { x: -2.4, z: 2.8 }, back: true },
     pair:   { name: 'С партнёром', variants: PAIR, home: { x: 2.4, z: 2.8 }, partner: { x: -2.4, z: 2.8 }, back: true, pair: true },
+    // It starts with a serve, and long.js makes the next balls. set: how many rallies are in one set, if it is not ten.
+    long:   { name: 'Длинный розыгрыш', variants: SERVES, home: { x: 2.9, z: 8.5 }, partner: { x: -2.5, z: 7.6 }, serve: true, long: true, set: 3 },
   };
   const READ_T = 0.36;                       // the time to read the hit before the decision
 
@@ -358,10 +361,10 @@
 
   function makeRally(kind, opt) {
     const seed = opt.seed >>> 0, sx = opt.side === 'left' ? -1 : 1, handSide = opt.hand === 'left' ? -1 : 1, r = rng(seed), foe = x => (opt.foes && opt.foes[x < 0 ? 0 : 1]) === 'left' ? -1 : 1;     // foes: the hand of the opponent on your left and on your right
-    const variant = opt.variant && opt.variant !== 'mix' ? opt.variant : pickVariant(kind, r), D = DRILLS[kind], V = D.variants[variant], rs = rng(seed ^ 0x5bd1e995), spinKind = kind === 'serve' && opt.spin ? opt.spin === 'mix' ? pickSpin(rs) : opt.spin : null, sp = SPINS[spinKind];
+    const variant = opt.variant && opt.variant !== 'mix' ? opt.variant : pickVariant(kind, r), D = DRILLS[kind], V = D.variants[variant], rs = rng(seed ^ 0x5bd1e995), spinKind = DRILLS[kind].serve && opt.spin ? opt.spin === 'mix' ? pickSpin(rs) : opt.spin : null, sp = SPINS[spinKind];
     for (let n = 0; n < 400; n++) {
       let from, spinR, opps, sideR = 0;
-      if (kind === 'serve') {
+      if (D.serve) {
         from = { x: sx * r.in(-2.1, -0.7), y: r.in(0.72, 0.92), z: -7.35 }; spinR = r.in(-20, -8);
         if (sp) { spinR = rs.in(...sp.top); sideR = rs.in(...sp.side) * foe(from.x); }
         opps = [{ x: from.x + 0.62 * foe(from.x), z: -7.45, to: { x: sx * -2.3, z: -3.5 }, v: 2.7, delay: 0.3 }, { x: sx * 2.3, z: -2.8 }];
@@ -385,7 +388,7 @@
       if (V.walls && walls.join() !== V.walls.join()) continue;
       if (variant === 'wall' && walls[0] !== 'side') continue;
       const H = V.home || D.home, Q = V.partner || D.partner, home = { x: H.x * sx, z: H.z }, partner = { x: Q.x * sx, z: Q.z };
-      const ral = { spinKind, top: spinR, side: sideR, foes: [foe(from.x), foe(-from.x)], kind, seed, variant, name: V.name, sx, handSide, from, spin, v: a.v, speed: a.speed, target, tr, walls, phases: phasesOf(tr), opps, home, partner, serve: kind === 'serve', back: !!D.back, pair: !!D.pair, hold: !!V.hold, lob: !!V.lob, read: V.lob ? 0.7 : READ_T };
+      const ral = { spinKind, top: spinR, side: sideR, foes: [foe(from.x), foe(-from.x)], kind, seed, variant, name: V.name, sx, handSide, from, spin, v: a.v, speed: a.speed, target, tr, walls, phases: phasesOf(tr), opps, home, partner, serve: !!D.serve, back: !!D.back, pair: !!D.pair, hold: !!V.hold, lob: !!V.lob, read: V.lob ? 0.7 : READ_T };
       if (!settle(ral, V)) continue;
       if (opt.phase && (!ral.best || ral.best.phase !== opt.phase)) continue;
       return ral;
@@ -540,7 +543,9 @@
     res.best = ids.map(k => res[k]).sort((a, b) => b.value - a.value)[0];
     res.ids = ids; yield m[n] = res;
   }
-  function hitBall(ral, contact, id, target, seed) {
+  // In a long rally a fault gets a second attempt with a different scatter: a good decision then rarely ends the rally by bad luck, and a bad one still does it often.
+  function hitBall(ral, contact, id, target, seed) { const a = strike(ral, contact, id, target, seed); return ral.long && a.result.value === 0 ? strike(ral, contact, id, target, seed ^ 0x2545f491) : a; }
+  function strike(ral, contact, id, target, seed) {
     const shot = plainShot(id, contact.ball, target), v = withError(shot, id, qualityFor(id, contact), rng(seed));
     const tr = P.simulate(contact.ball, v, shot.spin, { maxFloor: 4 }), opps = oppsAt(ral, contact.t);
     return { tr, result: judge(tr, opps, foesBack(ral, opps), SHOTS[id].go ? contact.ball.z : undefined, ral.foe), opps, id, target };

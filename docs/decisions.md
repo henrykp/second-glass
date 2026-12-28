@@ -19,6 +19,11 @@ Do not change these decisions without a reason. Add new decisions to this docume
 | The easy level with the ball path is the default | A beginner sees where the ball goes |
 | Five levels join the hint and the tempo, and there is a custom level | The levels increase the difficulty in small steps |
 | Numbers stay on their points, and "me" is translucent | Numbers at a distance from their points were not clear |
+| A long rally has a maximum of five hits for each side. A winner or a fault can end it early | On 28 December 2026 the owner asked for longer play |
+| In a long rally, a short mark after each hit and the full review at the end | The review does not stop the rally |
+| In a long rally, approximately 3 of 4 balls come to the user | The user makes many decisions, but the partner also plays |
+| In a long rally, the opponents adapt to repeated lobs. The scores in the other drills do not change | Without this rule, the lob is almost always the best shot from the back |
+| The strength of the opponents is a separate setting of the long rally | A level changes only the hint and the tempo |
 | All documents are in English and use ASD-STE100 | Refer to [writing.md](writing.md) |
 
 The owner did not give an opinion on these subjects: the court side, the accuracy of the scores, the glass bounce, the better view and the "Real time" tempo.
@@ -76,6 +81,14 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A medium lob and a first volley are only balls that the player can hit in the air** (`best: 'air'`). Before, 30 of 100 medium lobs came too fast and too deep. The best position was then near the glass, but the lesson says to keep the net. The drill has a different ball for this: the lob behind the player.
 - **In two balls, a hit after the bounce or the glass is worth 45% less** (`hold` and `LEAVE` in `js/drills.js`). The reason is that the opponents get the net. These balls are the medium lob and the first volley. With 25%, the review still praised some of these hits. The other balls do not use this rule. For example, the lessons let the ball bounce for a deep lob and for a lob behind the partner. We selected this value ourselves.
 - **"Back glass" uses only rallies that agree with its advice** (`best`, `stand` and `ball` in `BACKS`). Without this rule, the review tip and the best position did not agree in some rallies.
+- **A long rally is a chain of exchanges, and each exchange is a rally of the old type.** Thus the positions, the scores, the tips and the review are the same as in the other drills. This is an exception to "The app calculates the full rally before it starts": the next ball depends on the shot of the user. The app calculates it in small parts while the ball flies.
+- **The opponents use the balls of the other drills** (`BALLS` in `js/long.js`). The places of the two pairs select the possible balls. A ball must be possible for the user or for the partner. If the app does not find one, it uses a simple ball.
+- **The serve of the opponents always starts the rally.** The app does not have a serve of the user. The opponents do not make a fault on the return, because then there is no rally.
+- **A pair at the net stays at the net after its hit.** From the back, the pair goes forward after a good lob or chiquita. It also goes forward after a ball that sends the opponents to their glass (`after` in `js/long.js`).
+- **After each lob, the opponents wait 0.7 m deeper, and the next deep lob is worth 0.15 less** (`waitZ` and `READY`). Two lobs are the maximum. Each other shot removes half of a lob from their memory. We selected these values by trial.
+- **The strength of the opponents changes their reaction, their speed, their reach, their faults and their choice of balls** (`FOES`). Medium opponents have the limits of the other drills. The other values are estimates.
+- **In a long rally, a fault gets a second attempt with a different scatter** (`hitBall`). With one attempt, a good shot was a fault in approximately 1 of 8 rallies of the test, and the rally ended early. The review shows the chance for one attempt, as in the other drills.
+- **The score of a long rally has two parts.** The mean of its hits is 90%. The other 10% is the part of the hits after which the pair had the net. Who wins the point does not change the score. A rally with one hit has no score for the net.
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
 - **The camera** points at the net. It turns only when the ball is near the edge of the frame. During a pause it points at the ball.

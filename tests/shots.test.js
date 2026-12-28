@@ -137,5 +137,6 @@ const ADVICE = {
 };
 test('the advice on fixed balls stays the same', () => {
   for (const k in ADVICE) { const [d, v] = k.split(' '), r = rally(d, v), b = D.shotOptions(r, r.best || r.paBest, 24).best, [id, value] = ADVICE[k]; assert.ok(b.id === id && Math.abs(b.value - value) < 0.03, `${k}: ${b.id} ${b.value.toFixed(2)}, before ${id} ${value}`); }
-  assert.equal(Object.keys(ADVICE).length, Object.values(D.DRILLS).reduce((n, d) => n + Object.keys(d.variants).length, 0), 'each ball of each drill is in the table');
+  assert.equal(Object.keys(ADVICE).length, Object.values(D.DRILLS).reduce((n, d) => n + (d.long ? 0 : Object.keys(d.variants).length), 0), 'each ball of each drill is in the table');
+  for (const v in D.DRILLS.long.variants) { const a = rally('serve', v), b = rally('long', v); assert.deepEqual([a.best.t, a.best.score, a.tr.pts.length], [b.best.t, b.best.score, b.tr.pts.length], 'a long rally starts with the same serves'); }
 });

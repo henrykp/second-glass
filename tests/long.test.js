@@ -49,3 +49,12 @@ test('the same decisions give the same rally, and a different decision gives a d
 test('a bad decision ends the rally earlier', () => {
   const mean = f => { let n = 0; for (let i = 1; i <= 12; i++) n += play({ seed: i * 991, side: 'right', hand: 'right', foe: 'strong' }, f).legs.length / 12; return n; }, good = mean(), bad = mean((r, c, o) => o.ids.map(k => o[k]).sort((a, b) => a.value - b.value)[0]); assert.ok(good > bad, `${good} and ${bad}`);
 });
+test('a fault gets one more attempt in a long rally only, so good decisions seldom end it by bad luck', () => {
+  const r = L.start({ seed: 53, side: 'right', hand: 'right', foe: 'medium' }), c = r.best, o = D.shotOptions(r, c, 16), bad = o.ids.map(k => o[k]).sort((a, b) => a.inPlay - b.inPlay)[0], faults = long => { r.long = long; let n = 0; for (let i = 1; i <= 200; i++) if (D.hitBall(r, { ...c, q: 0.6 }, bad.id, bad.target, i * 7919).result.value === 0) n++; r.long = true; return n; };
+  const one = faults(false), two = faults(true); assert.ok(one > 20 && two > 0 && two < one * 0.75, `${two} and ${one} of 200`);
+});
+test('the score of a long rally is about the decisions, not about who won the point', () => {
+  const C = require('../js/coach.js'), r = L.start({ seed: 53, side: 'right', hand: 'right', foe: 'medium' }), leg = (total, value, net, hit) => ({ r, by: 'me', shot: 'lob', target: { x: -2, z: -8.4 }, contact: r.best, net, our: { result: { code: value ? hit ? 'comfort' : 'winner' : 'long', value, hit: hit ? { y: 1 } : undefined } }, rev: { total, tip: '', rows: [{ name: 'Позиция', v: total / 100 }] } });
+  const won = C.long([leg(90, 0.6, true, true), leg(80, 1, true)]), lost = C.long([leg(90, 0.6, true, true), leg(80, 0, true)]), back = C.long([leg(90, 0.6, false, true), leg(80, 1, false)]);
+  assert.equal(won.total, lost.total); assert.ok(won.total > back.total && won.total - back.total <= 10); assert.equal(won.low, 1); assert.notEqual(won.end, lost.end); assert.equal(C.long([leg(77, 1, false)]).total, 77, 'one hit has no part for the net');
+});
