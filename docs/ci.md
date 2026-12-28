@@ -53,7 +53,7 @@ gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo henrykp/second-glass
 
 Do not add an API key or the inputs `anthropic_federation_rule_id` and `anthropic_organization_id` to the action. Those methods use the credits of the Claude Console.
 
-If the job stops with `result is_error:true`, Claude did not complete the review. The log does not show the reason. If the log also shows `total_cost_usd: 0`, Claude refused the first request. Do these checks:
+If the job stops with `result is_error:true`, Claude did not complete the review. The step "Show the reason of the failure" shows the error. If the error is about a limit or the token, do these steps:
 
 1. Look at the usage limits of the subscription in the [Claude settings](https://claude.ai/settings/usage). If a limit is full, wait until it resets.
 2. If the limits are not full, replace the token.
