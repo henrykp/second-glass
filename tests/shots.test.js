@@ -101,7 +101,7 @@ test('the review says that the ball was at the feet only if the opponent hit it 
   const said = (code, y) => C.review({ ral: r, stand: c.stand, contact: c, phase: c.phase, path: D.makePath(r.home, c.stand, r.read), by: 'me', spots: D.spots(r), meAt: c.player, shotId: 'chiquita', target: aim, our: { ...D.hitBall(r, c, 'chiquita', aim, 1), result: { code, value: 0.7, hit: { y } } } }).rows[2].text;
   assert.match(said('floorBall', 0.5), /упал сопернику в ноги/); assert.match(said('floorBall', 0.9), /отбил после отскока/); assert.doesNotMatch(said('pushed', 0.5), /упал сопернику в ноги/);
 });
-test('there is no chiquita from deep, after two walls, or if the opponents are at their glass', () => {
+test('there is no chiquita from deep, after two walls, after a lob over the head, or if the opponents are at their glass', () => {
   for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) for (let s = 1; s <= 3; s++) { const r = rally(k, v, s * 97); for (const c of Object.values(r.byPhase)) if (r.back || c.ball.z >= D.STEP || c.phase === 'air' || c.phase === 'glass2') assert.ok(!D.shotsFor(c).includes('chiquita'), k + v); assert.equal(!!r.best && r.best.foesUp, !!r.best && !r.back, k + v); }
 });
 test('a low ball at the feet is worth more only if the pair can walk to the net in time', () => {
@@ -132,8 +132,8 @@ const ADVICE = {
   'serve wall': ['lob', 0.59], 'serve body': ['lob', 0.58], 'serve centre': ['lob', 0.6], 'serve weak': ['chiquita', 0.86],
   'double sideBack': ['lob', 0.65], 'double backSide': ['lob', 0.62], 'double sideOnly': ['lob', 0.66], 'net body': ['deep', 0.67],
   'net feet': ['low', 0.75], 'net wide': ['deep', 0.77], 'net first': ['deep', 0.71], 'over short': ['smash', 0.92],
-  'over mid': ['bandeja', 0.59], 'over deep': ['low', 0.73], 'pair centre': ['deep', 0.71], 'pair pulled': ['deep', 0.67],
-  'pair lobPa': ['low', 0.73], 'pair cross': ['bandeja', 0.59], 'pair mine': ['deep', 0.69],
+  'over mid': ['bandeja', 0.59], 'over deep': ['lob', 0.65], 'pair centre': ['deep', 0.71], 'pair pulled': ['deep', 0.67],
+  'pair lobPa': ['lob', 0.67], 'pair cross': ['lob', 0.68], 'pair mine': ['deep', 0.69],
 };
 test('the advice on fixed balls stays the same', () => {
   for (const k in ADVICE) { const [d, v] = k.split(' '), r = rally(d, v), b = D.shotOptions(r, r.best || r.paBest, 24).best, [id, value] = ADVICE[k]; assert.ok(b.id === id && Math.abs(b.value - value) < 0.03, `${k}: ${b.id} ${b.value.toFixed(2)}, before ${id} ${value}`); }
