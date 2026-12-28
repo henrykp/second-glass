@@ -248,5 +248,6 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The candidate has an attestation.** The release accepts only a file that `ci.yml` made from the same commit of `main`.
 - **The site gets its files from the published release.** Thus the first deployment and a return to an earlier release use the same procedure.
 - **The code review signs in without a stored key.** It uses the identity token of GitHub. Thus no key can leak, and no key has an end date. The owner selected this on 27 December 2026.
+- **The Chromium check has four parts, and each part uses two browsers.** The time goes to the geometry of the 3D picture, so a smaller picture is not faster. The renderer of Mesa was slower than SwiftShader. One browser uses approximately two processors, and a computer of GitHub has four.
 - **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.
 - **Only the text that a user of the app sees stays in Russian.** It is the translation key. Comments, logs, error messages, test names and developer pages are in English. The owner decided this on 27 December 2026. ESLint finds Russian comments.

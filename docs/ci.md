@@ -21,10 +21,19 @@ Dependabot looks for new versions of the npm packages and the actions each month
 | Code and documents | ESLint, the document check and `actionlint` for the workflow files |
 | Unit tests | `npm test` |
 | Site files | Puts the app files in one folder. All subsequent jobs use this folder |
-| Browser (chromium, webkit) | Opens the app, plays all drills and opens all theory topics in three languages |
+| Browser (chromium, 1/4 to 4/4) | Opens the app, plays all drills and opens all theory topics in three languages. Each job does a different part of the steps |
+| Browser (chromium, text) | Examines the text on all screens in three languages |
+| Browser (webkit) | Does all steps of the four parts in the Safari engine |
 | Checks passed | Shows one result for all checks |
 
 ESLint shows its messages on the changed lines of the pull request.
+
+### The parts of the browser check
+`tests/browser/smoke.js` divides its steps. Each step is in exactly one part. The table `COST` in this file has the time of each slow step. If you add a step of more than 5 seconds, add it to `COST`. Then the parts stay equal.
+
+If you change the quantity of parts, change all values of `part` in `checks.yml`. For five parts, they are `1/5` to `5/5`.
+
+The Chromium jobs do not install packages of Ubuntu. The computer of GitHub has the libraries of Chromium, and the package server is sometimes very slow.
 
 ## Automated code review
 Claude reviews each pull request from a branch of this repository. It does not review pull requests from forks or from Dependabot, because GitHub does not give them an identity token. A person must review those.
