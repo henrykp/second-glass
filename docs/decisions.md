@@ -61,6 +61,11 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The theory recommends the topspin smash straight ahead for a short lob.** In our physics, a hit across the court touches the side glass and goes to the opponents. Thus the review does not recommend this target (`straight` in `SHOTS`), also in the few rallies in which it has a good score. If the user selects this target, the score is for the real flight of the ball. The quiz accepts the flat smash also, because it is simpler.
 - **The theory gives no distance for the selection between a flat smash and a topspin smash.** [PadelBrowser](https://www.padelbrowser.com/blog/how-to-hit-a-smash-in-padel) recommends the flat smash for the shortest lobs. Other pages do not agree with each other. In our physics, the distance has no effect on the selection. A rule that the drill does not confirm is bad advice.
 - **The speed, the spin and the error of the topspin smash are estimates.** The sources say that it is slower and more difficult than a flat smash. We found no measurements.
+- **The chiquita appears only less than 7.4 m from the net, and only if the opponents are at the net** (`step` in `SITUATIONS`). There it replaces the low ball. The three shots are then clear: over the opponents, at their feet, or hard.
+- **The score of a ball at the feet includes the move to the net** (`FORWARD` in `js/drills.js`). An opponent must lift this ball. The score is higher if our pair can walk most of the distance before the opponent touches the ball. A slow ball gives more time than a fast ball.
+- **From deep, this part of the score is zero.** Without this limit, a low ball from the glass had a better score than a lob. The theory recommends the lob there.
+- **After a chiquita, the two players go forward.** The sources do not agree. One source recommends an immediate move, and a different source warns about it. The theory tells the user to go forward and to stop before the opponent hits.
+- **The speed and the error of the chiquita are estimates.** [PadelBrowser](https://www.padelbrowser.com/blog/how-to-hit-a-chiquita-in-padel) and [Padel Rules](https://padel-rules.pages.dev/techniques/chiquita) give no speed.
 - **"Back glass" uses only rallies that agree with its advice** (`best`, `stand` and `ball` in `BACKS`). Without this rule, the review tip and the best position did not agree in some rallies.
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
@@ -238,7 +243,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A script closes the window.** In a sandbox without forms, `method=dialog` does not operate.
 
 ### Theory
-- **There are 13 topics and 64 questions.**
+- **There are 14 topics and 68 questions.**
 - **Position questions use new rallies.** Thus they are always different.
 - **Some questions have more than one correct answer.** The explanation gives the reason.
 - **An incorrect answer returns at the end of the quiz.** Two correct answers in sequence remove it from the error list.

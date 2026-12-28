@@ -118,7 +118,7 @@
   /* ---------- Players ---------- */
   const UPF = { x: 0, z: -1 }, DOWNF = { x: 0, z: 1 }, gone = { x: 0, y: 1, z: 0 };
   // The tilt of the racket face; a bajada goes from high to low.
-  const face = id => id === 'lob' ? { open: 0.9 } : id === 'bajada' ? { open: 0.04, cut: 0.45 } : id === 'contra' ? { open: 0.75 } : id === 'topspin' ? { open: 0.18, cut: -1 } : { open: 0.18 };
+  const face = id => id === 'lob' ? { open: 0.9 } : id === 'bajada' ? { open: 0.04, cut: 0.45 } : id === 'contra' ? { open: 0.75 } : id === 'topspin' ? { open: 0.18, cut: -1 } : id === 'chiquita' ? { open: 0.32, cut: 0.2 } : { open: 0.18 };
   // A hit of our pair for the player model: a hit into the own glass turns the body around.
   const stroke = (c, id, target) => ({ aim: Drills.SHOTS[id].glass ? { x: 0, z: 1 } : dirTo(c.ball, target || S.target), fh: Drills.isForehand(id, c), shot: id, ...face(id) });
   // Swings of a player: the opponent's hit at the start, the partner's hit before it, our hit and the reply.
@@ -173,8 +173,8 @@
       const back = high && S.our.result.value > 0; return Drills.makePath(o, { x: o.x, z: S.r.back ? o.z : back ? Math.max(-7, o.z - 2.4) : Math.min(o.z + 0.4, -2.8) }, t + 0.35, 0, { v: 3, a: 7 });
     });
     if (h) { S.replyTo = { x: S.r.sx * (h.i ? 2.4 : -2.4), z: 7.2 }; const fast = h.y > 1.5 && !S.r.back; S.reply = Physics.simulate(h, Physics.aimClear(h, S.replyTo, fast ? 0.1 : 0.35, fast ? 25 : 14, { x: 0, y: 0, z: 0 }).v, null, { maxFloor: 5 }); }
-    // after a lob the pair goes to the net, otherwise it returns to base. After a contrapared it stays back, because a hard overhead can follow
-    const go = (S.shot === 'lob' || S.r.back) && !Drills.SHOTS[S.shot].glass && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
+    // after a lob or a chiquita the pair goes to the net, otherwise it returns to base. After a contrapared it stays back, because a hard overhead can follow
+    const go = (S.shot === 'lob' || S.shot === 'chiquita' || S.r.back) && !Drills.SHOTS[S.shot].glass && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
     S.segs = S.segs.filter(s => s.t0 <= t); const p = meAt(t); if (S.by === 'me' || S.r.back && go) S.segs.push(Drills.makePath({ x: p.x, z: p.z }, { x: S.r.back ? Drills.clamp(p.x, -3.2, 3.2) : S.r.sx * 2.4, z }, t + 0.3, 0)); if (go) { const q = partnerAt(t); sendPartner({ x: S.r.back ? q.x : S.r.partner.x, z }, t + 0.3); }
     S.think = S.by === 'me' && !S.illegal ? Drills.shotSteps(S.r, c, 24) : null; const res = S.our.result, land = S.our.tr.events[0], back = h ? null : Drills.comesBack(S.our.tr); S.end = t + (S.illegal ? 0.9 : h ? h.t + 0.55 : back ? Math.min(3.4, back.t + 0.3) : Math.min(2.6, (S.our.tr.events[1] || land || { t: 1 }).t + 0.35)); S.st = 'out';
     S.dist = res; panel();
@@ -321,7 +321,7 @@
     if (k) {
       const SHOT = mine() ? S.shot : k.ghost ? 'low' : shotAt(k), sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), turn = !k.ghost && !!Drills.SHOTS[SHOT].glass, s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, sc = turn ? Math.sign(ball.clone().sub(c.position).dot(R)) || 1 : s, aim = turn ? V(0, 0, 1) : V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
       // cut: the hand goes from above the ball to below it, as the theory says about the bajada
-      const cut = SHOT === 'bajada', kick = SHOT === 'topspin', high = ball.y - c.position.y, up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : turn ? 0.75 : SHOT === 'smash' ? -0.35 : kick ? 0.05 : SHOT === 'bajada' ? -0.1 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
+      const cut = SHOT === 'bajada', kick = SHOT === 'topspin', high = ball.y - c.position.y, up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : SHOT === 'chiquita' ? 0.42 : turn ? 0.75 : SHOT === 'smash' ? -0.35 : kick ? 0.05 : SHOT === 'bajada' ? -0.1 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
       const back = up ? { hand: at(hs * 0.42, 0.02, 0.4), dir: d(hs * 0.25, 0.8, -0.5), normal: nrm } : { hand: at(sc * 0.5, cut ? high + 0.12 : -0.24, 0.42), dir: d(sc * 0.5, 0.75, -0.25), normal: nrm }, hit = { hand: ball.clone().addScaledVector(dir, -0.32), dir, normal: nrm }, fol = { hand: at(-sc * 0.12, SHOT === 'lob' || turn ? 0.12 : up ? kick ? -0.12 : -0.3 : cut ? -0.42 : -0.12, 0.72), dir: d(-sc * 0.45, 0.75, 0.3), normal: nrm };
       // the racket moves in an arc: back, down behind the ball, through the contact point and on towards the target
       const K = (u, p) => ({ u, ...p }), far = aim.clone().multiplyScalar(up ? 0.22 : 0.26), drop = up ? { hand: at(hs * 0.4, kick ? 0 : 0.16, 0.36), dir: d(hs * 0.2, -0.2, -0.9), normal: nrm } : { hand: at(sc * 0.56, cut ? high + 0.04 : Math.min(-0.3, high - 0.12), 0.4), dir: d(sc * 0.75, cut ? 0.45 : 0.05, -0.4), normal: nrm }, ext = { hand: hit.hand.clone().add(far).add(V(0, up ? kick ? 0.1 : -0.12 : cut ? -0.14 : 0.08, 0)), dir: dir.clone().add(d(0, 0, 0.7)), normal: nrm };

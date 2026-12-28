@@ -123,7 +123,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 232 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | 237 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name. `JOBS=2` divides the steps between two browsers. Without it, a computer with many processors uses a maximum of four. `PART=2/4` does the second of four parts |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |
@@ -146,7 +146,7 @@ The scripts in `tests/browser/` give more detail. Start the server first with `n
 | `places.js ui [chromium\|webkit]`, `places.js ball [place]` | Location menu, memory, and contrast between the ball and the background |
 | `gfx.js file.png '{"bloom":true}' [place] [day\|night] [pano\|back]` | Screenshot with the selected effects, frame time, and the difference from the picture without effects |
 | `look.js folder [levels] [club-night,…] [views]` | Screenshots from 19 fixed cameras and the frame time on the graphics card. `SITE` sets a different version for a comparison. `CHROME` sets the browser program |
-| `moves.js folder\|- [strokes] [pa\|me\|o1\|o2]` | Pictures of one player in thirteen strokes, and measurements of the hands on the racket, the arms, the feet and sudden movements |
+| `moves.js folder\|- [strokes] [pa\|me\|o1\|o2]` | Pictures of one player in fourteen strokes, and measurements of the hands on the racket, the arms, the feet and sudden movements |
 | `labels.js back\|pano [folder]` | Positions of the numbers and the "me" marker |
 | `bench.js` | Calculation time and draw calls |
 | `flow.js`, `sheet.js` | Screenshots of all states |
