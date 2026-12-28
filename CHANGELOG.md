@@ -4,6 +4,8 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-27
+
 ### Added
 - A public playground for release candidates, on a different domain than the public site.
 - A release agent for Claude Code.
@@ -79,5 +81,6 @@ The first full version.
 - On the run and before a forehand, the free arm stays low. Before this change, its elbow went out to the side or its hand went up near the head.
 - The backhand low ball has a short, low finish. Before this change, it was the same as the drive.
 
-[Unreleased]: https://github.com/henrykp/second-glass/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/henrykp/second-glass/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/henrykp/second-glass/releases/tag/v1.0.1
 [1.0.0]: https://github.com/henrykp/second-glass/releases/tag/v1.0.0
