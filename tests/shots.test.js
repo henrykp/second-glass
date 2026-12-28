@@ -99,6 +99,11 @@ test('a low ball at the feet is worth more only if the pair can walk to the net 
   const near = at(1, 6), deep = at(1, 9), fast = at(0.5, 6); assert.deepEqual([near.code, deep.code, fast.code], ['lowVolley', 'lowVolley', 'lowVolley']);
   assert.ok(near.value > deep.value + 0.1, `${near.value} ${deep.value}`); assert.ok(near.value > fast.value + 0.1); assert.equal(at(1, 2.7).value, near.value, 'a pair that is at the net already does not lose the value'); assert.equal(at(1, 9).value, at(1, undefined).value, 'a deep hit has the usual score');
 });
+test('only the shots after which the pair goes forward get the score for the move to the net', () => {
+  assert.deepEqual(IDS.filter(id => D.SHOTS[id].go), ['lob', 'chiquita']); let more = 0;
+  for (const [k, v] of [['back', 'high'], ['back', 'close'], ['serve', 'weak']]) for (let s = 1; s <= 4; s++) { const r = rally(k, v, s * 97), c = r.best; for (const id of ['low', 'drive', 'bajada', 'chiquita']) for (let q = 1; q <= 5; q++) { const h = D.hitBall(r, c, id, D.AIMS[id][0], q * 31), plain = D.judge(h.tr, h.opps, r.back).value; if (id !== 'chiquita') assert.equal(h.result.value, plain, id); else if (h.result.value > plain) more++; } }
+  assert.ok(more > 5, `${more} chiquitas`);
+});
 test('own rules of a shot replace only their part of the contact, and only for this shot', () => {
   const r = rally('double', 'sideBack'), c = r.best, L = D.SHOTS.low, own = L.fit, value = id => D.expected(r, c, id, D.AIMS.low[0], 40).value, was = [D.qualityFor('low', c), value('low'), value('lob')];
   assert.equal(was[0], c.q);

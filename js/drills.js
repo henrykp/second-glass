@@ -131,14 +131,15 @@
 
   /* ---------- Shots of the player ---------- */
   /* aim: the usual target of a player on the right, until the user selects a different one.
+     go: after this shot the pair goes to the net, also from the defense. Only these shots get the score for the move.
      dir: the only direction that the review recommends, together with the middle. 1: straight ahead, −1: across the court.
      glass: the hit goes into the own back glass and has no aim; the player turns around.
      fit: own rules of a shot for the contact, { part: contact => 0…1 }. They replace the same parts of contactQuality; without fit the shot uses the general ones. */
   const GROUND = { height: c => groundFit(c.ball.y), front: c => frontFit(frontOf(c)) };    // the best height of a bajada does not help the other shots after a bounce
   const SHOTS = {
-    lob:     { name: 'Свеча', aim: [-2.4, -8.3], T: 2.15, spin: -4, err: 1, fit: GROUND },
+    lob:     { name: 'Свеча', aim: [-2.4, -8.3], T: 2.15, spin: -4, err: 1, go: true, fit: GROUND },
     low:     { name: 'Низкий мяч', aim: [-2.4, -4.6], clear: 0.2, max: 17, spin: -14, err: 0.8, fit: GROUND },
-    chiquita: { name: 'Чикита', aim: [-2, -3], clear: 0.2, max: 14, spin: -10, err: 0.6, dir: -1, fit: GROUND },
+    chiquita: { name: 'Чикита', aim: [-2, -3], clear: 0.2, max: 14, spin: -10, err: 0.6, dir: -1, go: true, fit: GROUND },
     drive:   { name: 'Драйв', aim: [-2, -7], clear: 0.25, max: 24, spin: 6, err: 1.4, fit: GROUND },
     bajada:  { name: 'Бахада', aim: [-2, -4.6], clear: 0.15, max: 20, spin: -8, err: 1, fit: { height: c => highFit(c.ball.y), front: c => frontFit(frontOf(c)), hand: c => c.fh ? 1 : 0.8 } },
     contra:  { name: 'Контрапаред', aim: [0, -8.6], glass: true, T: 1.95, spin: 0, err: 1.4, fit: { height: c => bell(c.ball.y, 0.75, 0.4), front: c => lateFit(frontOf(c)) } },
@@ -207,7 +208,7 @@
   // From deep this is not possible, so there the old scores stay the same.
   const FORWARD = 0.2, WALK = 3.2;
   const OPP = { react: 0.32, v: 3.7, back: 3.0, reach: 0.95, top: 2.6 };
-  function judge(tr, opps, back, z) {        // opps: positions at the moment of our hit; back: they defend near the glass; z: how far from the net we hit
+  function judge(tr, opps, back, z) {        // opps: positions at the moment of our hit; back: they defend near the glass; z: how far from the net we hit, if the pair goes forward after this shot
     const f = tr.events.findIndex(e => e.type === 'floor'), first = tr.events[f];
     const own = tr.events.some((e, i) => i < f && e.type === 'back' && e.z > 0 && e.surf === 'glass'), bad = tr.events.find((e, i) => i < (f < 0 ? 99 : f) && e.type !== 'netcord' && !(e.z > 0 && e.surf === 'glass'));       // the own glass is allowed
     if (own && first.z > 0 && !bad) return { code: 'own', value: 0 };
@@ -478,7 +479,7 @@
     const shot = plainShot(id, contact.ball, target), opps = oppsAt(ral, contact.t), r = rng(77), q = qualityFor(id, contact);
     let value = 0, inPlay = 0; const codes = {};
     for (let i = 0; i < n; i++) {
-      const v = withError(shot, id, q, r), j = judge(P.simulate(contact.ball, v, shot.spin, TRY), opps, ral.back, contact.ball.z);
+      const v = withError(shot, id, q, r), j = judge(P.simulate(contact.ball, v, shot.spin, TRY), opps, ral.back, SHOTS[id].go ? contact.ball.z : undefined);
       value += j.value; if (j.value > 0) inPlay++; codes[j.code] = (codes[j.code] || 0) + 1;
     }
     return { value: value / n, inPlay: inPlay / n, codes, id, target };
@@ -520,7 +521,7 @@
   function hitBall(ral, contact, id, target, seed) {
     const shot = plainShot(id, contact.ball, target), v = withError(shot, id, qualityFor(id, contact), rng(seed));
     const tr = P.simulate(contact.ball, v, shot.spin, { maxFloor: 4 }), opps = oppsAt(ral, contact.t);
-    return { tr, result: judge(tr, opps, ral.back, contact.ball.z), opps, id, target };
+    return { tr, result: judge(tr, opps, ral.back, SHOTS[id].go ? contact.ball.z : undefined), opps, id, target };
   }
 
   const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, comesBack, OVER, NEAR, STEP, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
