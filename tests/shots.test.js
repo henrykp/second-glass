@@ -32,6 +32,13 @@ test('the bajada is the best answer to its own ball, and does not help a low bal
   assert.ok(win / n > 0.9, `${win} of ${n}`);
   const r = rally('back', 'close'), low = { ...r.best, ball: { ...r.best.ball, y: 0.9 } }; assert.ok(D.qualityFor('bajada', low) < 0.2 * D.qualityFor('low', low)); assert.ok(!D.shotsFor(r.best).includes('bajada'));
 });
+test('the theory and the drill give the same target for the bajada: low, between the opponents', () => {
+  let n = 0, ok = 0; for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 6; s++) { const r = D.makeRally('back', { seed: s * 97, side, hand, variant: 'high' }), o = D.shotOptions(r, r.best, 24); if (o.best.id !== 'bajada') continue; n++; if (D.expected(r, r.best, 'bajada', { x: 0, z: -4.6 }, 24).value >= o.best.value - 0.07) ok++; }
+  assert.ok(n > 20 && ok / n > 0.85, `${ok} of ${n}`);
+});
+test('before the hit of the opponent, only a ball that comes off the glass high offers the bajada', () => {
+  for (const k of ['serve', 'back', 'double']) for (const v in D.DRILLS[k].variants) for (const t of [-3, -1.2, -0.5, 0]) assert.equal(D.setAhead(rally(k, v), false, t) === 'high', v === 'high', k + v + t);
+});
 test('the contrapared goes into the own glass and over the net, has no aim, and its result is different each time', () => {
   const codes = new Set(); let n = 0, win = 0, over = 0;
   for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 5; s++) {
