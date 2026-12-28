@@ -159,7 +159,8 @@
     return ral.highEnd = end;
   }
   // The set that the user sees before the contact is known. t: now; without it, the moment of the bounce.
-  const setAhead = (ral, bounced, t) => !bounced && ral.lob ? 'over' : !bounced && ral.back ? 'net' : highUntil(ral) >= 0 && (t || 0) <= highUntil(ral) ? 'high' : ral.best && !ral.pair && setFor(ral.best) === 'late' ? 'late' : 'ground';
+  // Before the bounce, a high ball off the glass and a fast ball have the usual set: the user must read the ball, and the name of the shot must not tell it.
+  const setAhead = (ral, bounced, t) => !bounced && ral.lob ? 'over' : !bounced && ral.back ? 'net' : bounced && (t || 0) <= highUntil(ral) ? 'high' : bounced && ral.best && !ral.pair && setFor(ral.best) === 'late' ? 'late' : 'ground';
   // The quality of the contact for this shot.
   function qualityFor(id, c) {
     const fit = SHOTS[id].fit; if (!fit) return c.q;

@@ -20,8 +20,8 @@ test('the set before the contact: from the drill until the bounce, then the shot
   for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) if (v !== 'high' && v !== 'fast' && k !== 'over' && !/lobPa|cross/.test(v)) assert.equal(D.setAhead(rally(k, v), true), 'ground', k + v);
 });
 test('a ball that rises high off the glass shows the bajada until it drops to the waist', () => {
-  const r = rally('back', 'high'), end = r.phases.glass1[1]; assert.equal(D.setAhead(r, false, 0), 'high'); assert.equal(D.setAhead(r, true, r.best.t), 'high'); assert.equal(D.setAhead(r, true, end), 'ground');
-  assert.equal(D.setAhead(rally('back', 'fast'), false, 0), 'late');
+  const r = rally('back', 'high'), end = r.phases.glass1[1]; assert.equal(D.setAhead(r, false, 0), 'ground'); assert.equal(D.setAhead(r, true, r.best.t), 'high'); assert.equal(D.setAhead(r, true, end), 'ground');
+  const f = rally('back', 'fast'); assert.equal(D.setAhead(f, false, 0), 'ground'); assert.equal(D.setAhead(f, true, f.best.t), 'late');
   const d = rally('over', 'deep'); assert.equal(D.setAhead(d, false, 0), 'over'); assert.equal(D.setAhead(d, true, d.phases.floor[0]), 'high');
 });
 test('the bajada is the best answer to its own ball, and does not help a low ball', () => {
@@ -36,8 +36,8 @@ test('the theory and the drill give the same target for the bajada: low, between
   let n = 0, ok = 0; for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 6; s++) { const r = D.makeRally('back', { seed: s * 97, side, hand, variant: 'high' }), o = D.shotOptions(r, r.best, 24); if (o.best.id !== 'bajada') continue; n++; if (D.expected(r, r.best, 'bajada', { x: 0, z: -4.6 }, 24).value >= o.best.value - 0.07) ok++; }
   assert.ok(n > 20 && ok / n > 0.85, `${ok} of ${n}`);
 });
-test('before the hit of the opponent, only a ball that comes off the glass high offers the bajada', () => {
-  for (const k of ['serve', 'back', 'double']) for (const v in D.DRILLS[k].variants) for (const t of [-3, -1.2, -0.5, 0]) assert.equal(D.setAhead(rally(k, v), false, t) === 'high', v === 'high', k + v + t);
+test('before the bounce, the names of the shots do not tell which ball it is', () => {
+  for (const k of ['serve', 'back', 'double']) for (const v in D.DRILLS[k].variants) for (const t of [-3, -1.2, -0.5, 0, 0.3]) assert.equal(D.setAhead(rally(k, v), false, t), 'ground', k + v + t);
 });
 test('the contrapared goes into the own glass and over the net, has no aim, and its result is different each time', () => {
   const codes = new Set(); let n = 0, win = 0, over = 0;

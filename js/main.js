@@ -80,7 +80,7 @@
   /* Without pauses, the buttons must show the shot that a press gives. First: the best contact that is still ahead from this position,
      so the names do not change while the ball passes the player or rises off the glass. From 0.2 s before it: the contact of a press now. */
   function setLive() {
-    const r = S.r; if (S.st !== 'fly' || S.t < (r.back || r.lob || S.spot === null ? S.first : r.read)) return Drills.setAhead(r, S.t >= S.first, S.t);
+    const r = S.r; if (S.st !== 'fly' || S.t < S.first) return Drills.setAhead(r, S.t >= S.first, S.t);
     let c = null;
     if (S.dueFor !== S.segs.length) { S.dueFor = S.segs.length; S.due = Drills.fromStand(r, livePath()); }
     for (const ph of ['floor', 'glass1', 'glass2']) { const d = S.due[ph]; if (d && d.t > S.t && (!c || Drills.worth(r, d) > Drills.worth(r, c))) c = d; }
@@ -318,10 +318,11 @@
     let ps = ready, fr = null; const k = mine() || (S.committed || S.mode === 'pause' ? S.plan : null) || (S.whiffT ? { t: S.whiffT + 0.12, ghost: true } : S.guess);
     if (k) {
       const SHOT = mine() ? S.shot : k.ghost ? 'low' : shotAt(k), sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), turn = !k.ghost && !!Drills.SHOTS[SHOT].glass, s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, sc = turn ? Math.sign(ball.clone().sub(c.position).dot(R)) || 1 : s, aim = turn ? V(0, 0, 1) : V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
-      const up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : turn ? 0.75 : SHOT === 'smash' ? -0.35 : SHOT === 'bajada' ? -0.1 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
-      const back = up ? { hand: at(hs * 0.42, 0.02, 0.4), dir: d(hs * 0.25, 0.8, -0.5), normal: nrm } : { hand: at(sc * 0.5, -0.24, 0.42), dir: d(sc * 0.5, 0.75, -0.25), normal: nrm }, hit = { hand: ball.clone().addScaledVector(dir, -0.32), dir, normal: nrm }, fol = { hand: at(-sc * 0.12, SHOT === 'lob' || turn ? 0.12 : up ? -0.3 : -0.12, 0.72), dir: d(-sc * 0.45, 0.75, 0.3), normal: nrm };
+      // cut: the hand goes from above the ball to below it, as the theory says about the bajada
+      const cut = SHOT === 'bajada', high = ball.y - c.position.y, up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : turn ? 0.75 : SHOT === 'smash' ? -0.35 : SHOT === 'bajada' ? -0.1 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
+      const back = up ? { hand: at(hs * 0.42, 0.02, 0.4), dir: d(hs * 0.25, 0.8, -0.5), normal: nrm } : { hand: at(sc * 0.5, cut ? high + 0.12 : -0.24, 0.42), dir: d(sc * 0.5, 0.75, -0.25), normal: nrm }, hit = { hand: ball.clone().addScaledVector(dir, -0.32), dir, normal: nrm }, fol = { hand: at(-sc * 0.12, SHOT === 'lob' || turn ? 0.12 : up ? -0.3 : cut ? -0.42 : -0.12, 0.72), dir: d(-sc * 0.45, 0.75, 0.3), normal: nrm };
       // the racket moves in an arc: back, down behind the ball, through the contact point and on towards the target
-      const K = (u, p) => ({ u, ...p }), far = aim.clone().multiplyScalar(up ? 0.22 : 0.26), drop = up ? { hand: at(hs * 0.4, 0.16, 0.36), dir: d(hs * 0.2, -0.2, -0.9), normal: nrm } : { hand: at(sc * 0.56, Math.min(-0.3, ball.y - c.position.y - 0.12), 0.4), dir: d(sc * 0.75, 0.05, -0.4), normal: nrm }, ext = { hand: hit.hand.clone().add(far).add(V(0, up ? -0.12 : 0.08, 0)), dir: dir.clone().add(d(0, 0, 0.7)), normal: nrm };
+      const K = (u, p) => ({ u, ...p }), far = aim.clone().multiplyScalar(up ? 0.22 : 0.26), drop = up ? { hand: at(hs * 0.4, 0.16, 0.36), dir: d(hs * 0.2, -0.2, -0.9), normal: nrm } : { hand: at(sc * 0.56, cut ? high + 0.04 : Math.min(-0.3, high - 0.12), 0.4), dir: d(sc * 0.75, cut ? 0.45 : 0.05, -0.4), normal: nrm }, ext = { hand: hit.hand.clone().add(far).add(V(0, up ? -0.12 : cut ? -0.14 : 0.08, 0)), dir: dir.clone().add(d(0, 0, 0.7)), normal: nrm };
       const keys = [K(-0.62, ready), K(-0.34, back), K(-0.15, drop), K(0, hit), K(0.09, ext), K(0.27, fol), K(0.8, ready)]; keys.twist = FPT[up ? 2 : sc === hs ? 0 : 1].map(a => a * hs); ps = swingAt(keys, u);
       const to = ball.clone().sub(c.position); fr = Head.free(u, up ? 'over' : sc === hs ? 'fh' : 'bh', -hs, { r: to.dot(R), u: to.dot(U), f: to.dot(F) });
     }

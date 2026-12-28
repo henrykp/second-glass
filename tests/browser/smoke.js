@@ -127,7 +127,22 @@ const err = [], steps = [];
       for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) { if (A.S.st === 'fly') { if (A.S.spot === null && A.S.t >= A.S.r.read) A.chooseSpot(A.S.spots.findIndex(s => s.good)); const x = third(); if (live[live.length - 1] !== x) live.push(x); } A.step(1 / 60); }
       W.render = render; A.setShot(0); return { o, live };
     });
-    assert.ok(/Bajada/.test(r.o[0]) && r.o[1] === 'bajada' && r.o[2] === true, JSON.stringify(r)); assert.ok(r.live.length === 2 && /Bajada/.test(r.live[0]) && /Drive/.test(r.live[1]), JSON.stringify(r)); return r.live.join(', then ');
+    assert.ok(/Bajada/.test(r.o[0]) && r.o[1] === 'bajada' && r.o[2] === true, JSON.stringify(r)); assert.ok(r.live.length === 3 && /Drive/.test(r.live[0]) && /Bajada/.test(r.live[1]) && /Drive/.test(r.live[2]), JSON.stringify(r)); return r.live.join(', then ');
+  });
+  await step('swings the bajada from high to low in first person', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, set = A.fp.set, eye = A.cfg.eye, out = []; let y = 0; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'back'; A.cfg.mode = 'pause'; A.cfg.eye = 'eyes'; A.fp.set = function (q, ...a) { y = q.hand.y; return set.call(this, q, ...a); };
+      for (const seed of [7, 97, 194]) {
+        A.newRally(seed, 'high'); A.start(); A.setShot(2); const at = {}; let was = -9;
+        for (let i = 0; i < 6000 && A.S.st !== 'review'; i++) {
+          if (A.S.st === 'freezeA') { A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.choosePhase('glass1'); } else if (A.S.st === 'freezeB') A.confirmShot(); A.step(1 / 240); A.draw(1 / 240);
+          const c = A.S.contact || A.S.plan; if (c) { const u = A.S.t - c.t; for (const k of [-0.12, 0, 0.1, 0.25]) if (was < k && u >= k) at[k] = +y.toFixed(3); was = u; }
+        }
+        out.push([A.S.shot, at[-0.12], at[0], at[0.1], at[0.25]]);
+      }
+      A.fp.set = set; A.cfg.eye = eye; W.render = render; A.setShot(0); return out;
+    });
+    for (const [shot, a, b, c, d] of r) assert.ok(shot === 'bajada' && a > b + 0.05 && b > c + 0.05 && c > d, JSON.stringify(r)); return JSON.stringify(r[0]);
   });
   await step('plays the contrapared without a target step, and the target controls do nothing', async () => {
     const r = await p.evaluate(() => {
