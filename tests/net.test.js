@@ -75,3 +75,20 @@ test('the review of a hit from a place that is too deep says that it gives up th
   } });
   assert.ok(n > 20, `${n} deep hits`);
 });
+test('the review never calls a later hit of these two balls the correct moment, from all places on the half', () => {
+  let weak = 0, n = 0;
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => {
+    const S = D.spots(r), places = S.concat([-3.6, -1.2, 1.2, 3.6].flatMap(x => [3.5, 6.5, 8].map(z => ({ x, z }))));
+    for (const p of places) {
+      const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path);
+      for (const ph of ['floor', 'glass1', 'glass2']) {
+        const c = here[ph]; if (!c) continue; n++; if (here.best.phase === 'air') weak++;
+        const id = D.shotsFor(c)[0], target = { x: 0, z: -8 }, our = { ...D.hitBall(r, c, id, target, 1), result: { code: 'comfort', value: 0.5, hit: { y: 1 } } };
+        const row = C.review({ ral: r, stand: p, contact: c, phase: ph, path, by: 'me', spots: S, meAt: c.player, shotId: id, target, our }).rows[1];
+        assert.ok(row.v < 0.5 && !/Момент выбран верно/.test(row.text), `${k} ${v} ${r.seed} ${ph}: ${row.v.toFixed(2)} ${row.text}`);
+        assert.match(row.text, here.best.phase === 'air' ? /лучше бить с лёта/ : /отдаёшь сетку/);
+      }
+    }
+  });
+  assert.ok(n > 200 && weak > 100, `${n} later hits, ${weak} from a place where a volley is possible`);
+});
