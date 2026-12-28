@@ -41,15 +41,25 @@ An assumption is a value or advice in the app with one of these properties:
 - The sources do not agree.
 - Only one website gives it, and it is a rule of the game.
 
-### Add an assumption
-Do this when you open the pull request that adds or changes the value or the advice.
+### Add or change an assumption
+Do this when you open a pull request that adds, changes or removes the value or the advice. Look for the assumption in the list. Then use this table:
 
-1. Look for the assumption in the list. If it is there, correct its text and its numbers.
-2. If it is not there, add it at the end of the applicable list: Part A for a court, Part B for a coach.
-3. Start it with `- [ ] **25. Short name.**`. Use the next free number, and the same number in the two languages.
-4. Write what the app does now, with its values, and one question that a person can answer. Do not write the names of variables.
-5. If the pull request is not merged, write its number in the item. After the merge, remove this number. If the owner refuses the pull request, delete the item.
-6. Write the number of the item in "Not verified" in the pull request.
+| The pull request | Do this before the merge | Do this after the merge |
+|---|---|---|
+| Adds an assumption that is not in the list | Add an item with the number of the pull request | Remove the number of the pull request |
+| Changes an assumption in the list | Keep the text of the item. Add the new values and the number of the pull request | Replace the old values with the new values. Remove the number |
+| Removes an assumption from the app | Add "Removed in" and the number of the pull request | Set the check mark, as the next section specifies |
+
+If the owner refuses the pull request, delete only the text that you added for it. Delete a full item only if this pull request added it.
+
+Obey these rules for a new item:
+1. Add it at the end of the applicable list: Part A for a court, Part B for a coach.
+2. Start it with `- [ ] **25. Short name.**`. Use the next free number, and the same number in the two languages.
+3. Write what the app does, with its values, and one question that a person can answer. Do not write the names of variables.
+
+If a changed value has a check mark, its evidence can be incorrect for the new value. Then remove the check mark after the merge, and keep the old `Result:`.
+
+Write the numbers of the items in "Not verified" in the pull request.
 
 ### Complete an assumption
 Only this evidence is sufficient:
