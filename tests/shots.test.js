@@ -31,6 +31,8 @@ test('own rules of a shot replace only their part of the contact, and only for t
 /* The advice of the trainer on fixed balls: the best shot and its score. A new shot must not change the balls that are not its own.
    If you change the scores on purpose, write the new values here and the reason in docs/decisions.md. */
 const ADVICE = {
+  'back glass': ['lob', 0.63],
+  'back close': ['low', 0.95],
   'serve wall': ['lob', 0.59], 'serve body': ['lob', 0.58], 'serve centre': ['lob', 0.6], 'serve weak': ['low', 0.71],
   'double sideBack': ['lob', 0.65], 'double backSide': ['lob', 0.62], 'double sideOnly': ['lob', 0.66], 'net body': ['deep', 0.67],
   'net feet': ['low', 0.75], 'net wide': ['deep', 0.77], 'net first': ['deep', 0.71], 'over short': ['smash', 0.61],

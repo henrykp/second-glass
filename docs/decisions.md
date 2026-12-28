@@ -39,11 +39,13 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **Physics gives the correct answer.** The score is the contact quality multiplied by the value of the position. If the difference between two options is 0.07 or less, the two options are correct.
 - **The user always selects from three shots.** The situation selects the set (`SITUATIONS` in `drills.js`). A fourth button is too much for a beginner and for a phone.
 - **A shot can have its own rules for the contact** (`fit` in `SHOTS`). A high ball after the glass is bad for a low ball, but good for an attack. Now no shot uses such a rule.
-- **A test keeps the advice on 19 fixed balls** (`tests/shots.test.js`). Thus a new shot cannot change the other situations by accident.
+- **A test keeps the advice on one fixed ball of each type** (`tests/shots.test.js`). Thus a new shot cannot change the other situations by accident.
 - **Incorrect points** look possible, but they are a minimum of 20% worse than the best point. Their sequence is random.
 - **The body is an obstacle.** The player cannot hit a ball that goes through the body.
 - **In defense, it is better to let the ball touch the glass.** An early shot gets a factor of 0.82. The LTA calls an early shot a usual error.
 - **At the net, a deep ball has more value than a short ball.** The theory showed that the initial model was incorrect.
+- **"Back glass" has two balls, and the depth of the bounce makes the difference.** The physics gives this result: the best position for a ball at the foot of the glass is approximately 1.4 m nearer to the net. We found no measurements. The LTA only tells the player to stand nearer to the glass for a slower ball.
+- **"Back glass" uses only rallies that agree with its advice** (`best` and `stand` in `BACKS`). Without this rule, the review tip and the best position did not agree in some rallies.
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
 - **The camera** points at the net. It turns only when the ball is near the edge of the frame. During a pause it points at the ball.
@@ -220,7 +222,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A script closes the window.** In a sandbox without forms, `method=dialog` does not operate.
 
 ### Theory
-- **There are 11 topics and 51 questions.** The back glass has no separate topic.
+- **There are 12 topics and 56 questions.**
 - **Position questions use new rallies.** Thus they are always different.
 - **Some questions have more than one correct answer.** The explanation gives the reason.
 - **An incorrect answer returns at the end of the quiz.** Two correct answers in sequence remove it from the error list.
@@ -247,7 +249,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The release pipeline uses no personal token.** A personal token has more permissions and an end date.
 - **The candidate has an attestation.** The release accepts only a file that `ci.yml` made from the same commit of `main`.
 - **The site gets its files from the published release.** Thus the first deployment and a return to an earlier release use the same procedure.
-- **The code review signs in without a stored key.** It uses the identity token of GitHub. Thus no key can leak, and no key has an end date. The owner selected this on 27 December 2026.
+- **The code review uses the Claude subscription of the owner.** The secret `CLAUDE_CODE_OAUTH_TOKEN` contains the token. The owner selected this on 28 December 2026, when the credits of the Claude Console were empty. The credits of the Max plan do not pay for this action. Before that, the review used the identity token of GitHub and no stored key.
+- **The code review uses Claude Sonnet 5.6 with medium effort.** The owner selected this on 28 December 2026. Before that, the action selected its default model.
 - **The Chromium check has four parts, and each part uses two browsers.** The time goes to the geometry of the 3D picture, so a smaller picture is not faster. The renderer of Mesa was slower than SwiftShader. One browser uses approximately two processors, and a computer of GitHub has four.
 - **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.
 - **Only the text that a user of the app sees stays in Russian.** It is the translation key. Comments, logs, error messages, test names and developer pages are in English. The owner decided this on 27 December 2026. ESLint finds Russian comments.
