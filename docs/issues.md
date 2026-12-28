@@ -34,7 +34,7 @@ The other labels show the type: `bug`, `enhancement`, `content` and `accessibili
 If you find a different problem during the work, make a new issue without a status label. Do not correct it in the same pull request.
 
 ## Assumptions about padel
-Issue [#48](https://github.com/henrykp/second-glass/issues/48) has all assumptions that a person must verify on a court or with a coach. It is one list in English and Spanish, because players and coaches read it. It stays open while the app has such assumptions. Thus do not write `Closes #48`.
+Issue [#48](https://github.com/henrykp/second-glass/issues/48) has all assumptions that a person must verify on a court or with a coach. It is one list in English and Spanish, because players and coaches read it. It stays open while the app has such assumptions. Thus do not write `Closes #48` in a pull request or a commit. GitHub also closes the issue after "does not close #48", so write only "Refer to #48".
 
 An assumption is a value or advice in the app with one of these properties:
 - We found no measurement or source, and we selected it by eye, from tennis or from our physics.
