@@ -265,10 +265,11 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A script closes the window.** In a sandbox without forms, `method=dialog` does not operate.
 
 ### Theory
-- **There are 14 topics and 68 questions.**
+- **There are 15 topics and 72 questions.**
 - **Position questions use new rallies.** Thus they are always different.
 - **Some questions have more than one correct answer.** The explanation gives the reason.
 - **An incorrect answer returns at the end of the quiz.** Two correct answers in sequence remove it from the error list.
+- **The topic about the long rally tells the user to change the shot after repeated lobs.** The review gives the same advice, because the opponents then wait deeper. We found no source that says this directly. We know the pages of the LTA about match tactics and of HEAD only from search results. They recommend patience, a lob to get time, and a good moment for the move to the net.
 - **Sources.** We read the LTA Padel pages. We read the PadelBrowser page about the back wall. We know the other pages of PadelBrowser and The Padel School only from search results. The LTA does not tell who plays the middle ball or when to change sides.
 
 ### Repository and open source

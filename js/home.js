@@ -19,7 +19,7 @@
     const d = ORDER.slice().sort((a, b) => avg(cfg.stats[a]) - avg(cfg.stats[b]))[0]; return { d, v: avg(cfg.stats[d]) };
   }
   const WHY = { serve: 'С приёма начинается каждый второй розыгрыш. Научись видеть, дойдёт ли подача до стекла.', back: 'Стекло даёт тебе время. Научись пропускать мяч и встречать его впереди себя.', double: 'Мяч из угла пугает, пока не знаешь, куда он выйдет. Здесь это видно заранее.', net: 'У сетки выигрывают терпением: глубокий мяч, ещё один, и только потом атака.', over: 'На свечу есть три ответа. Выбирай по глубине, а не по настроению.', pair: 'Чей мяч, кто страхует, когда меняться сторонами: решения на двоих.', long: 'Всё вместе: приём, выход к сетке и терпеливая игра у сетки. Каждый твой удар меняет следующий мяч.' };
-  const TOPIC = { serve: 'return', back: 'back', double: 'double', net: 'volley', over: 'over', pair: 'line', long: 'attack' };
+  const TOPIC = { serve: 'return', back: 'back', double: 'double', net: 'volley', over: 'over', pair: 'line', long: 'rally' };
 
   function render(box, cfg, mem) {
     const sx = cfg.side === 'left' ? -1 : 1, a = advise(cfg), N = root.Drills.DRILLS, all = root.Topics.TOPICS.flatMap(t => t.quiz), due = root.QuizCore.due(all, mem.q).length, heard = root.EarsCore.ORDER.filter(k => (cfg.ears || {})[k] !== undefined).length, begun = root.Topics.TOPICS.filter(t => mem.best[t.id] !== undefined).length;

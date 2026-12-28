@@ -33,7 +33,7 @@ The pictures show the High graphics level.
 - **Settings for left-handed and right-handed players,** and for each opponent.
 
 ### Theory and progress
-- **Theory:** 14 topics with animated diagrams and 68 quiz questions. The quiz repeats the questions that you did not answer correctly.
+- **Theory:** 15 topics with animated diagrams and 72 quiz questions. The quiz repeats the questions that you did not answer correctly.
 - **A skill map** with your result in each drill and the next recommended step.
 - **A tour for new users.** You play one real rally. The screen is dark except for the control that the tour describes, and you can stop the tour at any time.
 

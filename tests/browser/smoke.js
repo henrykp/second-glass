@@ -469,7 +469,7 @@ const err = [], steps = [];
       }
       return { lang: I18n.lang, missing: [...I18n.missing], topics: Topics.TOPICS.length, n };
     });
-    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 14 && r.n >= 68, JSON.stringify(r)); return `${r.n} answers`;
+    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 15 && r.n >= 72, JSON.stringify(r)); return `${r.n} answers`;
   });
   // This step is always the last one in its part, and it closes the first page. Two courts in one browser share the software renderer, and a slow computer then does not start the second court in time.
   // It does not wait for the load event: the app can start to build the court before that event, and the event then comes late.
