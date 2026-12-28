@@ -90,7 +90,7 @@
       if (this.soft) t.defines.SOFT = this.taps; this.twins.set(m, t); return t;
     }
     dress(o) {
-      const m = o.material, g = o.geometry, k = g && g.userData.real; if (o.userData.human || o.userData.land) { if (m && m.defines && (this.soft ? this.taps : undefined) !== m.defines.SOFT) { if (this.soft) m.defines.SOFT = this.taps; else delete m.defines.SOFT; m.needsUpdate = true; } this.swapped.add(o); return; }      // a living player has a physical material from the start
+      const m = o.material, g = o.geometry, k = g && g.userData.real; if (o.userData.human || o.userData.land) { if (m && m.defines && (this.soft ? this.taps : undefined) !== m.defines.SOFT) { if (this.soft) m.defines.SOFT = this.taps; else delete m.defines.SOFT; m.needsUpdate = true; } if (m) this.swapped.add(o); return; }      // a living player has a physical material from the start
       if (k && !g.userData.fake) { g.userData.fake = g.attributes.color; g.setAttribute('color', k.bare); g.setAttribute('glim', k.glim); }
       if (o.isMesh && m && m.isMeshLambertMaterial) { const t = this.twin(m, o); t.transparent = m.transparent; t.opacity = m.opacity; o.userData.plain = m; o.material = t; this.swapped.add(o); }
     }

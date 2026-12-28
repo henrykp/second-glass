@@ -214,6 +214,13 @@ const err = [];
     assert.deepEqual(r.seen, [0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0].map(Boolean)); assert.ok(r.deep < 0.002, `a hand is ${r.deep} m inside the racket head`); assert.deepEqual(r.bad, []); assert.ok(r.grip < 0.06, `the hand is ${r.grip} m from the handle`); assert.ok(r.arm < 1.08, `the arm is ${r.arm} of its length`); assert.ok(r.low > -0.005, `a shoe is ${r.low} m under the floor`);
     return `${r.n} poses, ${r.ms.toFixed(2)} ms each, arm up to ${r.arm.toFixed(2)}`;
   });
+  await step('changes the quality after the players load later than the surroundings', async () => {
+    const r = await p.evaluate(async () => {
+      const W = __padel.world, G = W.gfx, soft = []; G.use(Gfx.LEVELS.balanced); await W.ready(); const land = !!W.land; Humans.onReady();      // the app calls this when a player arrives
+      for (const level of ['high', 'balanced']) { G.use(Gfx.LEVELS[level]); soft.push(G.real.soft); } G.use(Gfx.LEVELS[Gfx.FIRST]); await W.ready(); return { land, soft, broken: Object.keys(G.broken) };
+    });
+    assert.deepEqual(r, { land: true, soft: [true, false], broken: [] });
+  });
   await step('shows the detailed court only in physical light, with its three texture sheets', async () => {
     const r = await p.evaluate(async () => {
       const W = __padel.world, G = W.gfx, C = G.real.court, look = () => [W.solids[0].visible, W.wireSides.visible, W.net.visible, W.paneSides.visible, C.mine.every(o => o.visible)], seen = []; G.use(Gfx.LEVELS.high); await W.ready(); W.render(); seen.push(...look()); const size = ['uTurf', 'uDirt', 'uTape'].map(k => C.U[k].value.image.width);
