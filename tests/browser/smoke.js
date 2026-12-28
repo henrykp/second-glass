@@ -119,13 +119,14 @@ const err = [];
       const A = __padel, W = A.world, render = W.render, key = c => document.body.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })), o = {}, aim = Drills.AIMS.contra[0], same = () => A.S.target.x === aim.x && A.S.target.z === aim.z; A.stop(); A.setView('play'); A.stop(); A.cfg.drill = 'back'; W.render = () => {};
       A.cfg.mode = 'pause'; A.setShot(0); A.newRally(7, 'fast'); A.start(); for (let i = 0; i < 2000 && A.S.st !== 'freezeA'; i++) A.step(1 / 60);
       A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.choosePhase('floor'); for (let i = 0; i < 2000 && A.S.st !== 'freezeB'; i++) A.step(1 / 60);
-      o.third = document.querySelector('[data-shot="2"]').textContent.replace('\u00ad', ''); key('Digit3'); o.after = [A.S.st, A.S.aiming, A.S.committed, same()]; A.draw(1 / 60); o.marker = W.target.visible;
-      for (let i = 0; i < 2000 && A.S.st !== 'review'; i++) A.step(1 / 60); o.end = [A.S.st, A.S.shot, A.S.our.tr.events[0].type, A.S.our.tr.events[0].z > 9, A.S.rev.rows.every(x => x.v > 0.8)]; A.draw(1 / 60);
+      o.third = document.querySelector('[data-shot="2"]').textContent.replace('\u00ad', ''); const main = () => /Next/.test(document.querySelector('[data-hit]').textContent) ? 'Next' : 'Hit';
+      o.labels = []; for (const c of ['KeyE', 'KeyQ', 'KeyE', 'KeyW']) { key(c); o.labels.push(main()); } key('Space'); o.open = A.S.aiming; key('KeyE'); o.closed = [A.S.aiming, A.S.st, main()]; key('Digit3'); o.after = [A.S.st, A.S.aiming, A.S.committed, same()]; A.draw(1 / 60); o.marker = W.target.visible;
+      for (let i = 0; i < 2000 && A.S.st !== 'review'; i++) A.step(1 / 60); o.end = [A.S.st, A.S.shot, A.S.our.tr.events[0].type, A.S.our.tr.events[0].z > 9, A.S.rev.rows.every(x => x.v > 0.8)]; A.draw(1 / 60); o.theory = document.querySelector('#info [data-learn]').dataset.learn;
       A.cfg.mode = 'slow'; A.newRally(7, 'fast'); A.start(); for (let i = 0; i < 2000 && (A.S.st !== 'fly' || A.S.t < A.S.r.read); i++) A.step(1 / 60); A.chooseSpot(A.S.spots.findIndex(s => s.good)); const best = A.S.r.best; A.step(1 / 60);
       o.live = document.querySelector('[data-shot="2"]').textContent.replace('\u00ad', ''); key('KeyA'); A.pick({ x: 3, z: -5 }); o.fixed = same(); for (let i = 0; i < 2000 && A.S.t < best.t - 0.12; i++) A.step(1 / 60); A.swing(); o.hit = [A.S.committed, same()];
       for (let i = 0; i < 2000 && A.S.st !== 'review'; i++) A.step(1 / 60); o.shot = A.S.shot; W.render = render; A.setShot(0); return o;
     });
-    assert.ok(/Contrapared/.test(r.third) && /Contrapared/.test(r.live), JSON.stringify(r)); delete r.third; delete r.live; assert.deepEqual(r, { after: ['fly', false, true, true], marker: false, end: ['review', 'contra', 'back', true, true], fixed: true, hit: [true, true], shot: 'contra' }, JSON.stringify(r));
+    assert.ok(/Contrapared/.test(r.third) && /Contrapared/.test(r.live), JSON.stringify(r)); delete r.third; delete r.live; assert.deepEqual(r, { labels: ['Hit', 'Next', 'Hit', 'Next'], open: true, closed: [false, 'freezeB', 'Hit'], theory: 'contra', after: ['fly', false, true, true], marker: false, end: ['review', 'contra', 'back', true, true], fixed: true, hit: [true, true], shot: 'contra' }, JSON.stringify(r));
   });
   await step('without pauses strikes the shot that the button shows off the glass', async () => {
     const r = await p.evaluate(() => {

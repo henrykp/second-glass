@@ -396,7 +396,10 @@
   function toAim() { if (S.st !== 'freezeB') return; if (noAim()) return confirmShot(); S.aiming = true; panel(); }
   function setPart(i) { if (!(S.st === 'freezeB' || S.mode !== 'pause' && !S.committed && (S.st === 'fly' || S.st === 'pre'))) return; if (noAim()) return; S.part = +i; S.aimed = false; autoAim(); showPart(); }
   function showPart() { const k = noAim() ? -1 : Drills.partOf(S.target); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.part === k)); }
-  function setShot(n) { S.slot = cfg.slot = +n; save(); if (!over() && S.st !== 'out') autoAim(); document.querySelectorAll('[data-shot]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shot === S.slot)); showPart(); }
+  function setShot(n) {
+    const wild = noAim(); S.slot = cfg.slot = +n; save(); if (!over() && S.st !== 'out') autoAim(); document.querySelectorAll('[data-shot]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shot === S.slot)); showPart();
+    if (S.st === 'freezeB' && noAim() !== wild) { S.aiming = false; panel(); }      // a shot without a target step changes the main button, and it closes an open target step
+  }
   addEventListener('keydown', e => {
     if (tab !== 'play') return;
     if ($('settings').open || !S || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -479,7 +482,7 @@
     put('acts', `<div class="two"><button class="line" data-again>${$t('Повторить')} <kbd>R</kbd></button><button class="main" data-go>${last ? $t('Итог подхода') : $t('Дальше')} <kbd>${$t('Пробел')}</kbd></button></div>`);
     say(`${$t('{n} из {m}', { n: v.total, m: 100 })}. ${v.head}. ${low.v <= 0.8 ? $t(low.name) + ': ' + low.text : ''}`);
   }
-  const learn = () => ({ centre: 'centre', mine: 'centre', lobPa: 'switch', cross: 'switch', sideOnly: 'side', first: 'attack' }[S.r.variant] || Home.TOPIC[cfg.drill]);
+  const learn = () => ({ centre: 'centre', mine: 'centre', lobPa: 'switch', cross: 'switch', sideOnly: 'side', first: 'attack', fast: 'contra' }[S.r.variant] || Home.TOPIC[cfg.drill]);
   function summary() {
     const by = {}; for (const x of set.list) for (const [n, v] of x.rows) (by[n] = by[n] || []).push(v); const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
     const names = Object.keys(by).sort((a, b) => avg(by[a]) - avg(by[b])), low = names[0], lv = Math.round(avg(by[low]) * 100), d = set.prev === undefined ? null : set.avg - set.prev, best = Math.max(...set.list.map(x => x.v)), had = set.had || played(), lvl = Levels.find(had);
