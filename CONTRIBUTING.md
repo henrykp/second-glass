@@ -35,8 +35,8 @@ Then open http://localhost:8123.
 2. Make a small change that has one purpose.
 3. Add or change a test if the behavior changes.
 4. Do the checks from the table below.
-5. Add a line to the "Unreleased" part of [CHANGELOG.md](CHANGELOG.md) if users can see the change.
-6. Open a pull request and complete the template.
+5. Open a pull request and complete the template. Start its title with a type, such as `fix: Correct the glass bounce`. The [table of types](docs/ci.md#the-title-of-a-pull-request) helps you.
+6. If users must know more than the title tells, add a file to [changes/](changes/README.md).
 
 | Command | Check |
 |---|---|

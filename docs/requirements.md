@@ -59,6 +59,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 47 | A preview of each pull request on Cloudflare | complete. Refer to [ci.md](ci.md) |
 | 48 | A skill for the full cycle of a pull request, also for the review comments | complete, not used for a full cycle yet. Refer to [the skill](../.claude/skills/pull-request/SKILL.md) |
 | 49 | A new user can select the language at the start of the tour | complete, no feedback yet |
+| 50 | A release without a pull request, from the files that the checks examined. Conventional Commits give the version | complete, not used for a release yet. Refer to [ci.md](ci.md) |
 
 ## How to work with the owner
 - First make a plan and discuss it. Then do the work.

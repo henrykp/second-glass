@@ -15,11 +15,9 @@ jobs:
   preview:
     name: Deploy the preview
     # Pull requests from forks and from Dependabot do not get the secrets.
-    # release-checks.yml puts a release pull request on the playground.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]' &&
-      !startsWith(github.head_ref, 'release/v')
+      github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
