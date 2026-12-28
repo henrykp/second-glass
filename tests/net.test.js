@@ -52,6 +52,24 @@ test('the best place for a medium lob and for the first volley keeps the net', (
 test('no answer of these two quiz questions is a good place behind the lesson', () => {
   for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => { for (const p of D.spots(r)) { const c = D.fromStand(r, D.makePath(r.home, p, r.read)).best, w = c ? D.worth(r, c) / r.best.score : 0; if (p.good) assert.equal(c.phase, 'air'); else assert.ok(w <= 0.75, `${k} ${v} ${r.seed}: ${w.toFixed(2)}`); } });
 });
+/* The lessons say: hit a flat smash between the opponents, near the net at the highest point, and a bandeja at the height of the eyes.
+   The review accepts a target if its value is more than 0.87 of the best one. */
+test('the review accepts the targets of the lesson for a short lob: a flat smash between the opponents and a topspin smash straight ahead', () => {
+  let n = 0, flat = 0, top = 0, bad = 0;
+  many('over', 'short', r => { const c = r.best, best = D.shotOptions(r, c, 24).best.value, ok = (id, x, z) => (D.expected(r, c, id, { x: x * r.sx, z }, 24).value + 0.05) / best > 0.87; n++; assert.equal(D.setFor(c), 'near'); if (ok('smash', 0, -5)) flat++; if (ok('topspin', 2, -5)) top++; if (ok('bandeja', -2, -7.8) || ok('topspin', -3.8, -5)) bad++; });
+  assert.ok(flat / n > 0.75, `flat ${flat} of ${n}`); assert.ok(top / n > 0.9, `topspin ${top} of ${n}`); assert.ok(bad / n < 0.1, `other ${bad} of ${n}`);
+});
+test('a bandeja is best at the height of the eyes, a smash at the highest point', () => {
+  const at = (y, z) => ({ ...D.contactQuality({ x: 0.3, y, z, vx: 0, vy: -4, vz: 4 }, { x: 0, z: z + 0.35 }, 1, 0, true, false), ball: { x: 0.3, y, z }, player: { x: 0, z: z + 0.35 }, phase: 'air' });
+  const top = (id, z) => [1.7, 1.8, 1.9, 2, 2.1, 2.2, 2.3, 2.4, 2.5].reduce((a, y) => { const q = D.qualityFor(id, at(y, z)); return q > a.q ? { y, q } : a; }, { q: 0 }).y;
+  for (const id of ['bandeja', 'vibora']) assert.ok(top(id, 6) <= 1.8, `${id} ${top(id, 6)}`); for (const [id, z] of [['smash', 6], ['smash', 3.5], ['topspin', 3.5]]) assert.ok(top(id, z) >= 2.2, id);
+  assert.ok(D.qualityFor('bandeja', at(1.7, 6)) > 0.9 * D.qualityFor('bandeja', at(1.8, 6))); const h = []; many('over', 'mid', r => h.push(r.best.ball.y)); h.sort((a, b) => a - b); assert.ok(h[0] >= 1.6 && h[h.length >> 1] < 2, `median height ${h[h.length >> 1]}`);
+});
+// Without pauses, a press at the moment t gives the best contact from t + 0.04 s to t + 0.2 s (contactNow in js/main.js).
+test('a press at the best moment of a lob in the air gives an overhead, as the button shows', () => {
+  for (const v of ['short', 'mid']) many('over', v, r => { const b = r.best, path = D.makePath(r.home, b.stand, r.read); for (const d of [-0.15, -0.1, -0.05, 0]) { const c = D.bestContact(r.tr, b.t + d + 0.04, b.t + d + 0.2, path, r.handSide); c.phase = 'air'; assert.ok(/near|over/.test(D.setFor(c)), `${v} ${r.seed} ${d}: ${D.setFor(c)} at ${c.ball.y.toFixed(2)} m`); } });
+  const low = { ball: { y: 1.4, z: 6 }, phase: 'air' }; assert.equal(D.setFor({ ...low, lob: true }), 'over'); assert.equal(D.setFor(low), 'net');
+});
 test('a deep lob stays a ball for the glass, and a ball at the feet a ball after the bounce', () => {
   let n = 0, floor = 0; many('over', 'deep', r => assert.match(r.best.phase, /glass/)); many('net', 'feet', r => { n++; if (r.best.phase === 'floor') floor++; }); assert.ok(floor / n > 0.9, `${floor} of ${n}`);
 });

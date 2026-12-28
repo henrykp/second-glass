@@ -1,0 +1,3 @@
+- For a short lob, the review now accepts a flat smash between the opponents, as the theory says. Before, it gave this shot approximately half of the points.
+- The best height for a bandeja and a vibora is now the height of the eyes. The player lets the ball drop to this height and does not hit it with a straight arm.
+- The tip for a short lob does not call the topspin smash the safest choice. It explains where to hit each smash.
