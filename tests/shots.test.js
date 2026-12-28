@@ -75,7 +75,7 @@ test('an overhead far from the net does not offer the topspin smash', () => {
   for (const v of ['mid', 'deep']) for (let s = 1; s <= 4; s++) { const r = rally('over', v, s * 97), c = r.byPhase.air; if (c && c.ball.z >= D.NEAR) assert.ok(!D.shotsFor(c).includes('topspin') && D.shotsFor(c).includes('vibora')); }
 });
 test('the chiquita is the best answer to a comfortable ball away from the glass, at the feet across the court or in the middle', () => {
-  let n = 0, win = 0, aim = 0; for (const [k, v] of [['back', 'close'], ['serve', 'weak'], ['double', 'backSide']]) for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 4; s++) {
+  let n = 0, win = 0, aim = 0; for (const [k, v] of [['back', 'close'], ['serve', 'weak'], ['serve', 'centre'], ['serve', 'wall']]) for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 4; s++) {
     const r = D.makeRally(k, { seed: s * 131, side, hand, variant: v }), c = r.best; if (D.setFor(c) !== 'step') continue; const o = D.shotOptions(r, c, 24); n++; if (o.best.id === 'chiquita') win++;
     if ([-2 * r.sx, 0].some(x => D.expected(r, c, 'chiquita', { x, z: -3 }, 24).value + 0.05 >= 0.87 * o.best.value)) aim++;
     assert.ok(o.chiquita.target.x * r.sx <= 0, 'the review does not recommend the line, because the theory does not');
@@ -101,8 +101,8 @@ test('the review says that the ball was at the feet only if the opponent hit it 
   const said = (code, y) => C.review({ ral: r, stand: c.stand, contact: c, phase: c.phase, path: D.makePath(r.home, c.stand, r.read), by: 'me', spots: D.spots(r), meAt: c.player, shotId: 'chiquita', target: aim, our: { ...D.hitBall(r, c, 'chiquita', aim, 1), result: { code, value: 0.7, hit: { y } } } }).rows[2].text;
   assert.match(said('floorBall', 0.5), /упал сопернику в ноги/); assert.match(said('floorBall', 0.9), /отбил после отскока/); assert.doesNotMatch(said('pushed', 0.5), /упал сопернику в ноги/);
 });
-test('there is no chiquita from deep, and none if the opponents are at their glass', () => {
-  for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) for (let s = 1; s <= 3; s++) { const r = rally(k, v, s * 97); for (const c of Object.values(r.byPhase)) if (r.back || c.ball.z >= D.STEP || c.phase === 'air') assert.ok(!D.shotsFor(c).includes('chiquita'), k + v); assert.equal(!!r.best && r.best.foesUp, !!r.best && !r.back, k + v); }
+test('there is no chiquita from deep, after two walls, or if the opponents are at their glass', () => {
+  for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) for (let s = 1; s <= 3; s++) { const r = rally(k, v, s * 97); for (const c of Object.values(r.byPhase)) if (r.back || c.ball.z >= D.STEP || c.phase === 'air' || c.phase === 'glass2') assert.ok(!D.shotsFor(c).includes('chiquita'), k + v); assert.equal(!!r.best && r.best.foesUp, !!r.best && !r.back, k + v); }
 });
 test('a low ball at the feet is worth more only if the pair can walk to the net in time', () => {
   // The ball falls to 0.5 m in front of an opponent at 3 m from the net, after t seconds.

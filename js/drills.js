@@ -154,9 +154,9 @@
   // In each set from left to right: safe, medium, risky. A shot that is in two sets of the same rally keeps its position, because the user selects a position.
   const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], near: ['bandeja', 'topspin', 'smash'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'], step: ['lob', 'chiquita', 'drive'] };
   const NEAR = 4.5;                // an overhead nearer to the net than this can finish the rally
-  const STEP = 7.4;                // from here the pair can reach the net behind a slow ball, if the opponents are there
+  const STEP = 7.4;                // from here the pair can reach the net behind a slow ball, if the opponents are there. Not after two walls: the theory recommends the lob from the corner
   // The situation selects the set: the first one that agrees with the contact.
-  const SITUATIONS = [['late', c => c.phase !== 'air' && c.ball.y <= HIGH.from && c.ball.z >= LATE.z && !!c.player && frontOf(c) < LATE.front], ['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['near', c => c.ball.y > OVER && c.ball.z < NEAR], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['step', c => !!c.foesUp && c.ball.z < STEP], ['ground', () => true]];
+  const SITUATIONS = [['late', c => c.phase !== 'air' && c.ball.y <= HIGH.from && c.ball.z >= LATE.z && !!c.player && frontOf(c) < LATE.front], ['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['near', c => c.ball.y > OVER && c.ball.z < NEAR], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['step', c => !!c.foesUp && c.ball.z < STEP && c.phase !== 'glass2'], ['ground', () => true]];
   const setFor = c => SITUATIONS.find(s => s[1](c))[0], shotsFor = c => SETS[setFor(c)];
   // Until this moment the ball is, or will be, at the height of a bajada off the glass; −1: it does not rise so high.
   function highUntil(ral) {
