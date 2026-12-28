@@ -117,15 +117,15 @@
   const UPF = { x: 0, z: -1 }, DOWNF = { x: 0, z: 1 }, gone = { x: 0, y: 1, z: 0 };
   // The tilt of the racket face; a bajada goes from high to low.
   const face = id => id === 'lob' ? { open: 0.9 } : id === 'bajada' ? { open: 0.04, cut: 0.45 } : id === 'contra' ? { open: 0.75 } : { open: 0.18 };
-  // Our hit for the player model: a hit into the own glass turns the body around.
-  const stroke = (c, id) => ({ aim: Drills.SHOTS[id].glass ? { x: 0, z: 1 } : dirTo(c.ball, S.target), fh: Drills.isForehand(id, c), shot: id, ...face(id) });
+  // A hit of our pair for the player model: a hit into the own glass turns the body around.
+  const stroke = (c, id, target) => ({ aim: Drills.SHOTS[id].glass ? { x: 0, z: 1 } : dirTo(c.ball, target || S.target), fh: Drills.isForehand(id, c), shot: id, ...face(id) });
   // Swings of a player: the opponent's hit at the start, the partner's hit before it, our hit and the reply.
   function swingsOf(k) {
     const r = S.r, L = [], mk = (t, contact, aim, o) => ({ t, contact, aim, ...o });
     if (k === 'o1') L.push(mk(0, r.from, r.v, { cut: r.spinKind ? Drills.clamp(-r.top / 34, -1, 1) : 0, wipe: r.spinKind ? Drills.clamp(Math.abs(r.side) / 32, 0, 1) : 0, open: r.serve ? r.spinKind ? Drills.clamp(0.22 - r.top / 70, 0.05, 0.7) : 0.3 : r.lob ? 0.95 : 0.12, air: !r.back && !r.serve }));
     if (k === 'pa' && S.pre.hit) L.push(mk(-S.pre.T, S.pre.hit, S.pre.v, { air: r.back }));
     if (k === 'pa' && S.by === 'pa') L.push(mk(S.contact.t, S.contact.ball, null, { air: S.phase === 'air', ...stroke(S.contact, S.shot) }));
-    if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, dirTo(S.paPlan.ball, o.target), { air: S.paPlan.phase === 'air', shot: o.id, ...face(o.id), fh: S.paPlan.fh })); }
+    if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, null, { air: S.paPlan.phase === 'air', ...stroke(S.paPlan, o.id, o.target) })); }
     if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan, shot = c && (S.by ? S.shot : shotAt(c)); if (c) L.push(mk(c.t, c.ball, null, { air: S.phase === 'air', ...stroke(c, shot), ...(over() ? null : S.go) })); else if (!S.by && S.guess && S.guess.glass && S.guess.back === undefined) L.push(S.guess); }
     const h = S.our && S.our.result.hit; if (h && k === (h.i ? 'o2' : 'o1')) L.push(mk(S.contact.t + h.t, h, S.reply ? dirTo(h, S.replyTo) : DOWNF, { air: /olley|smash|bandeja|Over/.test(h.code), fh: h.fh, start: S.contact.t }));
     // adjacent swings do not overlap: the first has time to end, the second starts from the same stance
@@ -662,5 +662,5 @@
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); fail($t('Видеокарта отключилась'), $t('Прогресс сохранён. Обнови страницу, и корт вернётся.'), true); });
   };
   requestAnimationFrame(() => setTimeout(open));
-  window.__padel = { tour, get moves() { return S.mv ? S.mv.L : []; }, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, setPart, toAim, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
+  window.__padel = { tour, get moves() { return S.mv ? S.mv.L : []; }, swingsOf, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, setPart, toAim, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
 })();
