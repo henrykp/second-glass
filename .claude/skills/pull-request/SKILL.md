@@ -43,13 +43,13 @@ In each command, replace `<number>` with the number of your pull request. Withou
 ### Check
 1. Do `npm run lint`, `npm run lint:docs` and `npm test`.
 2. If the app changed, do `npm run test:smoke` also, and look at the change in a browser. Make screenshots of a visible change.
-3. Read the full change with `git diff origin/main`. Look for secrets, files that do not belong to it, and errors.
+3. Read the full change with `git diff origin/main`. In a chain, compare with the previous branch. Look for secrets, files that do not belong to it, and errors.
 
 ### Open
 1. Add the files by name, not with `git add -A`. Then commit and push.
 2. Write the text in a file with the parts of [the template](../../../.github/PULL_REQUEST_TEMPLATE.md). Write `Closes #12` only if the change completes the issue.
 3. In "Not verified", write each item that you did not try. Set a check mark only for a check that you did.
-4. Do `gh pr create -R henrykp/second-glass --base main --title "fix: ..." --body-file <file>`. The title is a line for the release notes, so write it for a user.
+4. In a chain, use the previous branch as the base in this command, not `main`. Do `gh pr create -R henrykp/second-glass --base main --title "fix: ..." --body-file <file>`. The title is a line for the release notes, so write it for a user.
 5. Set the issue to `status: in review`.
 
 `gh pr edit` can fail with an error about "Projects (classic)". Then change the text with this command:
@@ -116,8 +116,8 @@ Use a chain if a change needs the code of a pull request that is not merged.
 
 The owner uses squash merges. Thus `main` gets a new commit that the next branch does not contain, and conflicts occur also with the correct base. Do these steps immediately after each merge:
 
-1. Do `git fetch origin`. Compare `main` with the merged branch: `git diff origin/<merged branch> origin/main`.
-2. If there is no difference, and the next branch contains the merged branch, do `git merge -s ours origin/main` in the next branch. This keeps its files and removes the conflicts.
+1. Do `git fetch origin`. Then do `git merge origin/<merged branch>` in the next branch. This adds the commits that the next branch does not have.
+2. Compare `main` with the merged branch: `git diff origin/<merged branch> origin/main`. If there is no difference, do `git merge -s ours origin/main` in the next branch. This keeps its files and removes the conflicts.
 3. If there is a difference, do `git merge origin/main` and obey "Conflicts".
 4. Push. Then change the base to `main`, and correct the text of the pull request:
 
@@ -140,7 +140,8 @@ Do not delete the merged branch before the base of the next pull request is `mai
 2. Read the comments after the last commit. A review without a conversation can contain a problem.
 3. Compare the text of the pull request with the change, and correct it.
 4. Make sure that the type in the title agrees with the full change. An incorrect type gives an incorrect version, and nobody can correct it after the merge.
-5. Give the owner the report, and stop.
+5. If `node tools/pr.js` shows `Next: chained`, do not call the pull request ready. Tell the owner which pull request to merge first.
+6. Give the owner the report, and stop.
 
 ### After the merge
 1. Make sure that the state is `MERGED`, and that the linked issues are closed.

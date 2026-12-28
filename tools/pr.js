@@ -4,7 +4,7 @@
 const { execFileSync } = require('child_process');
 const OWNER = 'henrykp', NAME = 'second-glass', REPO = `${OWNER}/${NAME}`, GATE = 'Checks passed', PREVIEW = '<!-- preview -->';
 const QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-  number title url state isDraft mergeable mergeStateStatus headRefName headRefOid isCrossRepository
+  number title url state isDraft mergeable mergeStateStatus baseRefName headRefName headRefOid isCrossRepository
   closingIssuesReferences(first:20){nodes{number title state}}
   comments(last:100){totalCount nodes{author{login} authorAssociation createdAt body}}
   reviews(last:100){totalCount nodes{author{login} authorAssociation state submittedAt body}}
@@ -37,13 +37,14 @@ function next(p) {
   if (wait.length || !gate) return 'wait: the checks are not complete';
   if (p.isDraft) return 'draft: complete the work, then mark it as ready for review';
   if (p.mergeable === 'UNKNOWN' || p.mergeStateStatus === 'UNKNOWN') return 'wait: GitHub calculates the merge state. Start this command again';
+  if (p.baseRefName !== 'main') return `chained: do not merge. The base is ${p.baseRefName}, so a merge does not go into main. Do the stage "Chained branches"`;
   if (['CLEAN', 'UNSTABLE', 'HAS_HOOKS'].includes(p.mergeStateStatus)) return 'ready: read the comments below, then tell the owner';
   return `blocked (${p.mergeStateStatus}): find the cause in the rules of main`;
 }
 
 const indent = s => s.trim().split('\n').map(l => '    ' + l).join('\n'), who = c => `${c.author?.login || 'deleted user'} (${c.authorAssociation})`;
 function report(p) {
-  const out = [`#${p.number} ${p.title}`, p.url, `State: ${p.state}${p.isDraft ? ', draft' : ''}, ${p.mergeStateStatus}, ${p.mergeable}`, `Branch: ${p.headRefName}${p.isCrossRepository ? ' (fork)' : ''}, commit ${p.headRefOid.slice(0, 7)}`];
+  const out = [`#${p.number} ${p.title}`, p.url, `State: ${p.state}${p.isDraft ? ', draft' : ''}, ${p.mergeStateStatus}, ${p.mergeable}`, `Branch: ${p.headRefName}${p.isCrossRepository ? ' (fork)' : ''}, base ${p.baseRefName}, commit ${p.headRefOid.slice(0, 7)}`];
   const preview = p.comments.nodes.find(c => c.author?.login === 'github-actions' && c.body.startsWith(PREVIEW));
   if (preview) out.push(`Preview: ${(preview.body.match(/https:\S+/) || ['no address'])[0]}`);
   for (const i of p.closingIssuesReferences.nodes) out.push(`Closes: #${i.number} ${i.title} (${i.state})`);
