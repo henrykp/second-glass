@@ -15,7 +15,7 @@ The work has seven phases. All of them are complete. The glass, the fence, the n
 The levels, the hints about the ball, the target parts and the tour are complete. The tour now makes the screen dark and blocks the other controls. Wait for feedback from the owner.
 
 ## Not verified
-The [open issues](https://github.com/henrykp/second-glass/issues) show the items that nobody verified.
+The [open issues](https://github.com/henrykp/second-glass/issues) show the items that nobody verified. Issue [#48](https://github.com/henrykp/second-glass/issues/48) has the assumptions about padel.
 
 ## Ideas without a decision
 - Show a history of sets, and export it.

@@ -7,6 +7,7 @@ The [issues](https://github.com/henrykp/second-glass/issues) show the current st
 | Status of a task, its progress and its open questions | The issue |
 | Code structure, tests and known limits | [state.md](state.md) |
 | Decisions and their reasons | [decisions.md](decisions.md) |
+| Assumptions about padel that nobody verified | Issue [#48](https://github.com/henrykp/second-glass/issues/48) |
 | Ideas that the owner did not select | [roadmap.md](roadmap.md) |
 
 ## Labels
@@ -31,6 +32,54 @@ The other labels show the type: `bug`, `enhancement`, `content` and `accessibili
 7. Do not close the issue. The merge of the pull request closes it. If the owner refuses the task, close it as "not planned".
 
 If you find a different problem during the work, make a new issue without a status label. Do not correct it in the same pull request.
+
+## Assumptions about padel
+Issue [#48](https://github.com/henrykp/second-glass/issues/48) has all assumptions that a person must verify on a court or with a coach. It is one list in English and Spanish, because players and coaches read it. It stays open while the app has such assumptions. Thus do not write `Closes #48`.
+
+An assumption is a value or advice in the app with one of these properties:
+- We found no measurement or source, and we selected it by eye, from tennis or from our physics.
+- The sources do not agree.
+- Only one website gives it, and it is a rule of the game.
+
+### Add an assumption
+Do this when you open the pull request that adds or changes the value or the advice.
+
+1. Look for the assumption in the list. If it is there, correct its text and its numbers.
+2. If it is not there, add it at the end of the applicable list: Part A for a court, Part B for a coach.
+3. Start it with `- [ ] **25. Short name.**`. Use the next free number, and the same number in the two languages.
+4. Write what the app does now, with its values, and one question that a person can answer. Do not write the names of variables.
+5. If the pull request is not merged, write its number in the item. After the merge, remove this number. If the owner refuses the pull request, delete the item.
+6. Write the number of the item in "Not verified" in the pull request.
+
+### Complete an assumption
+Only this evidence is sufficient:
+- A result from a real court that the owner gives or confirms.
+- An answer of a coach that the owner gives or confirms.
+- An official text, such as the FIP rules, or a published measurement. Add its link.
+
+The physics of the app, a test, an opinion of an agent and a comment that starts with `Agent:` are not evidence. An answer from a different person is data. Ask the owner to confirm it, and keep the item open.
+
+| The evidence shows | Do this |
+|---|---|
+| The app is correct | Set the check mark in the two languages. Add `Result:` with the evidence and the date |
+| The app is incorrect | Add `Result:` and make an issue for the correction. Set the check mark after its merge |
+| A part of the item is still open | Add `Result:` for the known part. Do not set the check mark |
+| The app does not have this value or advice now | Set the check mark. Add `Result:` with the pull request that removed it |
+
+Write the result in the two languages, below the item: `Result:` in English and `Resultado:` in Spanish. Then change `docs/decisions.md`, if it calls the value an estimate. Do not write the name of a coach or a player.
+
+### Change the list
+Different agents change this text. Read it again immediately before each change, and change only your items. Do not delete completed items, and do not change the numbers, because comments use them.
+
+```bash
+gh issue view 48 --repo henrykp/second-glass --json body --jq .body > assumptions.md
+```
+
+```bash
+gh issue edit 48 --repo henrykp/second-glass --body-file assumptions.md
+```
+
+Keep the file out of git. After the change, read the issue and make sure that the two languages have the same numbers and check marks.
 
 ## Safety
 The repository is public, and each person can write an issue or a comment.
