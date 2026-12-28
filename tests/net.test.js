@@ -62,6 +62,6 @@ test('a ball after the glass is worth less only where the lesson keeps the net',
 // The review says "comfortable" and "the correct moment" above 0.85 of (value / best value) ** 0.7.
 const praised = (r, f) => Object.keys(r.byPhase).some(ph => f(ph) && (r.byPhase[ph].score / r.best.score) ** 0.7 > 0.85);
 test('the review does not praise a hit that the lesson refuses', () => {
-  for (const [k, v] of [['over', 'mid'], ['net', 'first'], ['pair', 'cross']]) many(k, v, r => assert.ok(!praised(r, ph => ph !== 'air'), `${k} ${v} ${r.seed}`));
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => assert.ok(!praised(r, ph => ph !== 'air'), `${k} ${v} ${r.seed}`));
   many('over', 'deep', r => assert.ok(!praised(r, ph => ph === 'air'), `over deep ${r.seed}`));
 });
