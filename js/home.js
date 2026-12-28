@@ -1,7 +1,7 @@
 /* Skill map: the court in perspective; the drills stand where the game needs them. */
 (function (root) {
   'use strict';
-  const W = 1000, H = 760, ZONE = { serve: [-2.95, 8.2], back: [0.5, 8.2], double: [3.7, 8.2], net: [2.6, 1.3], over: [2.6, 4.75], pair: [-2.6, 3.1], long: [0, 4.3] }, R = 0.95, ORDER = ['serve', 'back', 'double', 'net', 'over', 'pair', 'long'];
+  const W = 1000, H = 760, ZONE = { serve: [-2.95, 8.2], back: [0.5, 8.2], double: [3.7, 8.2], net: [2.6, 1.3], over: [2.6, 4.75], pair: [-2.6, 1.3], long: [-2.6, 4.75] }, R = 0.95, ORDER = ['serve', 'back', 'double', 'net', 'over', 'pair', 'long'];
   // A camera behind the back glass, slightly above its edge.
   const EYE = { y: 19, z: 20, c: Math.cos(0.92), s: Math.sin(0.92) };
   function raw(x, y, z) { const dy = y - EYE.y, dz = EYE.z - z, d = dz * EYE.c - dy * EYE.s; return [x / d, -(dy * EYE.c + dz * EYE.s) / d]; }
