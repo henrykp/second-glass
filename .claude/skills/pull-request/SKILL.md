@@ -117,20 +117,21 @@ Use a chain if a change needs the code of a pull request that is not merged.
 The owner uses squash merges. Thus `main` gets a new commit that the next branch does not contain, and conflicts occur also with the correct base. Do these steps immediately after each merge:
 
 1. Do `git fetch origin`. Then do `git merge origin/<merged branch>` in the next branch. This adds the commits that the next branch does not have.
-2. Compare `main` with the merged branch: `git diff origin/<merged branch> origin/main`. If there is no difference, do `git merge -s ours origin/main` in the next branch. This keeps its files and removes the conflicts.
-3. If there is a difference, do `git merge origin/main` and obey "Conflicts".
-4. Push. Then change the base to `main`, and correct the text of the pull request:
+2. Find the squash commit: `gh pr view <merged number> -R henrykp/second-glass --json mergeCommit --jq .mergeCommit.oid`. Compare it with the merged branch: `git diff origin/<merged branch> <squash commit>`.
+3. If there is no difference, do `git merge -s ours <squash commit>`. This keeps the files of the next branch and removes the conflicts. If there is a difference, `main` had other changes before this merge. Then do `git merge <squash commit>` and obey the steps 2 to 4 of "Conflicts".
+4. Do `git merge origin/main`. This adds the changes that came to `main` after the squash commit.
+5. Push. Then change the base to `main`, and correct the text of the pull request:
 
 ```bash
 gh api -X PATCH repos/henrykp/second-glass/pulls/<number> -f base=main
 ```
 
-5. Make sure that the pull request shows only its own change and has no conflict. Then tell the owner that it can be merged after its checks.
+6. Make sure that the pull request shows only its own change and has no conflict. Then tell the owner that it can be merged after its checks.
 
 Do not delete the merged branch before the base of the next pull request is `main`.
 
 ### Conflicts
-1. Do `git fetch origin` and `git merge origin/main`. Do not use a rebase, because it changes commits that are on GitHub.
+1. Do `git fetch origin` and `git merge origin/main`. In a chain, merge `origin/<previous branch>`, not `origin/main`. Do not use a rebase, because it changes commits that are on GitHub.
 2. Read the two sides of each conflict, and keep the purpose of both. In tables, keep the lines of both sides and correct the numbers.
 3. If the two sides do not agree, ask the owner.
 4. Do the stage "Check" for the full app. Then push.
