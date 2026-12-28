@@ -41,6 +41,9 @@
   const plainFit = (y, air) => y > OVER ? bell(y, 2.3, y < 2.3 ? 0.42 : 0.3) : air ? bell(y, 1.2, y < 1.2 ? 0.5 : 0.45) : groundFit(y);
   // Off the glass there are two good heights: the waist, and the shoulder for a bajada.
   const heightFit = (y, air, glass) => glass ? Math.max(plainFit(y), highFit(y)) : plainFit(y, air);
+  /* front: how far the ball is in front of the player. Behind the player, near the glass, there is only an emergency: a hit into the glass.
+     It is worth less than half of a good contact, so it never wins if a normal hit is possible. LATE: from this side of the player, from this distance to the net. */
+  const LATE = { front: -0.2, z: 6.5, best: -0.38, w: 0.32, k: 0.5 }, frontFit = front => bell(front, 0.3, front < 0.3 ? 0.42 : 0.5), lateFit = front => bell(front, LATE.best, LATE.w), frontOf = c => c.player.z - c.ball.z;
   // handSide: −1 racket on the left (left-handed), +1 on the right. late: how many seconds were missing to stop. air: a volley. glass: after a wall.
   function contactQuality(b, p, handSide, late, air, glass) {
     const lat = b.x - p.x, front = p.z - b.z, d = Math.hypot(lat, front), over = b.y > OVER;
@@ -52,7 +55,7 @@
       height: heightFit(b.y, air, glass),
     } : {
       side: bell(Math.abs(lat), 0.72, Math.abs(lat) < 0.72 ? 0.36 : 0.42),
-      front: bell(front, 0.3, front < 0.3 ? 0.42 : 0.5),
+      front: air || b.z < LATE.z ? frontFit(front) : Math.max(frontFit(front), LATE.k * lateFit(front)),
       height: heightFit(b.y, air, glass),
     };
     q.speed = 1 / (1 + (Math.hypot(b.vx, b.vz) / (air ? 24 : 17)) ** 3);
@@ -128,13 +131,15 @@
 
   /* ---------- Shots of the player ---------- */
   /* aim: the usual target of a player on the right, until the user selects a different one.
+     glass: the hit goes into the own back glass and has no aim; the player turns around.
      fit: own rules of a shot for the contact, { part: contact => 0…1 }. They replace the same parts of contactQuality; without fit the shot uses the general ones. */
-  const GROUND = { height: c => groundFit(c.ball.y) };    // the best height of a bajada does not help the other shots after a bounce
+  const GROUND = { height: c => groundFit(c.ball.y), front: c => frontFit(frontOf(c)) };    // the best height of a bajada does not help the other shots after a bounce
   const SHOTS = {
     lob:     { name: 'Свеча', aim: [-2.4, -8.3], T: 2.15, spin: -4, err: 1, fit: GROUND },
     low:     { name: 'Низкий мяч', aim: [-2.4, -4.6], clear: 0.2, max: 17, spin: -14, err: 0.8, fit: GROUND },
     drive:   { name: 'Драйв', aim: [-2, -7], clear: 0.25, max: 24, spin: 6, err: 1.4, fit: GROUND },
-    bajada:  { name: 'Бахада', aim: [-2, -4.6], clear: 0.15, max: 20, spin: -8, err: 1, fit: { height: c => highFit(c.ball.y), hand: c => c.fh ? 1 : 0.8 } },
+    bajada:  { name: 'Бахада', aim: [-2, -4.6], clear: 0.15, max: 20, spin: -8, err: 1, fit: { height: c => highFit(c.ball.y), front: c => frontFit(frontOf(c)), hand: c => c.fh ? 1 : 0.8 } },
+    contra:  { name: 'Контрапаред', aim: [0, -8.6], glass: true, T: 1.95, spin: 0, err: 1.4, fit: { height: c => bell(c.ball.y, 0.75, 0.4), front: c => lateFit(frontOf(c)) } },
     deep:    { name: 'Воллей вглубь', aim: [-2.4, -8], clear: 0.2, max: 16, spin: -14, err: 0.8 },
     short:   { name: 'Короткий воллей', aim: [-3.6, -3.2], clear: 0.18, max: 10, spin: -10, err: 1.2, base: 1.5 },
     punch:   { name: 'Резкий воллей', aim: [-2, -7], clear: 0.15, max: 24, spin: 0, err: 1.3 },
@@ -143,9 +148,9 @@
     smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
   };
   // In each set from left to right: safe, medium, risky.
-  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], high: ['lob', 'low', 'bajada'] };
+  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'] };
   // The situation selects the set: the first one that agrees with the contact.
-  const SITUATIONS = [['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['ground', () => true]];
+  const SITUATIONS = [['late', c => c.phase !== 'air' && c.ball.y <= HIGH.from && c.ball.z >= LATE.z && !!c.player && frontOf(c) < LATE.front], ['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['ground', () => true]];
   const setFor = c => SITUATIONS.find(s => s[1](c))[0], shotsFor = c => SETS[setFor(c)];
   // Until this moment the ball is, or will be, at the height of a bajada off the glass; −1: it does not rise so high.
   function highUntil(ral) {
@@ -154,13 +159,25 @@
     return ral.highEnd = end;
   }
   // The set that the user sees before the contact is known. t: now; without it, the moment of the bounce.
-  const setAhead = (ral, bounced, t) => !bounced && ral.lob ? 'over' : !bounced && ral.back ? 'net' : (t || 0) <= highUntil(ral) ? 'high' : 'ground';
+  const setAhead = (ral, bounced, t) => !bounced && ral.lob ? 'over' : !bounced && ral.back ? 'net' : (t || 0) <= highUntil(ral) ? 'high' : ral.best && !ral.pair && setFor(ral.best) === 'late' ? 'late' : 'ground';
   // The quality of the contact for this shot.
   function qualityFor(id, c) {
     const fit = SHOTS[id].fit; if (!fit) return c.q;
     let q = c.q; for (const k in fit) q *= fit[k](c) / Math.max(1e-9, c.parts[k]); return clamp(q, 0, 1);
   }
+  // A hit into the own back glass: we look for the velocity after which the ball flies from the glass to the target in T seconds.
+  function glassShot(from, target, T, spin) {
+    let v = { x: (target.x - from.x) / 2 / T, y: 9, z: 14 };
+    for (let i = 0; i < 12; i++) {
+      const e = P.simulate(from, v, spin, { maxFloor: 1, maxT: 1, tmp: true }).events[0]; if (!e || e.surf !== 'glass' || e.type !== 'back') break;
+      const w = P.aimTime(e, target, T, { x: e.w[0], y: e.w[1], z: e.w[2] }).v, x = w.x - e.v1[0], y = w.y - e.v1[1]; v = { x: v.x + x, y: v.y + y, z: v.z * clamp(w.z / e.v1[2], 0.6, 1.6) }; if (Math.abs(x) + Math.abs(y) + Math.abs(w.z - e.v1[2]) < 0.02) break;
+    }
+    return { v, speed: Math.hypot(v.x, v.y, v.z) };
+  }
+  // Which side of the racket: for a hit into the own glass the player turns around, so the sides change.
+  const isForehand = (id, c) => SHOTS[id].glass ? !c.fh : c.fh;
   function plainShot(id, from, target) {
+    if (SHOTS[id].glass) { const spin = { x: 0, y: 0, z: 0 }, a = glassShot(from, target, SHOTS[id].T, spin); return { v: a.v, spin, speed: a.speed }; }
     const s = SHOTS[id], spin = P.spinFor(from, target, s.spin);
     if (s.side) spin.y = s.side * 2 * Math.PI * (target.x > from.x ? 1 : -1) * -1;
     const a = s.T ? P.aimTime(from, target, s.T, spin) : P.aimClear(from, target, s.clear, s.max, spin);
@@ -178,9 +195,10 @@
   const OPP = { react: 0.32, v: 3.7, back: 3.0, reach: 0.95, top: 2.6 };
   function judge(tr, opps, back) {           // opps: positions at the moment of our hit; back: they defend near the glass
     const f = tr.events.findIndex(e => e.type === 'floor'), first = tr.events[f];
-    const bad = tr.events.find((e, i) => i < (f < 0 ? 99 : f) && e.type !== 'netcord');
+    const own = tr.events.some((e, i) => i < f && e.type === 'back' && e.z > 0 && e.surf === 'glass'), bad = tr.events.find((e, i) => i < (f < 0 ? 99 : f) && e.type !== 'netcord' && !(e.z > 0 && e.surf === 'glass'));       // the own glass is allowed
+    if (own && first.z > 0 && !bad) return { code: 'own', value: 0 };
     if (bad && bad.type === 'net' || !first || first.z > 0 && !bad) return { code: 'net', value: 0 };
-    if (bad) return { code: 'long', value: 0, where: bad.type };
+    if (bad) return { code: bad.z > 0 ? 'fence' : 'long', value: 0, where: bad.type };
     const end = tr.events.slice(f + 1).find(e => e.type === 'floor' || e.type === 'out');
     const wall = tr.events.slice(f + 1).find(e => e.type === 'back');
     const last = end ? end.t : tr.dur, b = {};
@@ -240,6 +258,7 @@
   };
   /* from: where the opponent hits the ball, if it is not the usual volley. ball: the height of the best contact, because the drill is about a high ball.
      walls: the only walls the ball touches, in this order. best: the phase that must have the best contact, because the drill is about it.
+     late: the ball has passed the player, and the best contact is an emergency.
      stand: how far from the net the best point must be. Without it, some balls are better right after the glass, and the review tip would not agree with them.
      The depth of the bounce decides where the ball comes out: a ball near the service line reaches the glass high and drops next to it,
      a ball at the foot of the glass is still rising and comes out more than a metre further forward. */
@@ -247,6 +266,7 @@
     glass: { name: 'Обычный мяч в заднее стекло', x: [0.9, 3.2], z: [6.8, 7.8], T: [0.8, 1.0], walls: ['back'], best: 'glass1', stand: [7.6, 9.2] },
     high:  { name: 'Высокий мяч от стекла', from: { y: [2.3, 2.6], z: [-5, -3.8] }, x: [0.9, 3.2], z: [8.6, 9.4], T: [0.66, 0.8], walls: ['back'], best: 'glass1', stand: [5, 7.4], ball: [1.4, 1.8] },
     close: { name: 'Отскок у самого стекла', x: [0.9, 3.2], z: [8.4, 9.3], T: [0.8, 1.05], walls: ['back'], best: 'glass1', stand: [5, 7.6] },
+    fast:  { name: 'Быстрый мяч за спину', x: [0.4, 1.6], z: [5.8, 6.6], T: [0.7, 0.95], walls: ['back'], best: 'floor', late: true, home: { x: 2.4, z: 5.4 } },
   };
   const DOUBLES = {
     sideBack: { name: 'Боковое, затем заднее стекло', x: [3.0, 4.1], z: [6.2, 7.6], T: [0.66, 0.95], walls: ['side', 'back'], best: 'glass2' },
@@ -273,7 +293,7 @@
     mine:   { name: 'Мяч в твою зону', pass: { x: [1.7, 3.2], y: [0.85, 1.35], z: [2.5, 2.9] }, T: [0.66, 0.82], who: 'me' },
   };
   const WEIGHTS = {
-    serve: { wall: 36, body: 24, centre: 23, weak: 17 }, back: { glass: 42, close: 33, high: 25 }, double: { sideBack: 42, backSide: 38, sideOnly: 20 },
+    serve: { wall: 36, body: 24, centre: 23, weak: 17 }, back: { glass: 35, close: 27, high: 20, fast: 18 }, double: { sideBack: 42, backSide: 38, sideOnly: 20 },
     net: { body: 28, feet: 27, wide: 20, first: 25 }, over: { short: 30, mid: 42, deep: 28 }, pair: { centre: 26, pulled: 20, lobPa: 22, cross: 18, mine: 14 },
   };
   const DRILLS = {
@@ -329,7 +349,8 @@
         const me = ral.best ? ral.best.score : 0, pa = ral.paBest ? ral.paBest.score : 0; if (Math.max(me, pa) < 0.4) continue;
         ral.who = Math.abs(me - pa) < 0.1 ? 'any' : me > pa ? 'me' : 'pa';
         if (V.who && V.who !== ral.who) continue;
-      } else if (!ral.best || ral.best.q < (D.back ? 0.45 : 0.55)) continue;
+      } else if (!ral.best || ral.best.q < (V.late ? 0.3 : D.back ? 0.45 : 0.55)) continue;
+      if (V.late && setFor(ral.best) !== 'late') continue;
       if (V.best && ral.best.phase !== V.best || V.stand && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1]) || V.ball && (ral.best.ball.y < V.ball[0] || ral.best.ball.y > V.ball[1])) continue;
       if (opt.phase && (!ral.best || ral.best.phase !== opt.phase)) continue;
       return ral;
@@ -455,6 +476,7 @@
     punch: [-3.8, -2, 0, 2, 3.8].map(x => ({ x, z: -7 })),
     bandeja: [-4, -2, 0, 2, 4].map(x => ({ x, z: -7.8 })),
     vibora: [-4, -2, 0, 2, 4].map(x => ({ x, z: -7.4 })),
+    contra: [{ x: 0, z: -8.6 }],
     smash: [-3.8, 0, 3.8].flatMap(x => [{ x, z: -5 }, { x, z: -7 }]),
   };
   /* The six parts of the opponents' half that a user can select: deep left, middle, right, then the same near the net.
@@ -463,6 +485,7 @@
   const PARTS = [0, 1, 2, 3, 4, 5].map(i => { const w = 10 / 3, x = -5 + (i % 3) * w, near = i > 2; return { x0: x, x1: x + w, z0: near ? -6.95 : -10, z1: near ? 0 : -6.95 }; });
   const partOf = t => (t.x < PARTS[1].x0 ? 0 : t.x > PARTS[1].x1 ? 2 : 1) + (t.z > -6.95 ? 3 : 0);
   function partAim(i, id, ral, contact) {
+    if (SHOTS[id].glass) return { ...AIMS[id][0] };      // nobody can aim this shot
     const p = PARTS[i], c = { x: (i % 3 - 1) * 3.2, z: i > 2 ? -4.2 : -8.2 }, L = AIMS[id].filter(t => t.x >= p.x0 && t.x <= p.x1 && t.z >= p.z0 && t.z <= p.z1).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z)); if (!L.length) return c; if (!contact || L.length < 2) return { ...L[0] };
     const m = contact.aims = contact.aims || {}, k = i + id; if (!m[k]) m[k] = L.map(t => expected(ral, contact, id, t, 24)).sort((a, b) => b.value - a.value)[0].target; return { ...m[k] };
   }
@@ -481,7 +504,7 @@
     return { tr, result: judge(tr, opps, ral.back), opps, id, target };
   }
 
-  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, OVER, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
+  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, OVER, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
   root.Drills = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

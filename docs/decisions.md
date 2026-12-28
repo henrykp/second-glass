@@ -50,6 +50,10 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The bajada replaces the drive in the set, and only for a high ball off the glass.** For a lower ball, the set does not change. In the drills with a lob, the bajada also appears if the ball comes off the glass high.
 - **Without pauses, the buttons show the shot that a press gives.** The buttons first show the shot for the best contact that is still ahead. From 0.2 seconds before that contact, the app calculates the contact of a press at this moment. A much earlier press can give a different shot. We accept this, because names that change four times in one second are worse. The first version used only the height of the ball. Then the button showed the bajada, but the player hit a drive after a lob.
 - **The speed, the error and the best height of the bajada are estimates.** [PadelBrowser](https://www.padelbrowser.com/blog/how-to-play-off-the-back-wall-in-padel) recommends a height from the waist to the shoulder, a contact in front of the player and a compact swing. It also recommends the middle or the feet as the target. We found no measurements.
+- **The contrapared appears only for a ball that is behind the player and near the glass.** It then replaces the drive (`late` in `SITUATIONS`). The score of such a contact is less than half of the score of a good contact. Thus the contrapared never wins if a normal hit is possible.
+- **The contrapared has no target step.** The player hits immediately after the selection of the shot. The target controls do nothing, and the court shows no target. The score is for the decision, not for the result of the hit.
+- **The app decides the best shot from many hits.** An estimate from 24 hits was too good for the contrapared. With 200 hits, the first values were not better than a lob. The current values are better than a lob in all 30 rallies of the sample. Approximately 1 of 8 hits is a fault, and the opponents smash approximately 1 of 4 hits.
+- **The own glass is permitted, but not the own fence.** [Padel Rules](https://padel-rules.pages.dev/techniques/contrapared) gives this rule and refers to rule 13 of the FIP. We could not open the text of the FIP. The page recommends an open racket, a short swing and controlled power. A different page recommends a low, soft hit. We follow the first page, because in our physics a soft hit does not reach the net. The speed and the error of the shot are estimates.
 - **"Back glass" uses only rallies that agree with its advice** (`best`, `stand` and `ball` in `BACKS`). Without this rule, the review tip and the best position did not agree in some rallies.
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
@@ -227,7 +231,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A script closes the window.** In a sandbox without forms, `method=dialog` does not operate.
 
 ### Theory
-- **There are 12 topics and 58 questions.**
+- **There are 13 topics and 62 questions.**
 - **Position questions use new rallies.** Thus they are always different.
 - **Some questions have more than one correct answer.** The explanation gives the reason.
 - **An incorrect answer returns at the end of the quiz.** Two correct answers in sequence remove it from the error list.
