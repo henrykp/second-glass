@@ -97,13 +97,14 @@
 
   function review(a) {
     if (a.by === 'pa') return reviewPartner(a);
-    const r = a.ral, b = r.best, all = D.fromStand(r, a.path), top = all.best, rows = [];
+    // The hit to recommend from this place. The lesson plays a hold ball in the air, so a volley comes first, also if a later hit is easier.
+    const r = a.ral, b = r.best, all = D.fromStand(r, a.path), top = r.hold && all.air || all.best, rows = [];
     const pos = top && b ? D.clamp(D.worth(r, top) / b.score, 0, 1) ** 0.7 : 0;
     const off = b ? shift(a.stand, b.stand) : '';
     rows.push({ name: 'Позиция', v: pos, text: pos > 0.85 ? $t(top.phase !== 'air' && D.setFor(top) === 'late' ? 'Лучшей точки нет: мяч уже за спиной.' : 'Из этой точки мяч берётся удобно.') : `${why(top, 0, all.body)} ${off ? $t('Удобнее {x}: {y}.', { x: goodSpot(a) || $t('встать'), y: off }) : ''}`.trim() });
 
     let tv = 0, tt;
-    // The lesson plays this ball in the air (hold). Do not recommend a later hit, also if this place permits nothing better.
+    // No volley is possible from this place. Do not recommend the later hit.
     const deep = r.hold && top && top.phase !== 'air', keepNet = () => $t('Так ты отдаёшь сетку. Встань так, чтобы достать мяч с лёта.');
     if (a.contact) {
       // A later hit is never the correct moment for this ball, also if the volley from this place is weak.

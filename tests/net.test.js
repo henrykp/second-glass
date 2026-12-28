@@ -67,8 +67,8 @@ test('the review does not praise a hit that the lesson refuses', () => {
 });
 test('the review of a hit from a place that is too deep says that it gives up the net', () => {
   let n = 0;
-  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => { const S = D.spots(r); for (const p of S) {
-    const path = D.makePath(r.home, p, r.read), c = D.fromStand(r, path).best; if (!c || c.phase === 'air') continue; n++;
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => { const S = D.spots(r); for (const p of S.concat([-3.6, 3.6].flatMap(x => [8, 8.6, 9.2].map(z => ({ x, z }))))) {
+    const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path), c = here.best; if (!c || here.air) continue; n++;
     const best = D.shotOptions(r, c, 12).best, our = { ...D.hitBall(r, c, best.id, best.target, 1), result: { code: 'comfort', value: best.value, hit: { y: 1 } } };
     const o = C.review({ ral: r, stand: p, contact: c, phase: c.phase, path, by: 'me', spots: S, meAt: c.player, shotId: best.id, target: best.target, our }), row = o.rows[1];
     assert.ok(row.v < 0.85 && /отдаёшь сетку/.test(row.text) && !/Момент выбран верно/.test(row.text), `${k} ${v} ${r.seed}: ${row.text}`); assert.ok(o.total < 72, `${k} ${v} ${r.seed}: ${o.total}`);
@@ -82,11 +82,11 @@ test('the review never calls a later hit of these two balls the correct moment, 
     for (const p of places) {
       const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path);
       for (const ph of ['floor', 'glass1', 'glass2']) {
-        const c = here[ph]; if (!c) continue; n++; if (here.best.phase === 'air') weak++;
+        const c = here[ph]; if (!c) continue; n++; if (here.air) weak++;
         const id = D.shotsFor(c)[0], target = { x: 0, z: -8 }, our = { ...D.hitBall(r, c, id, target, 1), result: { code: 'comfort', value: 0.5, hit: { y: 1 } } };
         const row = C.review({ ral: r, stand: p, contact: c, phase: ph, path, by: 'me', spots: S, meAt: c.player, shotId: id, target, our }).rows[1];
         assert.ok(row.v < 0.5 && !/Момент выбран верно/.test(row.text), `${k} ${v} ${r.seed} ${ph}: ${row.v.toFixed(2)} ${row.text}`);
-        assert.match(row.text, here.best.phase === 'air' ? /лучше бить с лёта/ : /отдаёшь сетку/);
+        assert.match(row.text, here.air ? /лучше бить с лёта/ : /отдаёшь сетку/);
       }
     }
   });
@@ -97,7 +97,7 @@ test('after a missed ball, the review of these two balls does not recommend a la
   for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => {
     const S = D.spots(r);
     for (const p of S.concat([-3.6, 3.6].flatMap(x => [6.5, 8, 9.2].map(z => ({ x, z }))))) {
-      const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path), top = here.best;
+      const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path), top = here.air || here.best;
       for (const phase of ['air', 'floor', 'glass1', 'glass2']) {
         if (!top || here[phase] || !r.phases[phase]) continue;
         const text = C.review({ ral: r, stand: p, contact: null, phase, path, by: 'me', spots: S, meAt: p }).rows[1].text;
@@ -106,4 +106,17 @@ test('after a missed ball, the review of these two balls does not recommend a la
     }
   });
   assert.ok(deep > 20 && air > 20, `${deep} and ${air} missed balls`);
+});
+test('the review of a volley of these two balls does not recommend a later hit, also if the volley is weak', () => {
+  let weak = 0;
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => {
+    const S = D.spots(r);
+    for (const p of S.concat([-3.6, 3.6].flatMap(x => [5, 6.5, 7.45, 8.5].map(z => ({ x, z }))))) {
+      const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path), c = here.air; if (!c) continue; if (here.best !== c) weak++;
+      const id = D.shotsFor(c)[0], target = { x: 0, z: -8 }, our = { ...D.hitBall(r, c, id, target, 1), result: { code: 'comfort', value: 0.5, hit: { y: 1 } } };
+      const text = C.review({ ral: r, stand: p, contact: c, phase: 'air', path, by: 'me', spots: S, meAt: c.player, shotId: id, target, our }).rows[1].text;
+      assert.match(text, /Момент выбран верно/); assert.doesNotMatch(text, /после (отскока|первого|второго)/, `${k} ${v} ${r.seed}`);
+    }
+  });
+  assert.ok(weak > 20, `${weak} weak volleys`);
 });
