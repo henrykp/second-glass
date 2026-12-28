@@ -16,7 +16,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 4 | Settings for the hand and the court side. The default is the left hand | complete |
 | 5 | The user selects a point and does not move the player with keys | complete |
 | 6 | The user selects one of three points quickly | complete |
-| 7 | First drills: return of serve and two glass walls. No separate drill for the back glass | complete. Number 50 replaces the last sentence |
+| 7 | First drills: return of serve and two glass walls. No separate drill for the back glass | complete. Number 51 replaces the last sentence |
 | 8 | The menu must operate correctly in full screen | complete. The menu is now on the left. The owner did not confirm it |
 | 9 | A wider first-person view that shows the body, the ball and the court. Then a slightly smaller angle | complete, 125° |
 | 10 | The view switch must not cover the court. An icon is better | complete |
