@@ -1,15 +1,8 @@
 # Changelog
 
+This file has the changes until version 1.0.2. The [releases page](https://github.com/henrykp/second-glass/releases) shows the changes of all versions. Do not add lines here. Refer to [docs/ci.md](docs/ci.md).
+
 This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The version numbers obey [Semantic Versioning](https://semver.org/).
-
-## [Unreleased]
-
-### Added
-- A drill for the back glass. A normal ball drops near the glass. A ball that bounces close to the glass comes out further forward.
-- A theory topic about the back glass, with five questions.
-
-### Changed
-- The skill map has a circle for the new drill. The circles for the glass and the serve are further apart, and their names are smaller on a phone.
 
 ## [1.0.2] - 2026-12-28
 
@@ -93,7 +86,6 @@ The first full version.
 - On the run and before a forehand, the free arm stays low. Before this change, its elbow went out to the side or its hand went up near the head.
 - The backhand low ball has a short, low finish. Before this change, it was the same as the drive.
 
-[Unreleased]: https://github.com/henrykp/second-glass/compare/v1.0.2...HEAD
 [1.0.2]: https://github.com/henrykp/second-glass/releases/tag/v1.0.2
 [1.0.1]: https://github.com/henrykp/second-glass/releases/tag/v1.0.1
 [1.0.0]: https://github.com/henrykp/second-glass/releases/tag/v1.0.0

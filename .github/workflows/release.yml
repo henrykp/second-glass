@@ -1,129 +1,136 @@
-# Publishes a release and updates the site after the merge of a release pull request, or for a tag that a person pushes. Refer to docs/ci.md.
+# Publishes the release candidate of the newest commit on main. It does not build or examine the files again. Refer to docs/ci.md.
+# The job "Plan" shows the version and the notes. Then the workflow waits until the owner approves the environment "production".
 name: Release
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-    # GitHub does not use this filter for tags.
-    paths: [CHANGELOG.md]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Only to replace the calculated version, such as 1.2.3
+        type: string
 
 permissions:
   contents: read
+
+# A second release waits until the first one is complete or refused.
+concurrency:
+  group: release
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  version:
-    name: Version
+  plan:
+    name: Plan
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
     outputs:
-      version: ${{ steps.find.outputs.version }}
-      sha: ${{ steps.find.outputs.sha }}
+      tag: ${{ steps.plan.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
+      # GitHub makes an environment that does not exist, without protection. The release would then not wait for the owner.
+      - name: The release must wait for an approval
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error title=Incorrect branch::Start this workflow on the branch main."; exit 1
+          fi
+          rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length' 2> /dev/null) || rules=0
+          if [ "$rules" = 0 ] || [ -z "$rules" ]; then
+            echo "::error title=No approval::The environment \"production\" has no required reviewer. Refer to \"Prepare the repository one time\" in docs/ci.md."; exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
-      - name: Find the version to release
-        id: find
+      - name: Calculate the version and the notes
+        id: plan
         env:
-          BEFORE: ${{ github.event.before }}
-          GH_TOKEN: ${{ github.token }}
+          EXACT: ${{ inputs.version }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            version=$(node tools/release.js check "$GITHUB_REF_NAME")
-            if ! git merge-base --is-ancestor HEAD origin/main; then
-              echo "::error title=Incorrect tag::The commit of $GITHUB_REF_NAME is not on main."; exit 1
-            fi
-          else
-            version=$(node tools/release.js find "$BEFORE")
+          version=$(node tools/release.js next ${EXACT:+"$EXACT"})
+          mkdir release
+          node tools/release.js notes ${EXACT:+"$EXACT"} > release/notes.md
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - name: Find the candidate of this commit
+        id: find
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].id // empty')
+          count=0
+          if [ -n "$run" ]; then
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=release-candidate" --jq '[.artifacts[] | select(.expired | not)] | length')
           fi
-          if [ -z "$version" ]; then
-            echo "This commit does not release a version."; exit 0
+          if [ "$count" = 0 ]; then
+            echo "::error title=No release candidate::The commit $GITHUB_SHA has no candidate. Its CI run is not complete, it failed, or it is older than 90 days: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/ci.yml?query=branch%3Amain"; exit 1
           fi
-          if [ "$(gh release view "v$version" --json isDraft --jq .isDraft 2> /dev/null)" = false ]; then
-            echo "::notice title=No new release::The release v$version already exists."; exit 0
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release-candidate, run-id: "${{ steps.find.outputs.run }}", github-token: "${{ github.token }}" }
+      - name: Examine the origin of the candidate
+        run: gh attestation verify second-glass.zip --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
+      - name: Show the plan
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          RUN: ${{ steps.find.outputs.run }}
+        run: |
+          mv second-glass.zip "release/second-glass-$TAG.zip"
+          (cd release && sha256sum "second-glass-$TAG.zip" > SHA256SUMS)
+          {
+            echo "# Release $TAG"
+            echo
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Checks: [CI run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN)"
+            echo "- File: \`$(cut -d ' ' -f 1 release/SHA256SUMS)\`"
+            echo "- Playground: https://next.second-glass.pages.dev, the newest commit of \`main\`"
+            echo
+            cat release/notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: release, path: release, if-no-files-found: error, retention-days: 90, overwrite: true }
 
-  checks:
-    name: Checks
-    needs: version
-    if: needs.version.outputs.version != ''
-    uses: ./.github/workflows/checks.yml
-
-  release:
-    name: Release
-    needs: [version, checks]
+  publish:
+    name: Publish
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    outputs:
-      newest: ${{ steps.publish.outputs.newest }}
-    # Two runs for one version, such as a merge and a tag, wait for each other.
-    concurrency:
-      group: release-${{ needs.version.outputs.version }}
     permissions:
       contents: write
+    environment:
+      name: production
+      url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.plan.outputs.tag }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: site, path: second-glass }
-      - name: Make the archive, the tag and the release
-        id: publish
+        with: { name: release }
+      - name: Make the tag and the release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
-          SHA: ${{ needs.version.outputs.sha }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
         run: |
-          tag="v$VERSION"
-          tagged=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f 1)
-          if [ -n "$tagged" ] && [ "$tagged" != "$SHA" ]; then
-            echo "::error title=Incorrect tag::The tag $tag is on the commit $tagged, not on $SHA."; exit 1
+          sha256sum --check SHA256SUMS
+          tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error title=Incorrect tag::The tag $TAG is on $tagged, not on $GITHUB_SHA."; exit 1
           fi
-          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null) || draft=none
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null) || draft=none
           if [ "$draft" = true ]; then
-            echo "::error title=A draft exists::Delete the draft release $tag, then start the failed job again."; exit 1
+            echo "::error title=A draft exists::Delete the draft release $TAG, then start the failed job again."; exit 1
           elif [ "$draft" = false ]; then
-            echo "::notice title=No new release::The release $tag already exists."
+            echo "::notice title=No new release::The release $TAG already exists."
           else
-            zip -qr "second-glass-$tag.zip" second-glass
-            sha256sum "second-glass-$tag.zip" > SHA256SUMS
-            node tools/release.js notes "$VERSION" > "$RUNNER_TEMP/notes.md"
             # GitHub makes the tag when it publishes the release. Thus an error leaves no tag without a release.
-            gh release create "$tag" "second-glass-$tag.zip" SHA256SUMS --target "$SHA" --title "Second Glass $tag" --notes-file "$RUNNER_TEMP/notes.md"
-          fi
-          released=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')
-          newest=$(printf '%s\n' "$released" "$tag" | sort -V | tail -n 1)
-          if [ "$newest" = "$tag" ]; then
-            echo "newest=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice title=The site did not change::The newer release $newest exists."
+            gh release create "$TAG" "second-glass-$TAG.zip" SHA256SUMS --target "$GITHUB_SHA" --title "Second Glass $TAG" --notes-file notes.md
           fi
 
-  # The site shows the files of the newest release only.
-  pages:
-    name: Deploy to GitHub Pages
-    needs: release
-    # An older version that gets a release later does not replace the site.
-    if: needs.release.outputs.newest == 'true' && vars.DEPLOY_PAGES == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: pages
+  site:
+    name: Site
+    needs: [plan, publish]
     permissions:
+      contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: site, path: _site }
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with: { path: _site }
-      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-        id: deploy
+    uses: ./.github/workflows/site.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}

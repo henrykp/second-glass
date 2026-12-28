@@ -120,14 +120,16 @@
       this.em = new T.Scene(); this.em.matrixWorldAutoUpdate = false; this.mask = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4, depthBuffer: false });
       const d = () => ({ map: { value: null }, px: { value: new T.Vector2() } }); this.first = this.pass(DOWN, d(), { defines: { FIRST: 1 } }); this.down = this.pass(DOWN, d());
       this.up = this.pass(UP, { ...d(), k: { value: new T.Vector4() } }, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, transparent: true });
-      this.W = 0; this.gather();
+      // The sources change with the surroundings, which can load after the picture is ready. These two are never drawn: they keep the programs, so that new sources do not build them inside a frame.
+      this.held = [0, 1].map(mode => new T.Mesh(this.tri.geometry, this.source(mode, 1))); this.W = 0; this.gather();
     }
-    stop() { this.drop(); this.mask.dispose(); for (const m of [this.first, this.down, this.up]) m.dispose(); for (const l of this.levels) l.dispose(); this.levels = []; this.em = this.mask = this.first = this.down = this.up = this.shared = null; this.u.glow.value = null; }
+    stop() { this.drop(); for (const o of this.held) o.material.dispose(); this.held = []; this.mask.dispose(); for (const m of [this.first, this.down, this.up]) m.dispose(); for (const l of this.levels) l.dispose(); this.levels = []; this.em = this.mask = this.first = this.down = this.up = this.shared = null; this.u.glow.value = null; }
     drop() { for (const s of this.sources) { s.o.material.dispose(); this.em.remove(s.o); } this.sources = []; }
+    source(mode, power) { return new T.ShaderMaterial({ vertexShader: EV, fragmentShader: EF, uniforms: { ...this.shared, mode: { value: mode }, power: { value: power }, K: { value: new T.Vector4(EMIT.flood, EMIT.lamp, EMIT.pane, EMIT.glitter) }, map: { value: null } }, side: T.DoubleSide, depthTest: false, depthWrite: false, vertexColors: mode === 0 }); }
     // The sources take the scene geometry as it is, only their shader and strength are their own.
     gather() {
       this.drop(); if (!this.where) return; const w = this.w, night = this.where.night, add = (src, mode, power) => {
-        const m = new T.ShaderMaterial({ vertexShader: EV, fragmentShader: EF, uniforms: { ...this.shared, mode: { value: mode }, power: { value: power }, K: { value: new T.Vector4(EMIT.flood, EMIT.lamp, EMIT.pane, EMIT.glitter) }, map: { value: null } }, side: T.DoubleSide, depthTest: false, depthWrite: false, vertexColors: mode === 0 }), o = new T.Mesh(src.geometry, m);
+        const o = new T.Mesh(src.geometry, this.source(mode, power));
         o.frustumCulled = false; o.matrixAutoUpdate = false; o.matrixWorld = src.matrixWorld; this.em.add(o); this.sources.push({ o, src, mode });
       };
       for (const g of [w.around, w.land]) if (g) g.traverse(o => { if (!o.isMesh || o.userData.gone) return; const m = o.material; if (m.emissiveMap) add(o, 1, EMIT.city); else if (m.isMeshBasicMaterial && m.map && !m.fog) add(o, 2, night ? EMIT.moon : EMIT.sun); else if (m.isMeshBasicMaterial && m.vertexColors && m.fog) add(o, 0, 1); });
@@ -157,7 +159,7 @@
     // The output program: the bits of key are bloom, color, beams, screen colors, darker corners.
     blend(key) { const defines = {}; ['BLOOM', 'GRADE', 'RAYS', 'ENCODED', 'AO'].forEach((k, i) => { if (key & 1 << i) defines[k] = 1; }); return this.mix[key] = this.mix[key] || this.pass(MIX, this.u, { defines }); }
     // What draws the passes: to prepare the programs in advance. A frame can have no beams, so the output is needed in two variants.
-    passes(s) { const L = [], put = (m, screen) => L.push({ screen, mesh: new T.Mesh(this.tri.geometry, m) }); if (this.on.bloom) { for (const m of [this.first, this.down, this.up]) put(m); for (const x of this.sources) L.push({ mesh: x.o }); } const k = (this.on.bloom ? 1 : 0) + (this.on.grade ? 2 : 0) + 8 + (s.ao ? 16 : 0); put(this.blend(k), true); if (s.light) put(this.blend(k + 4), true); return L; }
+    passes(s) { const L = [], put = (m, screen) => L.push({ screen, mesh: new T.Mesh(this.tri.geometry, m) }); if (this.on.bloom) { for (const m of [this.first, this.down, this.up]) put(m); for (const x of this.sources) L.push({ mesh: x.o }); for (const o of this.held) L.push({ mesh: o }); } const k = (this.on.bloom ? 1 : 0) + (this.on.grade ? 2 : 0) + 8 + (s.ao ? 16 : 0); put(this.blend(k), true); if (s.light) put(this.blend(k + 4), true); return L; }
     // rays: additional light in linear values, or null
     render(R, rt, rays, shade) {
       const { bloom, grade } = this.on, enc = rt.texture.colorSpace === T.SRGBColorSpace, key = (bloom ? 1 : 0) + (grade ? 2 : 0) + (rays ? 4 : 0) + (enc ? 8 : 0) + (shade ? 16 : 0), u = this.u; let m = this.mix[key];

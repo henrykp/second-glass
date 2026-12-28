@@ -253,10 +253,12 @@ const err = [];
       const go = n => W.warm.change(() => W.setPlace(place, n), { ...Gfx.LEVELS.balanced, place, night: n }); A.setView('play'); A.newRally(3); A.start(); await nap(60); const t0 = A.S.t; let shown = 0; W.render = function () { if (W.warm.busy) shown++; return draw.call(W); };
       const job = go(!night), held = []; while (W.warm.busy) { held.push(A.S.t); await nap(15); } await job; A.stop(); W.render = draw; out.held = held.length > 1 && held.every(t => t === held[0]) && held[0] - t0 < 0.5; out.shown = shown;
       for (let i = 0; i < 2; i++) { const n = R.info.programs.length; W.render(); out.built.push(R.info.programs.length - n); } out.night = G.real.lamps[0].visible === !night && G.real.sun.visible === night;
+      // surroundings that load late: the bloom gets new sources after the preparation
+      { const n = new Set(R.info.programs); G.post.onPlace(place, !night); W.render(); out.late = R.info.programs.filter(q => !n.has(q)).length; }
       // three clicks in sequence: the last one stays, the first two stop halfway
       go(night); go(!night); await go(night); out.last = G.real.lamps[0].visible === night && !W.warm.busy; W.render(); out.broken = Object.keys(G.broken); G.use(Gfx.LEVELS[Gfx.FIRST]); await W.ready(); return out;
     });
-    assert.equal(r.shown, 0, 'a half-ready picture was drawn'); assert.ok(r.held, 'the rally went on behind a still picture'); assert.ok(r.night && r.last); if (r.async) assert.deepEqual(r.built, [0, 0], 'a program was built inside a frame'); assert.deepEqual(r.broken, []); return r.async ? 'background programs' : 'no background programs here';
+    assert.equal(r.shown, 0, 'a half-ready picture was drawn'); assert.ok(r.held, 'the rally went on behind a still picture'); assert.ok(r.night && r.last); if (r.async) assert.deepEqual(r.built, [0, 0], 'a program was built inside a frame'); if (r.async) assert.equal(r.late, 0, 'late surroundings built a program inside a frame'); assert.deepEqual(r.broken, []); return r.async ? 'background programs' : 'no background programs here';
   });
   await step('holds the racket with a real arm in first person, and with the simple arm in Basic graphics', async () => {
     const r = await p.evaluate(async () => {
