@@ -171,8 +171,8 @@
       const back = high && S.our.result.value > 0; return Drills.makePath(o, { x: o.x, z: S.r.back ? o.z : back ? Math.max(-7, o.z - 2.4) : Math.min(o.z + 0.4, -2.8) }, t + 0.35, 0, { v: 3, a: 7 });
     });
     if (h) { S.replyTo = { x: S.r.sx * (h.i ? 2.4 : -2.4), z: 7.2 }; const fast = h.y > 1.5 && !S.r.back; S.reply = Physics.simulate(h, Physics.aimClear(h, S.replyTo, fast ? 0.1 : 0.35, fast ? 25 : 14, { x: 0, y: 0, z: 0 }).v, null, { maxFloor: 5 }); }
-    // after a lob the pair goes to the net, otherwise it returns to base
-    const go = (high || S.r.back) && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
+    // after a lob the pair goes to the net, otherwise it returns to base. After a contrapared it stays back, because a hard overhead can follow
+    const go = (S.shot === 'lob' || S.r.back) && !Drills.SHOTS[S.shot].glass && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
     S.segs = S.segs.filter(s => s.t0 <= t); const p = meAt(t); if (S.by === 'me' || S.r.back && go) S.segs.push(Drills.makePath({ x: p.x, z: p.z }, { x: S.r.back ? Drills.clamp(p.x, -3.2, 3.2) : S.r.sx * 2.4, z }, t + 0.3, 0)); if (go) { const q = partnerAt(t); sendPartner({ x: S.r.back ? q.x : S.r.partner.x, z }, t + 0.3); }
     S.think = S.by === 'me' && !S.illegal ? Drills.shotSteps(S.r, c, 24) : null; const res = S.our.result, land = S.our.tr.events[0]; S.end = t + (S.illegal ? 0.9 : h ? h.t + 0.55 : Math.min(2.6, (S.our.tr.events[1] || land || { t: 1 }).t + 0.35)); S.st = 'out';
     S.dist = res; panel();
