@@ -1,7 +1,8 @@
 // A quick test of the full app for the pipeline: an error in any step ends it with code 1.
 // node tests/browser/smoke.js [chromium|webkit]; the site folder is in SITE, the WebKit program is in WK; ONLY=words does only the steps with these words in their name (a regular expression)
+// The steps are divided between JOBS browsers that operate at the same time. PART=2/4 does the second of four parts, for a pipeline with four computers.
 'use strict';
-const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), pw = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), pw = require('playwright'), os = require('os'), { spawn } = require('child_process');
 const br = process.argv[2] || 'chromium', root = path.resolve(process.env.SITE || path.join(__dirname, '../..'));
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = http.createServer((q, a) => {
@@ -10,14 +11,28 @@ const server = http.createServer((q, a) => {
   a.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(a);
 });
 
-const err = [];
+// The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
+const COST = [[/^changes the surroundings/, 45], [/^shows the tour/, 40], [/^turns the physical light/, 25], [/^draws every location/, 20], [/^shows the detailed court/, 20], [/^keeps the last of two/, 10], [/^prepares another time/, 15], [/^keeps the ground/, 15], [/^adds the echo/, 12], [/^plays every drill/, 10], [/^(shapes|puts) the/, 8], [/^plays every listening/, 7], [/^shows (real players|the felt)/, 6], [/^without pauses/, 6], [/^holds the racket/, 4]];
+const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
+// The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
+const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
+
+const [part, parts] = (process.env.PART || '1/1').split('/').map(Number), jobs = +process.env.JOBS || (process.env.ONLY ? 1 : Math.max(1, Math.min(4, Math.floor(os.cpus().length / 4))));
+assert.ok(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts, 'PART must be a number and a quantity, such as 2/4'); assert.ok(Number.isInteger(jobs) && jobs >= 1, 'JOBS must be a quantity');
+if (jobs > 1) {
+  // The first parts have the slowest steps, so each computer gets one of them and one of the last parts.
+  const t = Date.now(), run = k => new Promise(ok => { spawn(process.execPath, [__filename, br], { stdio: 'inherit', env: { ...process.env, JOBS: '1', PART: `${part + k * parts}/${parts * jobs}` } }).on('error', e => { console.error(e.message); ok(1); }).on('exit', c => ok(c === 0 ? 0 : 1)); });
+  Promise.all(Array.from({ length: jobs }, (_, k) => run(k))).then(r => { const bad = r.filter(Boolean).length; console.log(`${bad ? '✖' : '✔'} ${br}: ${jobs} browsers${bad ? `, ${bad} failed` : ''} (${Date.now() - t} ms)`); process.exitCode = bad ? 1 : 0; });
+} else {
+const err = [], steps = [];
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${server.address().port}/`;
   const b = await pw[br].launch(br === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : process.env.WK ? { executablePath: process.env.WK } : {});
   const p = await (await b.newContext({ viewport: { width: 1280, height: 720 }, locale: 'ru-RU', reducedMotion: 'reduce' })).newPage();
   p.setDefaultTimeout(30000); p.on('pageerror', e => err.push(e.message)); p.on('console', m => m.type() === 'error' && err.push(m.text())); p.on('response', r => r.status() >= 400 && err.push(`${r.status()} ${r.url()}`));
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' }));
-  const only = new RegExp(process.env.ONLY || ''), step = async (name, f) => { if (!only.test(name) && !/^opens/.test(name)) return; const t = Date.now(), r = await f(); assert.deepEqual(err, [], name); console.log(`✔ ${br}: ${name}${r ? ', ' + r : ''} (${Date.now() - t} ms)`); };
+  const only = new RegExp(process.env.ONLY || ''), step = (name, f) => { assert.ok(!steps.some(s => s.name === name), 'two steps have the name: ' + name); steps.push({ name, f }); };
+  const go = async ({ name, f }) => { const t = Date.now(), r = await f().catch(e => { e.message = `${name}: ${e.message}`; throw e; }); assert.deepEqual(err, [], name); console.log(`✔ ${br}: ${name}${r ? ', ' + r : ''} (${Date.now() - t} ms)`); };
 
   await step('opens in English in a Russian browser', async () => { await p.goto(url); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy)); assert.equal(await p.evaluate(() => I18n.lang), 'en'); });
   await step('one click changes a setting', async () => {
@@ -184,17 +199,18 @@ const err = [];
     });
     assert.deepEqual(r.bad, [], 'an elbow is in front of its hand'); return `${r.n} strokes, smallest lead ${Math.round(r.least * 1000)} mm`;
   });
-  await step('draws every location by day and night', async () => {
-    const r = await p.evaluate(() => { const W = __padel.world; return Places.LIST.flatMap(l => [false, true].map(n => { W.setPlace(l, n); W.render(); const c = []; W.scene.traverse(o => { if (o.isLight && o.castShadow && o.visible) c.push(o); }); return c.length; })); });
-    assert.deepEqual(r, [1, 4, 1, 4, 1, 4, 1, 4]);      // the sun by day, four floodlights in the evening
+  // The steps with many locations are in two halves, because they are the slowest ones. The second half also gets each new location.
+  for (const [half, from, to] of [['first', 0, 2], ['second', 2, 99]]) await step(`draws every location by day and night, ${half} half`, async () => {
+    const r = await p.evaluate(([from, to]) => { const W = __padel.world; return Places.LIST.slice(from, to).flatMap(l => [false, true].map(n => { W.setPlace(l, n); W.render(); const c = []; W.scene.traverse(o => { if (o.isLight && o.castShadow && o.visible) c.push(o); }); return c.length; })); }, [from, to]);
+    assert.deepEqual(r, [1, 4, 1, 4]);      // the sun by day, four floodlights in the evening
   });
-  await step('turns the physical light off and on without a trace', async () => {
-    const r = await p.evaluate(async () => {
+  for (const night of [true, false]) await step(`turns the physical light off and on without a trace by ${night ? 'night' : 'day'}`, async () => {
+    const r = await p.evaluate(async night => {
       const W = __padel.world, G = W.gfx, look = () => { const o = []; W.scene.traverse(x => { if (x.isMesh) o.push(x.material.type + (x.geometry.attributes.glim ? '+' : '')); else if (x.isLight) o.push(x.type + x.visible); }); return o.join(); }, turf = () => W.turf.geometry.attributes.color.array.slice(0, 300).join(), out = [];
-      for (const night of [true, false]) { W.setPlace('club', night); G.use(Gfx.LEVELS.simple); W.render(); const a = look() + turf(); G.use(Gfx.LEVELS.high); W.render(); await W.ready(); W.render(); const b = look(); G.use(Gfx.LEVELS.simple); W.render(); out.push(a === look() + turf(), a !== b, !/Lambert/.test(b), !W.scene.environment); }
+      { W.setPlace('club', night); G.use(Gfx.LEVELS.simple); W.render(); const a = look() + turf(); G.use(Gfx.LEVELS.high); W.render(); await W.ready(); W.render(); const b = look(); G.use(Gfx.LEVELS.simple); W.render(); out.push(a === look() + turf(), a !== b, !/Lambert/.test(b), !W.scene.environment); }
       G.use(Gfx.LEVELS[Gfx.FIRST]); W.render(); return { out, broken: Object.keys(G.broken) };
-    });
-    assert.deepEqual(r, { out: Array(8).fill(true), broken: [] });
+    }, night);
+    assert.deepEqual(r, { out: Array(4).fill(true), broken: [] });
   });
   await step('shows real players only in physical light, with both hands outside the racket head and the feet on the floor', async () => {
     const r = await p.evaluate(async () => {
@@ -245,14 +261,22 @@ const err = [];
     assert.deepEqual([r.high.fine, r.high.felt, r.simple.fine, r.simple.felt], [true, true, false, false]); for (const q of [r.high, r.simple]) { assert.ok(q.line, 'no flight line'); assert.ok(q.events > 1); assert.equal(q.bounces, q.events); assert.ok(q.contact, 'no contact mark in the review'); }
     assert.ok(r.high.n > 20 && r.simple.n === 0); assert.ok(r.high.deep < 0.002, `a hand is ${r.high.deep} m inside the racket head`); assert.ok(r.high.reach < 1.03, `the free arm is ${r.high.reach} of its length`); assert.ok(r.high.up > -0.6, 'the free hand never comes into view'); assert.deepEqual(r.broken, []); return `free hand up to ${r.high.up.toFixed(2)} m`;
   });
-  await step('swaps the surroundings with the location, and returns the simple ones in Basic graphics', async () => {
+  for (const [half, from, to] of [['first', 0, 2], ['second', 2, 99]]) await step(`changes the surroundings with the location, ${half} half`, async () => {
+    const r = await p.evaluate(async ([from, to]) => {
+      const W = __padel.world, G = W.gfx, was = [__padel.cfg.place, !!__padel.cfg.night], out = {}, mem = [], list = Places.LIST.slice(from, to), old = () => W.placed.group.children.filter(o => !W.placed.flood.includes(o)).map(o => o.visible); G.use(Gfx.LEVELS.high);
+      for (let k = 0; k < 2; k++) { for (const pl of list) for (const n of k ? [true] : [true, false]) { W.setPlace(pl, n); await W.ready(); W.render(); out[pl + n] = [!!W.land, !!W.land && W.land.children.length > 9, old().some(Boolean), W.scene.children.filter(o => o === W.land).length, W.scene.fog.far > 300]; } mem.push(W.r.info.memory.geometries, W.r.info.memory.textures); }
+      W.setPlace(...was); G.use(Gfx.LEVELS[Gfx.FIRST]); await W.ready(); return { out, mem, list, broken: Object.keys(G.broken) };
+    }, [from, to]);
+    // the limits are 3 geometries and 2 textures for each location of the second round
+    const n = r.list.length; assert.ok(n >= 2); assert.equal(Object.keys(r.out).length, n * 2); for (const [k, v] of Object.entries(r.out)) assert.deepEqual(v, [true, true, false, 1, true], k); assert.ok(r.mem[2] <= r.mem[0] + 3 * n && r.mem[3] <= r.mem[1] + 2 * n, `memory grows: ${r.mem}`); assert.deepEqual(r.broken, []); return `${r.list.join(' ')}, memory ${r.mem.join(' ')}`;
+  });
+  await step('keeps the last of two quick choices of a location, and returns the simple surroundings in Basic graphics', async () => {
     const r = await p.evaluate(async () => {
-      const W = __padel.world, G = W.gfx, was = [__padel.cfg.place, !!__padel.cfg.night], out = {}, mem = [], old = () => W.placed.group.children.filter(o => !W.placed.flood.includes(o)).map(o => o.visible); G.use(Gfx.LEVELS.high);
-      for (let k = 0; k < 2; k++) { for (const pl of Places.LIST) for (const n of k ? [true] : [true, false]) { W.setPlace(pl, n); await W.ready(); W.render(); out[pl + n] = [!!W.land, !!W.land && W.land.children.length > 9, old().some(Boolean), W.scene.children.filter(o => o === W.land).length, W.scene.fog.far > 300]; } mem.push(W.r.info.memory.geometries, W.r.info.memory.textures); }
+      const W = __padel.world, G = W.gfx, was = [__padel.cfg.place, !!__padel.cfg.night], old = () => W.placed.group.children.filter(o => !W.placed.flood.includes(o)).map(o => o.visible); G.use(Gfx.LEVELS.high);
       W.setPlace('sea', true); W.setPlace('club', false); await W.ready(); const last = W.land && G.real.land.where.place;      // the second choice came while the first one was loading
-      G.use(Gfx.LEVELS.simple); W.render(); const simple = [!!W.land, old().every(Boolean), W.scene.fog.far < 300]; W.setPlace(...was); G.use(Gfx.LEVELS[Gfx.FIRST]); await W.ready(); W.render(); return { out, mem, last, simple, broken: Object.keys(G.broken) };
+      G.use(Gfx.LEVELS.simple); W.render(); const simple = [!!W.land, old().every(Boolean), W.scene.fog.far < 300]; W.setPlace(...was); G.use(Gfx.LEVELS[Gfx.FIRST]); await W.ready(); W.render(); return { last, simple, broken: Object.keys(G.broken) };
     });
-    assert.equal(Object.keys(r.out).length, 8); for (const [k, v] of Object.entries(r.out)) assert.deepEqual(v, [true, true, false, 1, true], k); assert.ok(r.mem[2] <= r.mem[0] + 12 && r.mem[3] <= r.mem[1] + 8, `memory grows: ${r.mem}`); assert.equal(r.last, 'club'); assert.deepEqual(r.simple, [false, true, true]); assert.deepEqual(r.broken, []); return `memory ${r.mem.join(' ')}`;
+    assert.equal(r.last, 'club'); assert.deepEqual(r.simple, [false, true, true]); assert.deepEqual(r.broken, []);
   });
   await step('prepares another time of day before it shows it, and holds the rally meanwhile', async () => {
     const r = await p.evaluate(async () => {
@@ -314,11 +338,10 @@ const err = [];
     });
     assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 12 && r.n >= 56, JSON.stringify(r)); return `${r.n} answers`;
   });
-  // This step is the last one, and the first page is closed. Two courts in one browser share the software renderer, and a slow computer then does not start the second court in time.
+  // This step is always the last one in its part, and it closes the first page. Two courts in one browser share the software renderer, and a slow computer then does not start the second court in time.
   // It does not wait for the load event: the app can start to build the court before that event, and the event then comes late.
-  await p.close();
   await step('shows the tour to a new user one time, through a real rally, and stops it with one key', async () => {
-    const c = await b.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }), q = await c.newPage(); q.setDefaultTimeout(60000); q.on('pageerror', e => err.push(e.message)); await q.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' })); await q.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    await p.close(); const c = await b.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }), q = await c.newPage(); q.setDefaultTimeout(60000); q.on('pageerror', e => err.push(e.message)); await q.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' })); await q.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     const open = async () => { await q.goto(url, { waitUntil: 'commit' }); await q.waitForFunction(() => window.__padel && __padel.S && __padel.world && !__padel.world.warm.busy); }, at = s => q.waitForFunction(s => __padel.tour.step === s && !document.querySelector('#tour').hidden, s), seen = [], see = async (s, click) => { await at(s); seen.push(s); if (click) await q.click(click); };
     await open(); await at('hello'); await q.evaluate(() => { const A = __padel, W = A.world; A.stop(); W.render = () => {}; window.__run = () => { for (let i = 0; i < 2000 && /pre|fly|out/.test(A.S.st); i++) A.step(1 / 60); A.draw(1 / 60); }; });
     const nx = '#tour .main', press = async s => { const r = await q.locator(s).boundingBox(); await q.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
@@ -334,5 +357,7 @@ const err = [];
     assert.deepEqual(await q.evaluate(() => [__padel.tour.step, document.querySelector('#tour').hidden, JSON.parse(localStorage.getItem('padel.v1')).tour]), [null, true, 1]); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'the tour comes back');
     await q.evaluate(() => __padel.stop()); await q.click('#gear'); await q.click('#again-tour'); await at('hello'); await q.keyboard.press('Escape'); assert.equal(await q.evaluate(() => __padel.tour.step), null); await q.evaluate(() => localStorage.setItem('padel.v1', '{"ui":2,"level":"easy"}')); await open(); await q.waitForTimeout(300); assert.equal(await q.evaluate(() => __padel.tour.step), null, 'a user from before the tour sees it'); await c.close(); return `${seen.length} steps`;
   });
+  const [first, ...rest] = steps, mine = new Set(divide(rest.map(s => s.name), parts)[part - 1]); await go(first); for (const s of rest) if (mine.has(s.name) && only.test(s.name)) await go(s);
   await b.close();
 })().catch(e => { console.error(`✖ ${br}:`, e.message, ...err); process.exitCode = 1; }).finally(() => { server.close(); setTimeout(() => process.exit(), 500).unref(); });
+}
