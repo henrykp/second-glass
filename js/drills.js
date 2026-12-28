@@ -226,9 +226,17 @@
     side:  { name: 'С сильным боковым', top: [-14, -8], side: [28, 38], w: 18 },
     top:   { name: 'Кручёная', top: [18, 28], side: [0, 0], w: 12 },
   };
+  /* walls: the only walls the ball touches, in this order. best: the phase that must have the best contact, because the drill is about it.
+     stand: how far from the net the best point must be. Without it, some balls are better right after the glass, and the review tip would not agree with them.
+     The depth of the bounce decides where the ball comes out: a ball near the service line reaches the glass high and drops next to it,
+     a ball at the foot of the glass is still rising and comes out more than a metre further forward. */
+  const BACKS = {
+    glass: { name: 'Обычный мяч в заднее стекло', x: [0.9, 3.2], z: [6.8, 7.8], T: [0.8, 1.0], walls: ['back'], best: 'glass1', stand: [7.6, 9.2] },
+    close: { name: 'Отскок у самого стекла', x: [0.9, 3.2], z: [8.4, 9.3], T: [0.8, 1.05], walls: ['back'], best: 'glass1', stand: [5, 7.6] },
+  };
   const DOUBLES = {
-    sideBack: { name: 'Боковое, затем заднее стекло', x: [3.0, 4.1], z: [6.2, 7.6], T: [0.66, 0.95], walls: ['side', 'back'] },
-    backSide: { name: 'Заднее, затем боковое стекло', x: [2.5, 3.7], z: [7.4, 8.5], T: [0.66, 0.95], walls: ['back', 'side'] },
+    sideBack: { name: 'Боковое, затем заднее стекло', x: [3.0, 4.1], z: [6.2, 7.6], T: [0.66, 0.95], walls: ['side', 'back'], best: 'glass2' },
+    backSide: { name: 'Заднее, затем боковое стекло', x: [2.5, 3.7], z: [7.4, 8.5], T: [0.66, 0.95], walls: ['back', 'side'], best: 'glass2' },
     sideOnly: { name: 'Только боковое стекло', x: [3.6, 4.4], z: [4.0, 5.6], T: [0.85, 1.1], walls: ['side'] },
   };
   // pass: a point the ball flies through (y is the height); otherwise x/z is the place of the first bounce.
@@ -251,11 +259,12 @@
     mine:   { name: 'Мяч в твою зону', pass: { x: [1.7, 3.2], y: [0.85, 1.35], z: [2.5, 2.9] }, T: [0.66, 0.82], who: 'me' },
   };
   const WEIGHTS = {
-    serve: { wall: 36, body: 24, centre: 23, weak: 17 }, double: { sideBack: 42, backSide: 38, sideOnly: 20 },
+    serve: { wall: 36, body: 24, centre: 23, weak: 17 }, back: { glass: 55, close: 45 }, double: { sideBack: 42, backSide: 38, sideOnly: 20 },
     net: { body: 28, feet: 27, wide: 20, first: 25 }, over: { short: 30, mid: 42, deep: 28 }, pair: { centre: 26, pulled: 20, lobPa: 22, cross: 18, mine: 14 },
   };
   const DRILLS = {
     serve:  { name: 'Приём подачи', variants: SERVES, home: { x: 2.9, z: 8.5 }, partner: { x: -2.5, z: 7.6 } },
+    back:   { name: 'Заднее стекло', variants: BACKS, home: { x: 2.4, z: 8.2 }, partner: { x: -2.5, z: 8.0 } },
     double: { name: 'Два стекла', variants: DOUBLES, home: { x: 2.4, z: 8.2 }, partner: { x: -2.5, z: 8.0 } },
     net:    { name: 'У сетки', variants: NET, home: { x: 2.4, z: 2.8 }, partner: { x: -2.4, z: 2.8 }, back: true },
     over:   { name: 'Над головой', variants: OVERHEAD, home: { x: 2.4, z: 2.8 }, partner: { x: -2.4, z: 2.8 }, back: true },
@@ -307,7 +316,7 @@
         ral.who = Math.abs(me - pa) < 0.1 ? 'any' : me > pa ? 'me' : 'pa';
         if (V.who && V.who !== ral.who) continue;
       } else if (!ral.best || ral.best.q < (D.back ? 0.45 : 0.55)) continue;
-      if (V.walls && V.walls.length === 2 && ral.best.phase !== 'glass2') continue;   // this drill is about the second glass wall
+      if (V.best && ral.best.phase !== V.best || V.stand && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1])) continue;
       if (opt.phase && (!ral.best || ral.best.phase !== opt.phase)) continue;
       return ral;
     }

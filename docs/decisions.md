@@ -44,6 +44,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The body is an obstacle.** The player cannot hit a ball that goes through the body.
 - **In defense, it is better to let the ball touch the glass.** An early shot gets a factor of 0.82. The LTA calls an early shot a usual error.
 - **At the net, a deep ball has more value than a short ball.** The theory showed that the initial model was incorrect.
+- **"Back glass" has two balls, and the depth of the bounce makes the difference.** The physics gives this result: the best position for a ball at the foot of the glass is approximately 1.4 m nearer to the net. We found no measurements. The LTA only tells the player to stand nearer to the glass for a slower ball.
+- **"Back glass" uses only rallies that agree with its advice** (`best` and `stand` in `BACKS`). Without this rule, the review tip and the best position did not agree in some rallies.
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
 - **The camera** points at the net. It turns only when the ball is near the edge of the frame. During a pause it points at the ball.
@@ -220,7 +222,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A script closes the window.** In a sandbox without forms, `method=dialog` does not operate.
 
 ### Theory
-- **There are 11 topics and 51 questions.** The back glass has no separate topic.
+- **There are 12 topics and 56 questions.**
 - **Position questions use new rallies.** Thus they are always different.
 - **Some questions have more than one correct answer.** The explanation gives the reason.
 - **An incorrect answer returns at the end of the quiz.** Two correct answers in sequence remove it from the error list.

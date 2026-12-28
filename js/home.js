@@ -1,7 +1,7 @@
 /* Skill map: the court in perspective; the drills stand where the game needs them. */
 (function (root) {
   'use strict';
-  const W = 1000, H = 760, ZONE = { serve: [0.2, 8.2], double: [3.7, 8.2], net: [2.6, 1.3], over: [2.6, 4.75], pair: [-2.6, 3.1] }, R = 0.95, ORDER = ['serve', 'double', 'net', 'over', 'pair'];
+  const W = 1000, H = 760, ZONE = { serve: [-2.95, 8.2], back: [0.5, 8.2], double: [3.7, 8.2], net: [2.6, 1.3], over: [2.6, 4.75], pair: [-2.6, 3.1] }, R = 0.95, ORDER = ['serve', 'back', 'double', 'net', 'over', 'pair'];
   // A camera behind the back glass, slightly above its edge.
   const EYE = { y: 19, z: 20, c: Math.cos(0.92), s: Math.sin(0.92) };
   function raw(x, y, z) { const dy = y - EYE.y, dz = EYE.z - z, d = dz * EYE.c - dy * EYE.s; return [x / d, -(dy * EYE.c + dz * EYE.s) / d]; }
@@ -18,8 +18,8 @@
     const fresh = ORDER.find(d => !cfg.stats[d]); if (fresh) return { d: fresh, first: !Object.keys(cfg.stats).length, fresh: true };
     const d = ORDER.slice().sort((a, b) => avg(cfg.stats[a]) - avg(cfg.stats[b]))[0]; return { d, v: avg(cfg.stats[d]) };
   }
-  const WHY = { serve: 'С приёма начинается каждый второй розыгрыш. Научись видеть, дойдёт ли подача до стекла.', double: 'Мяч из угла пугает, пока не знаешь, куда он выйдет. Здесь это видно заранее.', net: 'У сетки выигрывают терпением: глубокий мяч, ещё один, и только потом атака.', over: 'На свечу есть три ответа. Выбирай по глубине, а не по настроению.', pair: 'Чей мяч, кто страхует, когда меняться сторонами: решения на двоих.' };
-  const TOPIC = { serve: 'return', double: 'double', net: 'volley', over: 'over', pair: 'line' };
+  const WHY = { serve: 'С приёма начинается каждый второй розыгрыш. Научись видеть, дойдёт ли подача до стекла.', back: 'Стекло даёт тебе время. Научись пропускать мяч и встречать его впереди себя.', double: 'Мяч из угла пугает, пока не знаешь, куда он выйдет. Здесь это видно заранее.', net: 'У сетки выигрывают терпением: глубокий мяч, ещё один, и только потом атака.', over: 'На свечу есть три ответа. Выбирай по глубине, а не по настроению.', pair: 'Чей мяч, кто страхует, когда меняться сторонами: решения на двоих.' };
+  const TOPIC = { serve: 'return', back: 'back', double: 'double', net: 'volley', over: 'over', pair: 'line' };
 
   function render(box, cfg, mem) {
     const sx = cfg.side === 'left' ? -1 : 1, a = advise(cfg), N = root.Drills.DRILLS, all = root.Topics.TOPICS.flatMap(t => t.quiz), due = root.QuizCore.due(all, mem.q).length, heard = root.EarsCore.ORDER.filter(k => (cfg.ears || {})[k] !== undefined).length, begun = root.Topics.TOPICS.filter(t => mem.best[t.id] !== undefined).length;
