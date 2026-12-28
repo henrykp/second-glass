@@ -154,7 +154,7 @@
     return ral.highEnd = end;
   }
   // The set that the user sees before the contact is known. t: now; without it, the moment of the bounce.
-  const setAhead = (ral, bounced, t) => !bounced && ral.lob ? 'over' : !bounced && ral.back ? 'net' : (t || 0) <= highUntil(ral) ? 'high' : 'ground';
+  const setAhead = (ral, bounced, t) => !bounced && ral.lob ? 'over' : !bounced && ral.back ? 'net' : highUntil(ral) >= 0 && (t || 0) <= highUntil(ral) ? 'high' : 'ground';
   // The quality of the contact for this shot.
   function qualityFor(id, c) {
     const fit = SHOTS[id].fit; if (!fit) return c.q;
@@ -449,7 +449,7 @@
     lob: [-4, -2, 0, 2, 4].map(x => ({ x, z: -8.4 })),
     low: [-4, -2.4, 0, 2.4, 4].flatMap(x => [{ x, z: -3.6 }, { x, z: -5.2 }]),
     drive: [-3.8, -2, 0, 2, 3.8].map(x => ({ x, z: -7 })),
-    bajada: [-3.8, -2, 0, 2, 3.8].flatMap(x => [{ x, z: -4.6 }, { x, z: -7 }]),
+    bajada: [-2, 0, 2].flatMap(x => [{ x, z: -4.6 }, { x, z: -7 }]),      // the feet or the middle, as the theory says: near the side fence the score is the same, but with few hits the luck selects it
     deep: [-4, -2, 0, 2, 4].map(x => ({ x, z: -8 })),
     short: [-4.2, -2.4, 2.4, 4.2].flatMap(x => [{ x, z: -2.8 }, { x, z: -4 }]),
     punch: [-3.8, -2, 0, 2, 3.8].map(x => ({ x, z: -7 })),
