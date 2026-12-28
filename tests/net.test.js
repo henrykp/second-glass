@@ -43,3 +43,19 @@ test('the ball does not fly through the player: the best point is not on its pat
     for (let t = 0.05; t < r.best.t; t += 0.01) { P.at(r.tr, t, o); const p = path.at(t); assert.ok(o.y > 1.8 || Math.hypot(o.x - p.x, o.z - p.z) > 0.33, `${v} ${hand} ${i}`); }
   }
 });
+/* The lesson and the drill must agree in many rallies, not only in one fixed ball. The lessons say: play a bandeja for a medium lob and keep the net,
+   stop and volley on the way to the net, and leave a lob that is too deep. */
+const many = (kind, variant, f) => { for (let s = 1; s <= 15; s++) for (const side of ['right', 'left']) for (const hand of ['left', 'right']) f(D.makeRally(kind, { seed: s * 101, side, hand, variant })); };
+test('the best place for a medium lob and for the first volley keeps the net', () => {
+  for (const [k, v, far] of [['over', 'mid', 7], ['net', 'first', 6.2]]) many(k, v, r => { assert.equal(r.best.phase, 'air', `${k} ${v} ${r.seed}`); assert.ok(r.best.stand.z < far, `${k} ${v} ${r.seed}: ${r.best.stand.z} m from the net`); });
+});
+test('no answer of these two quiz questions is a good place behind the lesson', () => {
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => { for (const p of D.spots(r)) { const c = D.fromStand(r, D.makePath(r.home, p, r.read)).best, w = c ? D.worth(r, c) / r.best.score : 0; if (p.good) assert.equal(c.phase, 'air'); else assert.ok(w <= 0.75, `${k} ${v} ${r.seed}: ${w.toFixed(2)}`); } });
+});
+test('a deep lob stays a ball for the glass, and a ball at the feet a ball after the bounce', () => {
+  let n = 0, floor = 0; many('over', 'deep', r => assert.match(r.best.phase, /glass/)); many('net', 'feet', r => { n++; if (r.best.phase === 'floor') floor++; }); assert.ok(floor / n > 0.9, `${floor} of ${n}`);
+});
+test('a ball after the glass is worth less for the pair at the net, but not in defence', () => {
+  const at = { q: 1, player: { z: 3 } }, w = (r, phase) => D.worth(r, { ...at, phase }), net = { back: true, walls: ['back'] }, own = { back: false, walls: ['back'] };
+  assert.ok(w(net, 'glass1') < 0.8 * w(net, 'air')); assert.ok(w(own, 'glass1') > w(own, 'floor'));
+});

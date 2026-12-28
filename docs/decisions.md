@@ -68,6 +68,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The review recommends a chiquita only across the court or to the middle** (`dir` in `SHOTS`), as the theory says. The targets down the line have almost the same score, and with 24 hits, chance selected them in some rallies.
 - **After a chiquita, the two players go forward.** The sources do not agree. One source recommends an immediate move, and a different source warns about it. The theory tells the user to go forward and to stop before the opponent hits.
 - **The speed and the error of the chiquita are estimates.** [PadelBrowser](https://www.padelbrowser.com/blog/how-to-hit-a-chiquita-in-padel) and [Padel Rules](https://padel-rules.pages.dev/techniques/chiquita) give no speed.
+- **A medium lob and a first volley are only balls that the player can hit in the air** (`best: 'air'`). Before, 30 of 100 medium lobs came too fast and too deep. The best position was then near the glass, but the lesson says to keep the net. The drill has a different ball for this: the lob behind the player.
+- **For a pair at the net, a ball after the glass is worth 25% less** (`LEAVE` in `js/drills.js`), because the opponents get the net. We selected this value ourselves. It does not change the deep lob and the ball at the feet.
 - **"Back glass" uses only rallies that agree with its advice** (`best`, `stand` and `ball` in `BACKS`). Without this rule, the review tip and the best position did not agree in some rallies.
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.

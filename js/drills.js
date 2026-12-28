@@ -295,11 +295,12 @@
     body:  { name: 'Мяч в корпус', pass: { x: [2.0, 2.8], y: [1.0, 1.45], z: [2.4, 2.8] }, T: [0.72, 0.86] },
     feet:  { name: 'Мяч в ноги', x: [1.4, 3.3], z: [2.2, 3.4], T: [0.85, 1.05] },
     wide:  { name: 'Обводка вдоль решётки', pass: { x: [3.6, 4.4], y: [0.75, 1.25], z: [2.4, 2.8] }, T: [0.74, 0.9] },
-    first: { name: 'Первый воллей на выходе', pass: { x: [1.4, 3.3], y: [0.65, 1.05], z: [4.3, 5.0] }, T: [0.8, 0.98], home: { x: 2.4, z: 5.6 } },
+    first: { name: 'Первый воллей на выходе', pass: { x: [1.4, 3.3], y: [0.65, 1.05], z: [4.3, 5.0] }, T: [0.8, 0.98], home: { x: 2.4, z: 5.6 }, best: 'air' },
   };
+  // A medium lob is a lob that the player can hit in the air. If they cannot get under it in time, it is a lob to leave for the glass (deep).
   const OVERHEAD = {
     short: { name: 'Короткая свеча', lob: true, x: [1.2, 3.6], z: [4.6, 6.0], T: [1.75, 2.0] },
-    mid:   { name: 'Средняя свеча', lob: true, x: [1.0, 3.6], z: [6.6, 7.9], T: [1.9, 2.2] },
+    mid:   { name: 'Средняя свеча', lob: true, x: [1.0, 3.6], z: [6.6, 7.9], T: [1.9, 2.2], best: 'air' },
     deep:  { name: 'Свеча за спину', lob: true, x: [1.2, 3.6], z: [8.5, 9.3], T: [2.2, 2.5] },
   };
   const PAIR = {
@@ -379,9 +380,11 @@
   const allowed = (ral, ph) => ral.phases[ph] && !(ral.serve && ph === 'air');
 
   // The value of a contact: quality plus position. At the net each metre backwards gives the attack to the opponents.
+  // A ball that the pair at the net takes after the glass gives them the net also.
+  const LEAVE = 0.75;
   function worth(ral, c, z) { return c.q * share(ral, c.phase, z === undefined ? c.player.z : z); }
   function share(ral, phase, z) {
-    const hold = ral.back ? clamp(1 - 0.1 * Math.max(0, z - 3.2), 0.4, 1) : 1;
+    const hold = ral.back ? clamp(1 - 0.1 * Math.max(0, z - 3.2), 0.4, 1) * (/glass/.test(phase) ? LEAVE : 1) : 1;
     // In defence it is better to leave a ball that will reach the glass: it slows down and gives time.
     const early = !ral.back && ral.walls.length && (phase === 'air' || phase === 'floor') ? 0.82 : 1;
     return hold * early * (phase === 'air' && !ral.back ? 0.9 : 1);
@@ -438,7 +441,7 @@
      For a pair the options include both a place to hit and a place to cover. */
   function spots(ral) {
     const r = rng(ral.seed ^ 0x51ed), far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), out = [];
-    const add = (p, good) => { if (p && out.every(o => far(o, p) >= 1.1)) { out.push({ x: p.x, z: p.z, good: !!good }); return true; } return false; };
+    const add = (p, good) => { if (p && out.every(o => far(o, p) >= 1.2)) { out.push({ x: p.x, z: p.z, good: !!good }); return true; } return false; };
     const cov = ral.pair && ral.paBest ? cover(ral, ral.paBest.stand, ral.sx) : null, hit = ral.best && ral.best.stand;
     if (ral.pair && ral.who === 'pa') { add(cov, true); if (hit && ral.best.score > 0.15) add(hit); } else { add(hit, true); if (cov) add(cov, ral.who === 'any'); }
     const main = out[0], top = ral.pair && ral.who === 'pa' ? null : ral.best.score, ok = [];

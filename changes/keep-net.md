@@ -1,0 +1,2 @@
+- For a medium lob and for the first volley, the best position now always keeps the net, as the theory says. Before, the drill recommended a position near the glass in approximately 1 of 3 rallies.
+- A lob behind your partner also keeps the net more frequently.
