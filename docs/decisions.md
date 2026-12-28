@@ -197,6 +197,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 ### Tour
 - **The user plays a real rally in the tour.** A step ends when the user does the action. A text without an action is easy to forget.
 - **The tour makes the screen dark and blocks what the step does not name.** The owner asked for this. Before, the tour blocked nothing, and a new user could leave the step by accident.
+- **The first card of the tour has the languages.** The tour blocks the language button, and a new user must be able to read the tour. The buttons are on the card, because they are easier to see there than in the menu.
 - **The court stays bright when the user must read the ball.** In these steps the court does not operate. In the steps with a decision, only the panel and the diagram are bright.
 - **The shortcuts obey the same rule as the mouse.** The Tab key moves only between the permitted controls and the card. The Esc key always stops the tour, but it closes an open menu first.
 - **A step back and the next rally are blocked in the tour.** After them, the rally does not agree with the text on the card.

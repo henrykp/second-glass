@@ -611,7 +611,7 @@
     if (v !== 'play') $(v).scrollTop = 0; titles();
   }
   const theory = Theory({ cfg, play: (drill, variant) => { cfg.drill = drill; cfg.variant[drill] = variant; save(); newRally(); setView('play'); } });
-  const tour = Tour({ view: () => tab, S: () => S, label: () => !chip.hidden, go: setView, say, done: () => { cfg.tour = 1; save(); } });
+  const tour = Tour({ view: () => tab, S: () => S, label: () => !chip.hidden, go: setView, lang: setLang, say, done: () => { cfg.tour = 1; save(); } });
   const ears = Ears({ cfg, save, sound: () => { cfg.sound = true; Sound.set(true); save(); Sound.boot(); } });
   function fail(h, p, again) { const l = $('load'); l.className = 'fail'; l.hidden = false; l.innerHTML = `<p>${h}</p><p>${p}</p>${again ? `<button class="main" onclick="location.reload()">${$t('Обновить страницу')}</button>` : ''}`; if (!l.isConnected) $('stage').append(l); }
 
