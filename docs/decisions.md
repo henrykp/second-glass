@@ -236,7 +236,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The status of the work is in GitHub issues.** Several agents can work at the same time, and a file in git shows the status only after a merge. The owner asked for this on 27 December 2026. Refer to [issues.md](issues.md).
 - **A skill, not an agent, takes a pull request to the merge.** The corrections need the conversation about the change, and an agent does not have it. The owner asked for the skill on 27 December 2026.
 - **A script finds the next step of a pull request.** GitHub has the comments in three locations, and a green check does not show an open conversation. `tools/pr.js` reads all of them and has tests.
-- **The preview of a pull request does not wait for the checks.** The checks take approximately 7 minutes, and the owner wants to try the change. The preview is not a release.
+- **The preview of a pull request does not wait for the checks.** The checks take approximately 3 minutes, and the owner wants to try the change. The preview is not a release.
 - **A comment shows the address of a preview, not a GitHub environment.** In one environment, a new deployment makes the deployments of the other pull requests inactive.
 - **`drafts/` and the test screenshots are not in git.** They are local copies.
 - **The license is MIT.** It is short and compatible with three.js and the CC0 recordings. The developers selected it.
@@ -251,6 +251,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The site gets its files from the published release.** Thus the first deployment and a return to an earlier release use the same procedure.
 - **The code review uses the Claude subscription of the owner.** The secret `CLAUDE_CODE_OAUTH_TOKEN` contains the token. The owner selected this on 28 December 2026, when the credits of the Claude Console were empty. The credits of the Max plan do not pay for this action. Before that, the review used the identity token of GitHub and no stored key.
 - **The code review uses Claude Sonnet 5.6 with medium effort.** The owner selected this on 28 December 2026. Before that, the action selected its default model.
-- **The Chromium check has four parts, and each part uses two browsers.** The time goes to the geometry of the 3D picture, so a smaller picture is not faster. The renderer of Mesa was slower than SwiftShader. One browser uses approximately two processors, and a computer of GitHub has four.
+- **The browser check has four parts, and each part uses two browsers.** The time goes to the geometry of the 3D picture, so a smaller picture is not faster. The renderer of Mesa was slower than SwiftShader. One browser uses approximately two processors, and a computer of GitHub has four.
+- **The WebKit jobs use the image of Playwright.** The installation of the packages of Ubuntu took more than 12 minutes in some runs. The image has a size of 1.1 GB, but it does not come from the package server of Ubuntu.
 - **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.
 - **Only the text that a user of the app sees stays in Russian.** It is the translation key. Comments, logs, error messages, test names and developer pages are in English. The owner decided this on 27 December 2026. ESLint finds Russian comments.

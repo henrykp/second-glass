@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^changes the surroundings/, 45], [/^shows the tour/, 40], [/^turns the physical light/, 25], [/^draws every location/, 20], [/^shows the detailed court/, 20], [/^keeps the last of two/, 10], [/^prepares another time/, 15], [/^keeps the ground/, 15], [/^adds the echo/, 12], [/^plays every drill/, 10], [/^(shapes|puts) the/, 8], [/^plays every listening/, 7], [/^shows (real players|the felt)/, 6], [/^without pauses/, 6], [/^holds the racket/, 4]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
 const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
