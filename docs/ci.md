@@ -6,6 +6,7 @@ The workflows are in `.github/workflows/`.
 |---|---|---|
 | `ci.yml` | Each pull request and each push to `main` | Does all checks. On `main`, it also makes the release candidate and puts it on the playground |
 | `checks.yml` | `ci.yml` calls it | Contains the checks |
+| `title.yml` | Each pull request, also after a change of its title | Examines the [title](#the-title-of-a-pull-request) |
 | `code-review.yml` | Each pull request that is ready for review | Claude reads the change and writes comments |
 | `preview.yml` | Each pull request from a branch of this repository | Puts the pull request on the playground |
 | `security.yml` | Pull request, push to `main`, each Monday | CodeQL and dependency review |
@@ -21,7 +22,6 @@ Dependabot looks for new versions of the npm packages and the actions each month
 | Unit tests | `npm test` |
 | Site files | Puts the app files in one folder. All subsequent jobs use this folder |
 | Browser (chromium, webkit) | Opens the app, plays all drills and opens all theory topics in three languages |
-| Pull request title | The title has a type of [Conventional Commits](#the-title-of-a-pull-request) |
 | Checks passed | Shows one result for all checks |
 
 ESLint shows its messages on the changed lines of the pull request.
@@ -65,7 +65,7 @@ The type tells the release tool how to change the version:
 
 The largest change after the last tag gives the version. If no commit changes the version, there is nothing to release.
 
-The check "Pull request title" examines the format. To correct a title, change it on GitHub and click "Re-run failed jobs". A new commit is not necessary.
+The check "Pull request title" examines the format. To correct a title, change it on GitHub. The check then starts again, and a new commit is not necessary.
 
 The release notes show the text of the title. For a longer text, add a file to [changes/](../changes/README.md).
 
@@ -135,7 +135,13 @@ gh api -X PATCH repos/henrykp/second-glass -f squash_merge_commit_title=PR_TITLE
 gh api -X PUT repos/henrykp/second-glass/immutable-releases
 ```
 
-Without step 1, the release stops with an error before it publishes a file. Without step 2, GitHub can use the title of a commit in the place of the title of the pull request.
+4. Add the check of the title to the rules of `main`. Then an incorrect title stops the merge:
+
+```bash
+gh api repos/henrykp/second-glass/rulesets/30628345 --jq '{rules: [.rules[] | if .type == "required_status_checks" then .parameters.required_status_checks |= (map(select(.context != "Pull request title")) + [{context: "Pull request title"}]) else . end]}' | gh api -X PUT repos/henrykp/second-glass/rulesets/30628345 --input -
+```
+
+Without step 1, the release stops with an error before it publishes a file. Without step 2, GitHub can use the title of a commit in the place of the title of the pull request. Without step 4, an incorrect title shows a failed check but does not stop the merge.
 
 ### Try the tool on your computer
 These commands show the next version and its notes. They change no file:

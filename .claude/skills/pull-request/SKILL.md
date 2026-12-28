@@ -73,11 +73,10 @@ Do not start a second one. When it stops, start `node tools/pr.js` again.
 3. If the change caused the error, correct it. If `main` has the same error, tell the owner and make an issue.
 4. `Timeout 30000ms exceeded` in a browser check is frequently a slow GitHub computer. Use `gh run rerun <run> --failed` one time. If it fails again, it is an error.
 
-If the check "Pull request title" fails, correct the title and start the failed jobs again. A push is not necessary:
+If the check "Pull request title" fails, correct the title. The check then starts again, and a push is not necessary:
 
 ```bash
 gh api -X PATCH repos/henrykp/second-glass/pulls/<number> -f title="fix: Correct the glass bounce"
-gh run rerun <run> -R henrykp/second-glass --failed
 ```
 
 ### Review comments

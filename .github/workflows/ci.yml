@@ -17,43 +17,21 @@ jobs:
     name: Checks
     uses: ./.github/workflows/checks.yml
 
-  # The title becomes the commit on main, and the release calculates its version from that commit.
-  # The job reads the title from GitHub, not from the event. Thus "Re-run failed jobs" is sufficient after a correction.
-  title:
-    name: Pull request title
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - run: node tools/release.js title "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .title)"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-
   # One status for the branch rules. It fails if a check fails or does not run.
   passed:
     name: Checks passed
-    needs: [checks, title]
+    needs: checks
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: test "$CHECKS" = success && { test "$TITLE" = success || test "$EVENT/$TITLE" = push/skipped; }
-        env:
-          CHECKS: ${{ needs.checks.result }}
-          TITLE: ${{ needs.title.result }}
-          EVENT: ${{ github.event_name }}
+      - run: test "$RESULT" = success
+        env: { RESULT: "${{ needs.checks.result }}" }
 
   # The files that the checks examined, in one zip file. release.yml publishes this zip file and does not build it again.
   # The attestation shows that this workflow made the file from this commit of main.
   candidate:
     name: Release candidate
-    # Not "passed": GitHub skips a job if a job before it in the chain was skipped, and a push has no title.
     needs: checks
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

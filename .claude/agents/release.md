@@ -44,7 +44,7 @@ No step builds or examines the files a second time. No file contains the version
 | Release candidate, the newest `main` | https://next.second-glass.pages.dev |
 | Preview of a pull request | `https://pr-<number>.second-glass.pages.dev` |
 | Text for the notes that replaces a title | `changes/`, refer to `changes/README.md` |
-| Rules of `main` | A pull request and the status `Checks passed` are mandatory. No person can bypass them |
+| Rules of `main` | A pull request, the status `Checks passed` and the check `Pull request title` are mandatory. No person can bypass them |
 
 Only versions such as `1.2.3` are possible.
 
