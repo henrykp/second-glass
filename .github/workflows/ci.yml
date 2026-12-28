@@ -1,3 +1,4 @@
+# Examines each pull request and each push to main. A push to main that passes also gives a release candidate. Refer to docs/ci.md.
 name: CI
 on:
   pull_request:
@@ -16,13 +17,82 @@ jobs:
     name: Checks
     uses: ./.github/workflows/checks.yml
 
+  # The title becomes the commit on main, and the release calculates its version from that commit.
+  # The job reads the title from GitHub, not from the event. Thus "Re-run failed jobs" is sufficient after a correction.
+  title:
+    name: Pull request title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: node tools/release.js title "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .title)"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+
   # One status for the branch rules. It fails if a check fails or does not run.
   passed:
     name: Checks passed
-    needs: checks
+    needs: [checks, title]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: test "$RESULT" = success
-        env: { RESULT: "${{ needs.checks.result }}" }
+      - run: test "$CHECKS" = success && { test "$TITLE" = success || test "$EVENT/$TITLE" = push/skipped; }
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          TITLE: ${{ needs.title.result }}
+          EVENT: ${{ github.event_name }}
+
+  # The files that the checks examined, in one zip file. release.yml publishes this zip file and does not build it again.
+  # The attestation shows that this workflow made the file from this commit of main.
+  candidate:
+    name: Release candidate
+    # Not "passed": GitHub skips a job if a job before it in the chain was skipped, and a push has no title.
+    needs: checks
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: site, path: second-glass }
+      - run: zip -qr second-glass.zip second-glass
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with: { subject-path: second-glass.zip }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: release-candidate, path: second-glass.zip, if-no-files-found: error, retention-days: 90, overwrite: true }
+
+  # The playground is on a different domain than the public site. Thus a candidate cannot damage the saved data of a player.
+  # A failure here does not stop a release.
+  playground:
+    name: Deploy to the playground
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: playground-next
+    environment:
+      name: playground
+      url: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release-candidate }
+      - run: unzip -q second-glass.zip
+      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        id: deploy
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: 4.177.0
+          command: pages deploy second-glass --project-name=second-glass --branch=next --commit-hash=${{ github.sha }} --commit-dirty=true
+      - run: echo "The release candidate is at $URL" | tee -a "$GITHUB_STEP_SUMMARY"
+        env: { URL: "${{ steps.deploy.outputs.pages-deployment-alias-url }}" }

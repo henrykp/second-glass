@@ -236,9 +236,13 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The license is MIT.** It is short and compatible with three.js and the CC0 recordings. The developers selected it.
 - **npm installs only development tools.** The app has no build and no npm packages.
 - **The pipeline does tests on the same files that it releases.** Refer to [ci.md](ci.md).
-- **A release has one start and one approval.** The owner starts "Prepare release" and merges its pull request. The pipeline then makes the tag and the release. Refer to [ci.md](ci.md).
-- **The release pipeline uses no personal token.** A personal token has more permissions and an end date. Thus the workflow reports its checks as a commit status. GitHub does not count the jobs of a manual workflow for the rule of `main`.
-- **A new date in `CHANGELOG.md` starts the release.** The workflow compares the file before and after the merge. It does not use the title or the branch name of the pull request.
+- **A release publishes the tested files and has no pull request.** The owner asked for this on 28 December 2026. Before, each release built the files again and did the same checks four times. The version is not in the app, so the files of `main` are ready for a release. Refer to [ci.md](ci.md).
+- **The approval of a release is a protected environment.** The owner reads the version and the notes, then approves the environment `production`. If the environment has no protection, the release stops.
+- **Conventional Commits give the version.** The owner decided this on 28 December 2026. The tag is the only location of the version. Thus no commit is necessary for a release, and no workflow must write to the protected `main`.
+- **The title of the pull request is the commit.** A check examines only the title, because "Squash and merge" makes one commit from it. A longer text for the notes is a file in `changes/`. Thus two pull requests do not change the same lines.
+- **The release pipeline uses no personal token.** A personal token has more permissions and an end date.
+- **The candidate has an attestation.** The release accepts only a file that `ci.yml` made from the same commit of `main`.
+- **The site gets its files from the published release.** Thus the first deployment and a return to an earlier release use the same procedure.
 - **The code review signs in without a stored key.** It uses the identity token of GitHub. Thus no key can leak, and no key has an end date. The owner selected this on 27 December 2026.
 - **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.
 - **Only the text that a user of the app sees stays in Russian.** It is the translation key. Comments, logs, error messages, test names and developer pages are in English. The owner decided this on 27 December 2026. ESLint finds Russian comments.

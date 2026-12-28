@@ -4,14 +4,13 @@ The workflows are in `.github/workflows/`.
 
 | Workflow | Start | Function |
 |---|---|---|
-| `ci.yml` | Each pull request and each push to `main` | Does all checks |
-| `checks.yml` | `ci.yml`, `release-checks.yml` and `release.yml` call it | Contains the checks |
+| `ci.yml` | Each pull request and each push to `main` | Does all checks. On `main`, it also makes the release candidate and puts it on the playground |
+| `checks.yml` | `ci.yml` calls it | Contains the checks |
 | `code-review.yml` | Each pull request that is ready for review | Claude reads the change and writes comments |
 | `preview.yml` | Each pull request from a branch of this repository | Puts the pull request on the playground |
 | `security.yml` | Pull request, push to `main`, each Monday | CodeQL and dependency review |
-| `prepare-release.yml` | A person starts it | Changes the version and opens the release pull request |
-| `release-checks.yml` | `prepare-release.yml` starts it on the release branch | Does all checks, reports `Checks passed` and puts the candidate on the playground |
-| `release.yml` | The merge of a release pull request, or a tag such as `v1.0.0` | Does all checks, makes the tag, publishes the GitHub release and updates the site |
+| `release.yml` | A person starts it | Calculates the version, waits for the approval of the owner and publishes the release candidate |
+| `site.yml` | `release.yml` calls it, or a person starts it | Puts the files of a published release on the site |
 
 Dependabot looks for new versions of the npm packages and the actions each month.
 
@@ -22,6 +21,7 @@ Dependabot looks for new versions of the npm packages and the actions each month
 | Unit tests | `npm test` |
 | Site files | Puts the app files in one folder. All subsequent jobs use this folder |
 | Browser (chromium, webkit) | Opens the app, plays all drills and opens all theory topics in three languages |
+| Pull request title | The title has a type of [Conventional Commits](#the-title-of-a-pull-request) |
 | Checks passed | Shows one result for all checks |
 
 ESLint shows its messages on the changed lines of the pull request.
@@ -49,94 +49,126 @@ The rule also has two claims: `repository_owner` is `henrykp`, and `workflow` is
 
 If the job stops with `Authentication failed`, open the [authentication history](https://platform.claude.com/keys/workload-identity?tab=history) in the Console. It shows the reason. The reason `match_subject_prefix` tells you that the rule has a different subject. The reason `match_claim_value_mismatch` tells you that a claim has a different value.
 
+## The title of a pull request
+The title becomes the commit on `main`. It has the format of [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): a type, a colon and a text, such as `fix: Correct the glass bounce`. A scope is possible, such as `fix(tour): Show the languages`.
+
+The type tells the release tool how to change the version:
+
+| Type | Use it for | Version |
+|---|---|---|
+| `feat` | A new function that a user can see | minor |
+| `fix` | A correction that a user can see | patch |
+| `perf` | The app is faster | patch |
+| `revert` | The removal of an earlier change from the app | patch |
+| `docs`, `test`, `ci`, `build`, `refactor`, `style`, `chore` | A change that a user cannot see | no change |
+| Any type with `!`, such as `feat!` | A change that breaks the saved progress of a user | major |
+
+The largest change after the last tag gives the version. If no commit changes the version, there is nothing to release.
+
+The check "Pull request title" examines the format. To correct a title, change it on GitHub and click "Re-run failed jobs". A new commit is not necessary.
+
+The release notes show the text of the title. For a longer text, add a file to [changes/](../changes/README.md).
+
 ## Make a release
-You start the release and you merge one pull request. The pipeline does all other work.
+The release publishes files that the checks already examined. It does not build them again, and it has no pull request.
 
-1. Open [Prepare release](https://github.com/henrykp/second-glass/actions/workflows/prepare-release.yml) and click "Run workflow".
-2. Select `patch`, `minor` or `major`. For a specific version, select `exact` and write the version.
-3. Wait for the pull request "Release 1.2.3" and read the release notes in it.
-4. Try the version on the [playground](#the-playground).
-5. When `Checks passed` is green, merge the pull request.
+1. Look at the [release candidate](https://next.second-glass.pages.dev). It is the newest commit of `main`.
+2. Open [Release](https://github.com/henrykp/second-glass/actions/workflows/release.yml) and click "Run workflow". Do not write a version.
+3. Open the run and read the version and the notes in its summary.
+4. Click "Review deployments", select `production` and click "Approve and deploy".
 
-You can also start it from a terminal. For the first release, use the version 1.0.0:
+To stop the release, click "Reject". Nothing is published before the approval.
+
+You can also start it from a terminal:
 
 ```bash
-gh workflow run prepare-release.yml --repo henrykp/second-glass -f change=exact -f version=1.0.0
+gh workflow run release.yml --repo henrykp/second-glass --ref main
 ```
 
-To stop a release, close its pull request. You can then prepare the release again.
+If the calculated version is incorrect, give a version yourself. It must be higher than the last release:
+
+```bash
+gh workflow run release.yml --repo henrykp/second-glass --ref main -f version=1.2.3
+```
 
 ### The release agent
-Claude Code has a release agent in [.claude/agents/release.md](../.claude/agents/release.md). It examines if a release is ready, prepares it, verifies it and finds the cause of problems. It cannot merge for you. Example: "Use the release agent to examine if we can release".
+Claude Code has a release agent in [.claude/agents/release.md](../.claude/agents/release.md). It examines if a release is ready, starts it, verifies it and finds the cause of problems. It cannot approve for you. Example: "Use the release agent to make a release".
 
 If you change the pipeline, change this file also.
 
-### Prepare the repository one time
-GitHub does not let a workflow open a pull request until you change one setting:
+### What the pipeline does
+1. After each push to `main`, `ci.yml` builds the site files one time and does all checks on them.
+2. It puts these files in one zip file and signs it with an [attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations). GitHub keeps this release candidate for 90 days.
+3. It puts the same files on the playground.
+4. `release.yml` calculates the version and the notes from the commits after the last tag.
+5. It gets the candidate of the same commit. It makes sure that `ci.yml` made the file from this commit of `main`.
+6. After the approval, it publishes the tag, the zip file, `SHA256SUMS` and the notes at the same time.
+7. `site.yml` gets the zip file from the release and puts its files on the site.
 
-1. Open [Settings, Actions, General](https://github.com/henrykp/second-glass/settings/actions).
-2. Below "Workflow permissions", select "Allow GitHub Actions to create and approve pull requests".
-3. Keep "Read repository contents and packages permissions" and click "Save".
+The tag is the only location of the version. `package.json` does not contain it. [CHANGELOG.md](../CHANGELOG.md) shows only the versions until 1.0.2, and the [releases page](https://github.com/henrykp/second-glass/releases) shows all versions.
 
-This command does the same:
+### Go back to an earlier release
+This command puts the files of an earlier release on the site again. It does not change the tags or the releases:
 
 ```bash
-gh api -X PUT repos/henrykp/second-glass/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
+gh workflow run site.yml --repo henrykp/second-glass --ref main -f tag=v1.0.1
 ```
 
-The setting also lets a workflow approve a pull request. The rule for `main` does not use approvals, thus this has no effect here.
+### Prepare the repository one time
+The owner does these steps before the first release.
 
-Without the setting, the workflow pushes the release branch and stops with an error. The error has a link that opens the pull request in your name. The subsequent steps are the same.
-
-### What the pipeline does
-1. `tools/release.js` moves the "Unreleased" part of `CHANGELOG.md` to the new version and adds the date.
-2. The script writes the version in `package.json` and `package-lock.json`.
-3. The workflow pushes the branch `release/v1.2.3`, starts `release-checks.yml` on it and opens the pull request.
-4. After the merge, `release.yml` finds the version that has a new date in `CHANGELOG.md`.
-5. It does all checks on the merged commit. Then it publishes the zip file, `SHA256SUMS` and the tag at the same time.
-6. It puts the same files on the site.
-
-The release notes are the part of `CHANGELOG.md` for that version. A commit that gives no version a date does not make a release.
-
-A version without a date in `CHANGELOG.md` is not released. Thus the first release can be 1.0.0, although `package.json` already has this version. The script then puts the "Unreleased" part and the 1.0.0 part together.
-
-### The status of the release pull request
-GitHub does not start workflows for a pull request from a workflow until a person approves them. Thus `prepare-release.yml` starts `release-checks.yml` on the release branch. That workflow writes the result as the commit status `Checks passed`, which the rule for `main` accepts.
-
-The checks run on the release branch, not on `main`. Thus they cannot change the cache that `main` uses.
-
-GitHub can also show "Approve workflows to run". You do not have to click it. If you click it, that result must also be green.
-
-### Try the script on your computer
-This command shows the release notes and changes no file:
+1. Make the environment `production`. It accepts only `main`, and the owner must approve each deployment. The number is the GitHub account `henrykp`:
 
 ```bash
-npm run release -- prepare 1.0.0 --dry-run
+gh api -X PUT repos/henrykp/second-glass/environments/production --input - <<< '{"reviewers":[{"type":"User","id":26636958}],"prevent_self_review":false,"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' && gh api -X POST repos/henrykp/second-glass/environments/production/deployment-branch-policies -f name=main -f type=branch
+```
+
+2. Use the title of the pull request for the commit on `main`, and permit only "Squash and merge":
+
+```bash
+gh api -X PATCH repos/henrykp/second-glass -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES -F allow_merge_commit=false -F allow_rebase_merge=false
+```
+
+3. Make the published releases immutable. Then no person can change their files or move their tags:
+
+```bash
+gh api -X PUT repos/henrykp/second-glass/immutable-releases
+```
+
+Without step 1, the release stops with an error before it publishes a file. Without step 2, GitHub can use the title of a commit in the place of the title of the pull request.
+
+### Try the tool on your computer
+These commands show the next version and its notes. They change no file:
+
+```bash
+git fetch --tags && npm run -s release -- next
+```
+
+```bash
+npm run -s release -- notes
 ```
 
 ### If there is a problem
 | Problem | Solution |
 |---|---|
-| A check in "Release checks" fails because of a temporary error | Open the run and click "Re-run failed jobs" |
-| The release pull request has a conflict, or its checks are more than seven days old | Close it and prepare the release again |
-| The release run fails after the merge | Open the run and click "Re-run failed jobs". A second run does not make a second release |
-| You cannot start the release run again | Push the tag yourself, as shown below |
-| A new line is in the part of a released version | Move the line to "Unreleased". This can occur when a pull request is older than the release |
+| "No release candidate" | Wait for the CI run of the newest commit on `main`. If a check failed because of a temporary error, click "Re-run failed jobs" in that run |
+| "There is nothing to release" | No commit after the last tag changes the version. Refer to [the title of a pull request](#the-title-of-a-pull-request) |
+| "No approval" | The environment `production` has no required reviewer. Do the steps in [Prepare the repository one time](#prepare-the-repository-one-time) |
+| "A commit without a type" | The commit is not in the notes and does not change the version. If this is incorrect, start the release with an exact version and correct the notes on the releases page |
+| A new release waits and does not start | A different release waits for an approval. Approve or reject it |
+| `main` changed before the approval | The release still publishes the commit of its plan. To release the newest commit, reject this run and start a new one |
+| The release job cannot make the tag, and `main` has newer workflow files | Reject or cancel the run, then start a new one |
+| The release exists, but the site did not change | Click "Re-run failed jobs", or start `site.yml` with the tag |
 
-A tag that you push starts the same workflow. The tag must agree with `package.json` and `CHANGELOG.md`, and its commit must be on `main`. Use the commit of the merged release pull request in the place of `<commit>`:
-
-```bash
-git fetch origin && git tag v1.2.3 <commit> && git push origin v1.2.3
-```
+A tag that a person pushes does not start a workflow.
 
 ## The playground
 The playground is a group of public addresses on Cloudflare Pages for versions that are not released. All persons with the link can open it, and search engines do not show it.
 
 | Version | Address |
 |---|---|
-| Release candidate | `next.<project>.pages.dev`. Each new candidate replaces the previous one |
+| Release candidate | `next.<project>.pages.dev`. It shows the newest commit of `main` that passed the checks |
 | Pull request | `pr-<number>.<project>.pages.dev`, such as `pr-12.<project>.pages.dev`. Each new commit replaces the previous one |
-| A different branch | The branch name, such as `my-branch.<project>.pages.dev` |
 
 The name of the project is `second-glass`. A failure of the playground does not stop a merge or a release.
 
@@ -145,23 +177,17 @@ The name of the project is `second-glass`. A failure of the playground does not 
 
 The preview does not wait for the checks. Thus you can try a change that has a failed check. Look at `Checks passed` before you merge.
 
-Pull requests from forks and from Dependabot have no preview, because GitHub does not give them the secrets. A release pull request uses the address `next`.
+Pull requests from forks and from Dependabot have no preview, because GitHub does not give them the secrets.
 
 The address continues to operate after the merge. Cloudflare keeps the 100 newest deployments and deletes the others after 30 days.
 
-### Release candidates and other branches
-`release-checks.yml` puts a version on the playground only after all checks pass. The pull request shows the full address as the deployment `playground`.
+### Release candidates
+`ci.yml` puts a commit of `main` on the playground only after all checks pass. Each address of the playground is a separate domain. The browser keeps the progress of a player separately for each domain. Thus an error in a candidate cannot damage the progress on the public site. A new address starts without progress.
 
-Each address of the playground is a separate domain. The browser keeps the progress of a player separately for each domain. Thus an error in a candidate cannot damage the progress on the public site. A new address starts without progress.
-
-To try a branch without a pull request, start the same workflow on it:
-
-```bash
-gh workflow run release-checks.yml --repo henrykp/second-glass --ref my-branch
-```
+To try a branch, open a draft pull request. Its preview shows the branch.
 
 ### Secrets
-The two workflows use two secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The token must have only the permission "Account, Cloudflare Pages, Edit". If the token has an end date, make a new token before that date.
+`ci.yml` and `preview.yml` use two secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The token must have only the permission "Account, Cloudflare Pages, Edit". If the token has an end date, make a new token before that date.
 
 ## Deploy the site
 The site is https://henrykp.github.io/second-glass/. All persons can open it.
@@ -172,15 +198,9 @@ The deployment operates only when the repository variable `DEPLOY_PAGES` is `tru
 gh variable set DEPLOY_PAGES --body false --repo henrykp/second-glass
 ```
 
-The site shows only the newest release. A merge into `main` without a release does not change the site. Versions such as `1.2.0-beta.1` are not possible, thus each release is a stable version.
+The site shows the newest release, or the release that a person selected in `site.yml`. A merge into `main` does not change the site. Versions such as `1.2.0-beta.1` are not possible, thus each release is a stable version.
 
-If you release an older version, the site does not change.
-
-The environment `github-pages` accepts deployments only from `main`. This is sufficient for the usual release. If you push a tag yourself, the pipeline publishes the release, but GitHub stops the deployment. To permit deployments from tags, do this command one time:
-
-```bash
-gh api -X POST repos/henrykp/second-glass/environments/github-pages/deployment-branch-policies -f name='v*' -f type=tag
-```
+The environment `github-pages` accepts deployments only from `main`.
 
 ## Rules for workflow files
 - Use the full commit hash of each action, and write the version in a comment.
