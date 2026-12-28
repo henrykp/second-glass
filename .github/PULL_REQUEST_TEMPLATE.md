@@ -10,7 +10,7 @@
 - [ ] The documents agree with the change, and the type in the title is correct.
 
 ## Not verified
-<!-- Tell us what you did not try, such as a browser or a phone. -->
+<!-- Tell us what you did not try, such as a browser or a phone. For an estimate about padel, add the number of its item in issue #48. -->
 
 ## Screenshots
 <!-- Add screenshots if the change is visible. -->

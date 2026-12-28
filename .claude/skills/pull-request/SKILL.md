@@ -51,6 +51,7 @@ In each command, replace `<number>` with the number of your pull request. Withou
 3. In "Not verified", write each item that you did not try. Set a check mark only for a check that you did.
 4. In a chain, use the previous branch as the base in this command, not `main`. Do `gh pr create -R henrykp/second-glass --base main --title "fix: ..." --body-file <file>`. The title is a line for the release notes, so write it for a user.
 5. Set the issue to `status: in review`.
+6. If the change adds, changes or removes an estimate or advice about padel, update issue #48. Obey "Assumptions about padel" in [docs/issues.md](../../../docs/issues.md#assumptions-about-padel).
 
 `gh pr edit` can fail with an error about "Projects (classic)". Then change the text with this command:
 
@@ -147,8 +148,9 @@ Do not delete the merged branch before the base of the next pull request is `mai
 ### After the merge
 1. Make sure that the state is `MERGED`, and that the linked issues are closed.
 2. If the change completed an issue that is open, write the result in it.
-3. Look at the other open pull requests. If one of them is the next in a chain, obey "Chained branches" immediately. Tell the owner if a different one now has a conflict.
-4. Ask the owner before you delete the branch or the worktree. First make sure that they have no work that is not in `main`.
+3. If issue #48 names this pull request, update its items. Complete an item only with the evidence that [docs/issues.md](../../../docs/issues.md#complete-an-assumption) specifies.
+4. Look at the other open pull requests. If one of them is the next in a chain, obey "Chained branches" immediately. Tell the owner if a different one now has a conflict.
+5. Ask the owner before you delete the branch or the worktree. First make sure that they have no work that is not in `main`.
 
 A merge does not change the public site. Only a release does this.
 
