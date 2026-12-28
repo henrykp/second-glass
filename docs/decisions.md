@@ -249,6 +249,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The release pipeline uses no personal token.** A personal token has more permissions and an end date.
 - **The candidate has an attestation.** The release accepts only a file that `ci.yml` made from the same commit of `main`.
 - **The site gets its files from the published release.** Thus the first deployment and a return to an earlier release use the same procedure.
-- **The code review signs in without a stored key.** It uses the identity token of GitHub. Thus no key can leak, and no key has an end date. The owner selected this on 27 December 2026.
+- **The code review uses the Claude subscription of the owner.** The secret `CLAUDE_CODE_OAUTH_TOKEN` contains the token. The owner selected this on 28 December 2026, when the credits of the Claude Console were empty. The credits of the Max plan do not pay for this action. Before that, the review used the identity token of GitHub and no stored key.
+- **The code review uses Claude Sonnet 5.6 with medium effort.** The owner selected this on 28 December 2026. Before that, the action selected its default model.
 - **Workflows use actions with a full commit hash.** Dependabot gives the updates. Thus a moved tag cannot change the pipeline.
 - **Only the text that a user of the app sees stays in Russian.** It is the translation key. Comments, logs, error messages, test names and developer pages are in English. The owner decided this on 27 December 2026. ESLint finds Russian comments.
