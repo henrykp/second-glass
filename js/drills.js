@@ -166,12 +166,17 @@
     const fit = SHOTS[id].fit; if (!fit) return c.q;
     let q = c.q; for (const k in fit) q *= fit[k](c) / Math.max(1e-9, c.parts[k]); return clamp(q, 0, 1);
   }
-  // A hit into the own back glass: we look for the velocity after which the ball flies from the glass to the target in T seconds.
+  /* A hit into the own back glass: we look for the velocity after which the ball flies from the glass to the target in T seconds.
+     Far from the glass, a long flight needs a contact above the glass, in the fence. Then the flight must be shorter. */
   function glassShot(from, target, T, spin) {
-    let v = { x: (target.x - from.x) / 2 / T, y: 9, z: 14 };
-    for (let i = 0; i < 12; i++) {
-      const e = P.simulate(from, v, spin, { maxFloor: 1, maxT: 1, tmp: true }).events[0]; if (!e || e.surf !== 'glass' || e.type !== 'back') break;
-      const w = P.aimTime(e, target, T, { x: e.w[0], y: e.w[1], z: e.w[2] }).v, x = w.x - e.v1[0], y = w.y - e.v1[1]; v = { x: v.x + x, y: v.y + y, z: v.z * clamp(w.z / e.v1[2], 0.6, 1.6) }; if (Math.abs(x) + Math.abs(y) + Math.abs(w.z - e.v1[2]) < 0.02) break;
+    let v;
+    for (let k = 0; k < 6; k++, T *= 0.94) {
+      let done = false; v = { x: (target.x - from.x) / 2 / T, y: 9 - k, z: 14 };
+      for (let i = 0; i < 12 && !done; i++) {
+        const e = P.simulate(from, v, spin, { maxFloor: 1, maxT: 1, tmp: true }).events[0]; if (!e || e.surf !== 'glass' || e.type !== 'back') break;
+        const w = P.aimTime(e, target, T, { x: e.w[0], y: e.w[1], z: e.w[2] }).v, x = w.x - e.v1[0], y = w.y - e.v1[1]; v = { x: v.x + x, y: v.y + y, z: v.z * clamp(w.z / e.v1[2], 0.6, 1.6) }; done = Math.abs(x) + Math.abs(y) + Math.abs(w.z - e.v1[2]) < 0.02;
+      }
+      const e = P.simulate(from, v, spin, { maxFloor: 1, tmp: true }).events; if (e[0] && e[0].type === 'back' && e[0].surf === 'glass' && e[1] && e[1].type === 'floor' && Math.hypot(e[1].x - target.x, e[1].z - target.z) < 0.4) break;
     }
     return { v, speed: Math.hypot(v.x, v.y, v.z) };
   }

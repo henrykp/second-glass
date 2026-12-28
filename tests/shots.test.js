@@ -47,6 +47,8 @@ test('the contrapared goes into the own glass and over the net, has no aim, and 
     const plain = D.plainShot('contra', c.ball, aim), e = P.simulate(c.ball, plain.v, plain.spin, { maxFloor: 1 }).events; assert.ok(e[0].type === 'back' && e[0].surf === 'glass' && e[0].z > 0 && e[1].type === 'floor' && Math.abs(e[1].z - aim.z) < 0.3, 'own glass, then the other half');
     n++; if (o.best.id === 'contra') win++; for (let q = 1; q <= 6; q++) { const h = D.hitBall(r, c, 'contra', aim, q * 7919 + s); codes.add(h.result.code); if (h.result.value > 0) over++; } assert.deepEqual(D.hitBall(r, c, 'contra', aim, 3).tr.pts, D.hitBall(r, c, 'contra', aim, 3).tr.pts, 'the replay is the same');
   }
+  // Without the random error, each permitted contact hits the glass, not the fence above it, also far from the glass.
+  for (const z of [6.5, 6.8, 7.2, 8, 9]) for (const x of [-4.4, 0, 3.87]) for (const y of [0.25, 0.75, 1.02, 1.3]) { const from = { x, y, z }, h = D.plainShot('contra', from, D.AIMS.contra[0]), e = P.simulate(from, h.v, h.spin, { maxFloor: 1 }).events; assert.ok(e[0].surf === 'glass' && e[1].type === 'floor' && e[1].z < -7, JSON.stringify(from)); }
   assert.ok(win / n > 0.8, `${win} of ${n}`); assert.ok(codes.size >= 4, [...codes].join()); assert.ok(over < n * 6 && over > n * 4.5, `${over} of ${n * 6} went over the net`);
 });
 test('the contrapared is never better than a normal hit that is possible', () => {
