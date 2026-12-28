@@ -4,6 +4,9 @@ This file has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ## [Unreleased]
 
+### Fixed
+- A new user can select the language on the first card of the tour. Before this change, the language button did not operate until the last steps.
+
 ## [1.0.1] - 2026-12-27
 
 ### Added

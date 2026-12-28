@@ -1,15 +1,15 @@
 /* The tour for a new user. It is not a film: the user plays one real rally, and a step ends when they do the action.
    The screen is dark except for what the step is about, and only the controls that the step names operate. The user can stop the tour at any time with a button or Esc.
-   app: { view(), S(), label(): the speed label shows, go(view), say(text), done() } comes from main.js. */
+   app: { view(), S(), label(): the speed label shows, go(view), lang(id): select a language, say(text), done() } comes from main.js. */
 (function (root) {
   'use strict';
   const over = S => S.st === 'review' || S.st === 'summary';
   /* on: the control with the ring. also: more controls that the step names. look: a part of the screen that stays bright but does not operate. dim: a part of it that is dark again.
      off: buttons in a bright control that do not operate, because they go back a step or to the next rally. keys: the shortcuts of the app that operate. These are selectors and a pattern for KeyboardEvent.code.
      at: when the step can show. rally: only for a rally with pauses or without them. skip: when it is not applicable. end: when the step is complete; without it, there is a "Next" button.
-     corner: the card stays at the edge of the court, so it covers neither the ball nor the decision. */
+     langs: the card has the language buttons. corner: the card stays at the edge of the court, so it covers neither the ball nor the decision. */
   const ACT = /^(Space|Enter)$/, STEPS = [
-    { id: 'hello', head: 'Добро пожаловать!', text: 'Сыграем вместе один мяч и посмотрим, как тут всё устроено. Это займёт около минуты.', next: 'Поехали' },
+    { id: 'hello', langs: true, head: 'Добро пожаловать!', text: 'Сыграем вместе один мяч и посмотрим, как тут всё устроено. Это займёт около минуты.', next: 'Поехали' },
     { id: 'level', on: '#home .level', view: 'home', head: 'Уровень', text: 'На лёгком видно, куда летит мяч, и он ждёт твоего решения. Дальше подсказок меньше, а мяч быстрее. Начни с лёгкого.' },
     { id: 'court', on: '#home .next .main', view: 'home', head: 'Упражнение', text: 'Каждый круг на корте это упражнение. Начнём с того, что предложено здесь: нажми «На корт».', end: a => a.view() === 'play' },
     { id: 'start', on: '#start [data-go]', also: '#start .field', keys: ACT, view: 'play', head: 'Подход', text: 'В подходе десять мячей, их можно настроить. Нажми синюю кнопку, и соперник введёт мяч в игру.', end: (a, S) => S.st !== 'ready' },
@@ -43,6 +43,9 @@
   /* A key passes if it is a shortcut of this step, if it presses a permitted button, or if the app does not use it (arrows, F5, Page Down). own: the button or field with the focus, if it is permitted. */
   const APP = /^(Space|Enter|NumpadEnter|Backspace|Key[A-Z]|(Digit|Numpad)[0-9])$/, passes = (q, code, own) => !APP.test(code) || !!(q.keys && q.keys.test(code)) || !!own && (own === 'field' || /^Space$|Enter$/.test(code));
 
+  // The first card has the languages, because the language menu does not operate until the last steps. A new user must be able to read the tour.
+  const langs = () => { const I = root.I18n; return `<div class="seg" role="group" aria-label="${$t('Язык')}">${Object.entries(I.LANGS).map(([k, n]) => `<button lang="${k}" data-lang="${k}" aria-pressed="${k === I.lang}">${n}</button>`).join('')}</div>`; };
+
   function Tour(app) {
     const doc = root.document, card = doc.getElementById('tour'), ring = doc.getElementById('tour-ring'), dark = doc.getElementById('tour-dark'), page = doc.documentElement; let i = -1, shown = '', timer = 0, now = null, lit = [], hole = null, until = 0;
     const lost = s => s.view && app.view() !== s.view;
@@ -52,7 +55,7 @@
       now = busy ? null : scene(s, away, late); card.hidden = busy || late; if (card.hidden) { ring.hidden = true; return light(); }
       if (force || key !== shown) {
         shown = key; const list = STEPS.filter(q => fits(q, S)), text = away ? $t(s.view === 'play' ? 'Тур продолжится на корте.' : 'Тур продолжится на карте навыков.') : $t(s.text), n = away ? `<button class="main" data-tour="back">${$t('Вернуться')}</button>` : s.end ? '' : `<button class="main" data-tour="next">${$t(s.next || 'Дальше')}</button>`;
-        card.innerHTML = `<p class="n">${$t('{n} из {m}', { n: list.indexOf(s) + 1, m: list.length })}</p><h2 id="tour-h">${$t(s.head)}</h2><p>${text}</p><div>${i === STEPS.length - 1 ? '' : `<button class="link" data-tour="skip">${$t('Пропустить тур')}</button>`}${n}</div>`; card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
+        card.innerHTML = `<p class="n">${$t('{n} из {m}', { n: list.indexOf(s) + 1, m: list.length })}</p><h2 id="tour-h">${$t(s.head)}</h2><p>${text}</p>${s.langs && !away ? langs() : ''}<div>${i === STEPS.length - 1 ? '' : `<button class="link" data-tour="skip">${$t('Пропустить тур')}</button>`}${n}</div>`; card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
         app.say(`${$t(s.head)}. ${text}`); const b = card.querySelector('.main'), a = doc.activeElement; if (b) b.focus({ preventScroll: true }); else if (a && a !== doc.body && !allows(now, a)) a.blur();      // in a step with an action the focus stays, because Space controls the rally
         const on = now.on && doc.querySelector(now.on)?.closest('#home *,#start *'), r = on && on.getBoundingClientRect(); if (r && r.width && (r.top < 0 || r.bottom > root.innerHeight)) on.scrollIntoView({ block: 'center' });      // the user cannot scroll a page that does not operate
         if (performance.now() > until) { until = performance.now() + 600; root.requestAnimationFrame(follow); }
@@ -85,7 +88,8 @@
     function start() { if (i >= 0) stop(true); i = 0; shown = ''; app.go('home'); timer = setInterval(tick, 120); root.addEventListener('resize', tick); draw(); }
     function stop(quiet) { if (i < 0) return; i = -1; clearInterval(timer); root.removeEventListener('resize', tick); card.hidden = ring.hidden = true; card.innerHTML = ''; now = null; shown = ''; light(); if (!quiet) app.done(); }
     function next() { if (i < 0) return; if (i >= STEPS.length - 1) return stop(); i++; draw(); }
-    card.addEventListener('click', e => { const b = e.target.closest('[data-tour]'); if (!b) return; e.stopPropagation(); b.blur(); const s = STEPS[i]; if (b.dataset.tour === 'next') next(); else if (b.dataset.tour === 'back') { app.go(s.view); draw(); } else stop(); });
+    card.addEventListener('click', e => { const l = e.target.closest('[data-lang]'); if (l) { e.stopPropagation(); app.lang(l.dataset.lang); return card.querySelector('.seg [aria-pressed=true]').focus(); }      // the new card has new buttons, so the focus goes back to the selected one
+      const b = e.target.closest('[data-tour]'); if (!b) return; e.stopPropagation(); b.blur(); const s = STEPS[i]; if (b.dataset.tour === 'next') next(); else if (b.dataset.tour === 'back') { app.go(s.view); draw(); } else stop(); });
     const menus = root.CSS && root.CSS.supports('selector(:popover-open)');      // the state itself: aria-expanded changes a moment after the menu opens
     // The CSS stops the mouse. This also stops a click from a screen reader or a script, and a drag on the court.
     const mine = el => card.contains(el) || allows(now, el), cut = e => { e.preventDefault(); e.stopImmediatePropagation(); };
