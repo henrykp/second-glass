@@ -149,6 +149,7 @@ The scripts in `tests/browser/` give more detail. Start the server first with `n
 | `labels.js back\|pano [folder]` | Positions of the numbers and the "me" marker |
 | `bench.js` | Calculation time and draw calls |
 | `flow.js`, `sheet.js` | Screenshots of all states |
+| `readme.js [folder] [pictures]` | The pictures of `README.md`, in `docs/images`. It needs a graphics card. Use it again after a visible change |
 
 ## Speed
 We measured these values in a browser without a graphics card.
