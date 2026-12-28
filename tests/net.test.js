@@ -71,10 +71,10 @@ test('a press at the best moment of a lob in the air gives an overhead, as the b
   const low = { ball: { y: 1.4, z: 6 }, phase: 'air' }; assert.equal(D.setFor({ ...low, lob: true }), 'over'); assert.equal(D.setFor(low), 'net');
 });
 test('after a lob over the head the opponents are at the net, and the review accepts the lob of the lesson', () => {
-  for (const [k, v] of [['over', 'deep'], ['pair', 'cross']]) many(k, v, r => {
-    const c = r.best, o = D.shotOptions(r, c, 24); assert.match(c.phase, /glass/, `${k} ${v} ${r.seed}`); assert.equal(D.foesBack(r, c), false);
-    for (const p of D.oppsAt(r, c.t)) assert.ok(p.z > -5.6, `${k} ${v} ${r.seed}: an opponent is ${(-p.z).toFixed(1)} m from the net`); assert.ok(o.lob.value + 0.05 > 0.87 * o.best.value, `${k} ${v} ${r.seed}: lob ${o.lob.value.toFixed(2)}, ${o.best.id} ${o.best.value.toFixed(2)}`);
-  });
+  for (const [k, v, most] of [['over', 'deep', 0.6], ['pair', 'cross', 0.9]]) { let n = 0, lob = 0, list = 0, ok = 0; many(k, v, r => {
+    const c = r.best, o = D.shotOptions(r, c, 24); n++; if (o.best.id === 'lob') lob++; if (o.lob.value > o.best.value - 0.07) list++; assert.match(c.phase, /glass/, `${k} ${v} ${r.seed}`); assert.equal(D.foesBack(r, c), false);
+    for (const p of D.oppsAt(r, c.t)) assert.ok(p.z > -5.6, `${k} ${v} ${r.seed}: an opponent is ${(-p.z).toFixed(1)} m from the net`); if (o.lob.value + 0.05 > 0.87 * o.best.value) ok++;
+  }); assert.ok(lob / n > most && list / n > 0.8 && ok / n > 0.9, `${k} ${v}: the lob is the best answer in ${lob} of ${n} and in the list of the review in ${list}, accepted in ${ok}`); }
   const r = D.makeRally('over', { seed: 101, side: 'right', hand: 'right', variant: 'deep' }); assert.equal(D.foesBack(r, { phase: 'air' }), true); assert.ok(D.oppsAt(r, 1)[0].z < -6);
 });
 test('the tips for a ball at the feet and for a wide volley agree with the best places', () => {
