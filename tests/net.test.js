@@ -31,7 +31,7 @@ test('three points: one is the best, the others are clearly worse, the order cha
   for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) for (const r of all(k, v, 3)) {
     const s = D.spots(r), val = p => { const b = D.fromStand(r, D.makePath(r.home, p, r.read)).best; return b ? D.worth(r, b) : 0; };
     assert.equal(s.length, 3, k + v); place.add(s.findIndex(p => p.good));
-    for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(s[i].x - s[j].x, s[i].z - s[j].z) >= 1.05);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(s[i].x - s[j].x, s[i].z - s[j].z) >= 1.195);
     if (r.pair) continue;
     const g = s.find(p => p.good); for (const p of s) if (p !== g) assert.ok(val(p) < val(g) * 0.8, `${k} ${v} ${val(p).toFixed(2)} against ${val(g).toFixed(2)}`);
   }
@@ -55,7 +55,13 @@ test('no answer of these two quiz questions is a good place behind the lesson', 
 test('a deep lob stays a ball for the glass, and a ball at the feet a ball after the bounce', () => {
   let n = 0, floor = 0; many('over', 'deep', r => assert.match(r.best.phase, /glass/)); many('net', 'feet', r => { n++; if (r.best.phase === 'floor') floor++; }); assert.ok(floor / n > 0.9, `${floor} of ${n}`);
 });
-test('a ball after the glass is worth less for the pair at the net, but not in defence', () => {
-  const at = { q: 1, player: { z: 3 } }, w = (r, phase) => D.worth(r, { ...at, phase }), net = { back: true, walls: ['back'] }, own = { back: false, walls: ['back'] };
-  assert.ok(w(net, 'glass1') < 0.8 * w(net, 'air')); assert.ok(w(own, 'glass1') > w(own, 'floor'));
+test('a ball after the glass is worth less only where the lesson keeps the net', () => {
+  const at = { q: 1, player: { z: 3 } }, w = (r, phase) => D.worth(r, { ...at, phase }), hold = { back: true, hold: true, walls: ['back'] }, net = { back: true, walls: ['back'] };
+  for (const ph of ['floor', 'glass1', 'glass2']) { assert.ok(w(hold, ph) < 0.6 * w(hold, 'air')); assert.equal(w(net, ph), w(net, 'air')); }
+});
+// The review says "comfortable" and "the correct moment" above 0.85 of (value / best value) ** 0.7.
+const praised = (r, f) => Object.keys(r.byPhase).some(ph => f(ph) && (r.byPhase[ph].score / r.best.score) ** 0.7 > 0.85);
+test('the review does not praise a hit that the lesson refuses', () => {
+  for (const [k, v] of [['over', 'mid'], ['net', 'first'], ['pair', 'cross']]) many(k, v, r => assert.ok(!praised(r, ph => ph !== 'air'), `${k} ${v} ${r.seed}`));
+  many('over', 'deep', r => assert.ok(!praised(r, ph => ph === 'air'), `over deep ${r.seed}`));
 });
