@@ -56,6 +56,11 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The contrapared has no target step.** The player hits immediately after the selection of the shot. The target controls do nothing, and the court shows no target. The score is for the decision, not for the result of the hit.
 - **We examined the values of the contrapared with 200 hits for each ball.** The review in the app uses 24 hits, and this number was too small to select the values. With 200 hits, the first values were not better than a lob. The current values are better than a lob in all 30 rallies of the sample. Approximately 1 of 8 hits is a fault, and the opponents smash approximately 1 of 4 hits.
 - **The own glass is permitted, but not the own fence.** [Padel Rules](https://padel-rules.pages.dev/techniques/contrapared) gives this rule and refers to rule 13 of the FIP. We could not open the text of the FIP. The page recommends an open racket, a short swing and controlled power. A different page recommends a low, soft hit. We follow the first page, because in our physics a soft hit does not reach the net. The speed and the error of the shot are estimates.
+- **The topspin smash appears only for an overhead less than 4.5 m from the net** (`near` in `SITUATIONS`). There it replaces the vibora. The other overheads keep their set, and all other balls keep their scores.
+- **Until the highest point of a lob, the buttons do not show the topspin smash.** Its name shows that the lob is short. The user must read the depth.
+- **The theory recommends the topspin smash straight ahead for a short lob.** In our physics, a hit across the court touches the side glass and goes to the opponents. The quiz accepts the flat smash also, because it is simpler.
+- **The theory gives no distance for the selection between a flat smash and a topspin smash.** [PadelBrowser](https://www.padelbrowser.com/blog/how-to-hit-a-smash-in-padel) recommends the flat smash for the shortest lobs. Other pages do not agree with each other. In our physics, the distance has no effect on the selection. A rule that the drill does not confirm is bad advice.
+- **The speed, the spin and the error of the topspin smash are estimates.** The sources say that it is slower and more difficult than a flat smash. We found no measurements.
 - **"Back glass" uses only rallies that agree with its advice** (`best`, `stand` and `ball` in `BACKS`). Without this rule, the review tip and the best position did not agree in some rallies.
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
@@ -233,7 +238,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A script closes the window.** In a sandbox without forms, `method=dialog` does not operate.
 
 ### Theory
-- **There are 13 topics and 62 questions.**
+- **There are 13 topics and 64 questions.**
 - **Position questions use new rallies.** Thus they are always different.
 - **Some questions have more than one correct answer.** The explanation gives the reason.
 - **An incorrect answer returns at the end of the quiz.** Two correct answers in sequence remove it from the error list.

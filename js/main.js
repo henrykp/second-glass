@@ -65,7 +65,7 @@
     const o = wish(variant), got = seed === undefined && ahead && ahead.k === named(o) ? ahead.b : build(seed, o), { r, long, pre } = got; if (got === (ahead && ahead.b)) ahead = null;
     S = { r, long, pre, mode: cfg.mode, st: 'ready', t: -pre.T - pre.lead, segs: [{ from: r.home, to: r.home, t0: -9, end: -9, at: () => ({ x: r.home.x, z: r.home.z, v: 0, dx: 0, dz: 0 }) }], stand: { ...r.home }, spots: got.spots, tracks: {}, spot: null, target: { x: -2.4 * r.sx, z: -8.3 }, slot: cfg.slot || 0, part: null, aiming: false, by: null, paSegs: [], phase: null, contact: null, our: null, sounded: -9, swings: [], hits: [] };
     fig.o1.hs = r.foes[0]; fig.o2.hs = r.foes[1];
-    S.first = r.tr.events[0].t; S.miss = r.tr.dur; prepare();
+    S.first = r.tr.events[0].t; S.top = 0; while (S.top < S.first && Physics.at(r.tr, S.top).vy > 0) S.top += 1 / 60; S.miss = r.tr.dur; prepare();
     cam.yaw = Math.PI; cam.pitch = -0.27; $('stage').dataset.side = cfg.side; cam.ox = cam.oy = 0; head.reset();
     panel();
   }
@@ -80,9 +80,11 @@
   /* Without pauses, the buttons must show the shot that a press gives. First: the best contact that is still ahead from this position,
      so the names do not change while the ball passes the player or rises off the glass. From 0.2 s before it: the contact of a press now. */
   function setLive() {
-    const r = S.r; if (S.st !== 'fly' || S.t < S.first) return Drills.setAhead(r, S.t >= S.first, S.t);
+    const r = S.r; if (S.st !== 'fly' || S.t < (r.lob ? S.top : S.first)) return Drills.setAhead(r, S.t >= S.first, S.t);
     let c = null;
     if (S.dueFor !== S.segs.length) { S.dueFor = S.segs.length; S.due = Drills.fromStand(r, livePath()); }
+    // A lob: until its highest point the user reads its depth, so the names do not tell that it is short.
+    if (S.t < S.first) { c = S.due.air; if (!c || c.t < S.t + 0.2) c = contactNow() || c; const k = c && Drills.setFor(c); return k === 'near' ? k : Drills.setAhead(r, false, S.t); }
     for (const ph of ['floor', 'glass1', 'glass2']) { const d = S.due[ph]; if (d && d.t > S.t && (!c || Drills.worth(r, d) > Drills.worth(r, c))) c = d; }
     if (!c || c.t < S.t + 0.2) c = contactNow() || c; return c ? Drills.setFor(c) : Drills.setAhead(r, true, S.t);
   }
@@ -116,7 +118,7 @@
   /* ---------- Players ---------- */
   const UPF = { x: 0, z: -1 }, DOWNF = { x: 0, z: 1 }, gone = { x: 0, y: 1, z: 0 };
   // The tilt of the racket face; a bajada goes from high to low.
-  const face = id => id === 'lob' ? { open: 0.9 } : id === 'bajada' ? { open: 0.04, cut: 0.45 } : id === 'contra' ? { open: 0.75 } : { open: 0.18 };
+  const face = id => id === 'lob' ? { open: 0.9 } : id === 'bajada' ? { open: 0.04, cut: 0.45 } : id === 'contra' ? { open: 0.75 } : id === 'topspin' ? { open: 0.18, cut: -1 } : { open: 0.18 };
   // A hit of our pair for the player model: a hit into the own glass turns the body around.
   const stroke = (c, id, target) => ({ aim: Drills.SHOTS[id].glass ? { x: 0, z: 1 } : dirTo(c.ball, target || S.target), fh: Drills.isForehand(id, c), shot: id, ...face(id) });
   // Swings of a player: the opponent's hit at the start, the partner's hit before it, our hit and the reply.
@@ -174,7 +176,7 @@
     // after a lob the pair goes to the net, otherwise it returns to base. After a contrapared it stays back, because a hard overhead can follow
     const go = (S.shot === 'lob' || S.r.back) && !Drills.SHOTS[S.shot].glass && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
     S.segs = S.segs.filter(s => s.t0 <= t); const p = meAt(t); if (S.by === 'me' || S.r.back && go) S.segs.push(Drills.makePath({ x: p.x, z: p.z }, { x: S.r.back ? Drills.clamp(p.x, -3.2, 3.2) : S.r.sx * 2.4, z }, t + 0.3, 0)); if (go) { const q = partnerAt(t); sendPartner({ x: S.r.back ? q.x : S.r.partner.x, z }, t + 0.3); }
-    S.think = S.by === 'me' && !S.illegal ? Drills.shotSteps(S.r, c, 24) : null; const res = S.our.result, land = S.our.tr.events[0]; S.end = t + (S.illegal ? 0.9 : h ? h.t + 0.55 : Math.min(2.6, (S.our.tr.events[1] || land || { t: 1 }).t + 0.35)); S.st = 'out';
+    S.think = S.by === 'me' && !S.illegal ? Drills.shotSteps(S.r, c, 24) : null; const res = S.our.result, land = S.our.tr.events[0], back = h ? null : Drills.comesBack(S.our.tr); S.end = t + (S.illegal ? 0.9 : h ? h.t + 0.55 : back ? Math.min(3.4, back.t + 0.3) : Math.min(2.6, (S.our.tr.events[1] || land || { t: 1 }).t + 0.35)); S.st = 'out';
     S.dist = res; panel();
   }
   // The result of the hit is known slightly before the contact: the sound is queued in advance and is not late. The hit itself uses the same answer.
@@ -319,10 +321,10 @@
     if (k) {
       const SHOT = mine() ? S.shot : k.ghost ? 'low' : shotAt(k), sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), turn = !k.ghost && !!Drills.SHOTS[SHOT].glass, s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, sc = turn ? Math.sign(ball.clone().sub(c.position).dot(R)) || 1 : s, aim = turn ? V(0, 0, 1) : V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
       // cut: the hand goes from above the ball to below it, as the theory says about the bajada
-      const cut = SHOT === 'bajada', high = ball.y - c.position.y, up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : turn ? 0.75 : SHOT === 'smash' ? -0.35 : SHOT === 'bajada' ? -0.1 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
-      const back = up ? { hand: at(hs * 0.42, 0.02, 0.4), dir: d(hs * 0.25, 0.8, -0.5), normal: nrm } : { hand: at(sc * 0.5, cut ? high + 0.12 : -0.24, 0.42), dir: d(sc * 0.5, 0.75, -0.25), normal: nrm }, hit = { hand: ball.clone().addScaledVector(dir, -0.32), dir, normal: nrm }, fol = { hand: at(-sc * 0.12, SHOT === 'lob' || turn ? 0.12 : up ? -0.3 : cut ? -0.42 : -0.12, 0.72), dir: d(-sc * 0.45, 0.75, 0.3), normal: nrm };
+      const cut = SHOT === 'bajada', kick = SHOT === 'topspin', high = ball.y - c.position.y, up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : turn ? 0.75 : SHOT === 'smash' ? -0.35 : kick ? 0.05 : SHOT === 'bajada' ? -0.1 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
+      const back = up ? { hand: at(hs * 0.42, 0.02, 0.4), dir: d(hs * 0.25, 0.8, -0.5), normal: nrm } : { hand: at(sc * 0.5, cut ? high + 0.12 : -0.24, 0.42), dir: d(sc * 0.5, 0.75, -0.25), normal: nrm }, hit = { hand: ball.clone().addScaledVector(dir, -0.32), dir, normal: nrm }, fol = { hand: at(-sc * 0.12, SHOT === 'lob' || turn ? 0.12 : up ? kick ? -0.12 : -0.3 : cut ? -0.42 : -0.12, 0.72), dir: d(-sc * 0.45, 0.75, 0.3), normal: nrm };
       // the racket moves in an arc: back, down behind the ball, through the contact point and on towards the target
-      const K = (u, p) => ({ u, ...p }), far = aim.clone().multiplyScalar(up ? 0.22 : 0.26), drop = up ? { hand: at(hs * 0.4, 0.16, 0.36), dir: d(hs * 0.2, -0.2, -0.9), normal: nrm } : { hand: at(sc * 0.56, cut ? high + 0.04 : Math.min(-0.3, high - 0.12), 0.4), dir: d(sc * 0.75, cut ? 0.45 : 0.05, -0.4), normal: nrm }, ext = { hand: hit.hand.clone().add(far).add(V(0, up ? -0.12 : cut ? -0.14 : 0.08, 0)), dir: dir.clone().add(d(0, 0, 0.7)), normal: nrm };
+      const K = (u, p) => ({ u, ...p }), far = aim.clone().multiplyScalar(up ? 0.22 : 0.26), drop = up ? { hand: at(hs * 0.4, kick ? 0 : 0.16, 0.36), dir: d(hs * 0.2, -0.2, -0.9), normal: nrm } : { hand: at(sc * 0.56, cut ? high + 0.04 : Math.min(-0.3, high - 0.12), 0.4), dir: d(sc * 0.75, cut ? 0.45 : 0.05, -0.4), normal: nrm }, ext = { hand: hit.hand.clone().add(far).add(V(0, up ? kick ? 0.1 : -0.12 : cut ? -0.14 : 0.08, 0)), dir: dir.clone().add(d(0, 0, 0.7)), normal: nrm };
       const keys = [K(-0.62, ready), K(-0.34, back), K(-0.15, drop), K(0, hit), K(0.09, ext), K(0.27, fol), K(0.8, ready)]; keys.twist = FPT[up ? 2 : sc === hs ? 0 : 1].map(a => a * hs); ps = swingAt(keys, u);
       const to = ball.clone().sub(c.position); fr = Head.free(u, up ? 'over' : sc === hs ? 'fh' : 'bh', -hs, { r: to.dot(R), u: to.dot(U), f: to.dot(F) });
     }
@@ -443,7 +445,7 @@
   const pathBar = n => `<ol class="path" aria-label="${$t('Шаги решения')}">${[$t('Место'), $t('Момент'), $t('Удар'), $t('Цель')].map((x, i) => `<li${i === n ? ' aria-current="step"' : i < n ? ' class="done"' : ''}>${i === 0 && n === 1 ? `<button data-back title="Backspace">${$t('Место: {n}', { n: S.spot + 1 })}</button>` : i === 2 && n === 3 ? `<button data-back title="Backspace">${$t('Удар: {x}', { x: $t(Drills.SHOTS[shotNow()].name).toLowerCase() })}</button>` : x}</li>`).join('')}</ol>`;
   const spotBtns = () => '<div class="pick">' + S.spots.map((p, i) => `<button data-spot="${i}" aria-pressed="${S.spot === i}"><span class="disc">${i + 1}</span>${I.arrow(p.x - S.r.home.x, p.z - S.r.home.z)}<span>${Coach.steps(S.r.home, p).replace(', ', ',<br>')}</span></button>`).join('') + '</div>';
   const phaseBtns = () => `<div class="pick tall">${PHASE_BTN.concat(S.r.pair ? [['pa', 'Берёт партнёр']] : []).map(([p, a], i) => `<button data-phase="${p}">${I.phase[p]}<span class="t"><span class="disc">${i + 1}</span>${$t(a)}</span></button>`).join('')}</div>`;
-  const shotName = id => $t(Drills.SHOTS[id].name).replace(/(контра|contra)(?=паред|pared)/i, '$1&shy;');      // a long name may continue on a second line
+  const shotName = id => $t(Drills.SHOTS[id].name).replace(/(контра(?=паред)|contra(?=pared)|топ(?=спин))/i, '$1&shy;');      // a long name may continue on a second line
   const shotBtns = live => `<div class="pick${live ? '' : ' tall three'}">` + Drills.SETS[S.setShown = setNow()].map((id, i) => `<button data-shot="${i}" aria-pressed="${S.slot === i}">${live ? `<kbd>${'QWE'[i]}</kbd><span>${shotName(id)}</span>` : `${I.shot[id]}<span class="t"><span class="disc">${i + 1}</span><span>${shotName(id)}</span></span>`}</button>`).join('') + '</div>';
 
   // A small court with the net at the bottom, as the user sees it. live: letters only, because there is no time to read.

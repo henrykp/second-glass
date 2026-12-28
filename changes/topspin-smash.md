@@ -1,0 +1,2 @@
+- A new shot: the topspin smash. For a short lob near the net, it replaces the vibora. The ball bounces high and flies off the glass back to the net.
+- The topic about overheads explains the topspin smash and has two more questions.

@@ -171,6 +171,24 @@ const err = [], steps = [];
     });
     assert.ok(r.some(x => /^contra,1/.test(x[2])), JSON.stringify(r)); for (const [v, plan, hit] of r) assert.equal(plan, hit, v); return r.map(x => x[2]).join('; ');
   });
+  await step('offers the topspin smash after the highest point of a short lob, strikes the shot of the button, and shows its return', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, out = [], names = () => [...document.querySelectorAll('[data-shot] span')].map(e => e.textContent).join(', '), run = f => { for (let i = 0; i < 4000 && !f(); i++) A.step(1 / 60); }; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'over';
+      for (const seed of [97, 194, 291, 388]) {
+        const o = {}; A.cfg.mode = 'slow'; A.setShot(2); A.newRally(seed, 'short'); A.start(); run(() => A.S.st === 'fly' && A.S.t >= A.S.r.read); A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.step(1 / 60); o.first = names(); const best = A.S.r.best;
+        run(() => A.S.t >= best.t - 0.12); o.last = names(); A.swing(); o.shot = Drills.shotsFor(A.S.plan)[2]; run(() => A.S.st === 'review'); o.done = A.S.shot; out.push(o);
+      }
+      // an untouched flat smash that comes back over the net: we look for such a hit, because the opponents reach most balls
+      const hit = Drills.hitBall, home = { n: 0 }, was = [A.cfg.side, A.cfg.hand]; A.cfg.mode = 'slow'; A.cfg.side = 'left'; A.cfg.hand = 'left'; A.setShot(1); A.newRally(485, 'short'); A.start(); run(() => A.S.st === 'fly' && A.S.t >= A.S.r.read); A.chooseSpot(A.S.spots.findIndex(s => s.good)); const at = A.S.r.best.t;
+      run(() => A.S.t >= at - 0.12); Drills.hitBall = (r, c, id) => { for (const t of Drills.AIMS[id]) for (let k = 0; k < 60; k++) { const x = hit(r, c, id, t, k); if (x.result.code === 'winner' && Drills.comesBack(x.tr)) { home.n++; home.t = Drills.comesBack(x.tr).t; return x; } } return hit(r, c, id, Drills.AIMS[id][0], 1); };
+      A.S.early = null; A.swing(); run(() => A.S.our); Drills.hitBall = hit; home.shot = A.S.shot; home.wait = A.S.end - A.S.contact.t; run(() => A.S.st === 'review'); home.text = JSON.stringify(A.S.rev); [A.cfg.side, A.cfg.hand] = was;
+      A.cfg.mode = 'pause'; A.setShot(2); A.newRally(97, 'short'); A.start(); run(() => A.S.st === 'freezeA'); A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.choosePhase('air'); run(() => A.S.st === 'freezeB'); const pause = [...document.querySelectorAll('[data-shot] .t')].map(e => e.textContent).join(', '); A.confirmShot(); run(() => A.S.st === 'review'); const row = [A.S.shot, A.S.rev.rows.every(x => x.v > 0.8)];
+      W.render = render; A.setShot(0); return { out, pause, row, home };
+    });
+    for (const o of r.out) { assert.equal(o.first, 'Bandeja, Vibora, Smash'); assert.equal(o.last, 'Bandeja, Smash, Topspin smash'); assert.equal(o.shot, 'topspin'); assert.equal(o.done, 'topspin'); }
+    assert.ok(r.home.n && r.home.shot === 'smash' && r.home.wait > r.home.t, JSON.stringify(r.home)); assert.match(r.home.text, /flew back over the net/);
+    assert.match(r.pause, /Topspin smash/); assert.deepEqual(r.row, ['topspin', true]); return `the return lands after ${r.home.t.toFixed(1)} s`;
+  });
   await step('without pauses strikes the shot that the button shows off the glass', async () => {
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, bad = [], seen = {}; let n = 0; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'slow'; A.setShot(2);
@@ -415,7 +433,7 @@ const err = [], steps = [];
       }
       return { lang: I18n.lang, missing: [...I18n.missing], topics: Topics.TOPICS.length, n };
     });
-    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 13 && r.n >= 62, JSON.stringify(r)); return `${r.n} answers`;
+    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 13 && r.n >= 64, JSON.stringify(r)); return `${r.n} answers`;
   });
   // This step is always the last one in its part, and it closes the first page. Two courts in one browser share the software renderer, and a slow computer then does not start the second court in time.
   // It does not wait for the load event: the app can start to build the court before that event, and the event then comes late.
