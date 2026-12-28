@@ -59,6 +59,21 @@ test('the own glass is allowed, but not the own fence and not the own floor', ()
   assert.equal(code(['back', 'glass', 10], ['floor', 'floor', -7]), 'winner'); assert.equal(code(['back', 'mesh', 10], ['floor', 'floor', -7]), 'fence'); assert.equal(code(['back', 'glass', 10], ['floor', 'floor', 4]), 'own');
   assert.equal(code(['back', 'glass', -10], ['floor', 'floor', -7]), 'long'); assert.equal(code(['net', 'net', 0], ['floor', 'floor', 1]), 'net');
 });
+test('the topspin smash is the best answer to a short lob, straight ahead, and without an opponent it comes back over the net', () => {
+  let n = 0, win = 0, straight = 0, cross = 0, home = 0; for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 5; s++) {
+    const r = D.makeRally('over', { seed: s * 173, side, hand, variant: 'short' }), c = r.best; if (D.setFor(c) !== 'near') continue; const o = D.shotOptions(r, c, 24), at = x => D.expected(r, c, 'topspin', { x: x * r.sx, z: -5 }, 24).value; n++;
+    if (o.best.id === 'topspin') win++; if (at(2) >= 0.87 * o.topspin.value) straight++; if (at(-3.8) >= o.topspin.value - 0.07) cross++;
+    assert.ok(o.topspin.target.x * r.sx >= 0, 'the review does not recommend the diagonal, because the theory calls it an error');
+    const aim = { x: 2 * r.sx, z: -5 }, h = D.plainShot('topspin', c.ball, aim); if (D.comesBack(P.simulate(c.ball, h.v, h.spin, { maxFloor: 3 }))) home++; assert.ok(h.speed < D.plainShot('smash', c.ball, aim).speed, 'slower than a flat smash');
+  }
+  assert.ok(n >= 18 && win / n > 0.7, `best in ${win} of ${n}`); assert.ok(straight / n > 0.85, `straight ahead ${straight} of ${n}, the limit of the review`); assert.ok(cross / n < 0.2, `crosscourt ${cross}`); assert.ok(home / n > 0.7, `back over the net ${home} of ${n}`);
+});
+test('the smash and the bandeja keep their position when a lob is short, so an early selection stays correct', () => {
+  for (const id of ['bandeja', 'smash']) assert.equal(D.SETS.near.indexOf(id), D.SETS.over.indexOf(id), id);
+});
+test('an overhead far from the net does not offer the topspin smash', () => {
+  for (const v of ['mid', 'deep']) for (let s = 1; s <= 4; s++) { const r = rally('over', v, s * 97), c = r.byPhase.air; if (c && c.ball.z >= D.NEAR) assert.ok(!D.shotsFor(c).includes('topspin') && D.shotsFor(c).includes('vibora')); }
+});
 test('own rules of a shot replace only their part of the contact, and only for this shot', () => {
   const r = rally('double', 'sideBack'), c = r.best, L = D.SHOTS.low, own = L.fit, value = id => D.expected(r, c, id, D.AIMS.low[0], 40).value, was = [D.qualityFor('low', c), value('low'), value('lob')];
   assert.equal(was[0], c.q);
@@ -75,7 +90,7 @@ const ADVICE = {
   'back close': ['low', 0.95], 'back high': ['bajada', 0.63], 'back fast': ['contra', 0.35],
   'serve wall': ['lob', 0.59], 'serve body': ['lob', 0.58], 'serve centre': ['lob', 0.6], 'serve weak': ['low', 0.71],
   'double sideBack': ['lob', 0.65], 'double backSide': ['lob', 0.62], 'double sideOnly': ['lob', 0.66], 'net body': ['deep', 0.67],
-  'net feet': ['low', 0.75], 'net wide': ['deep', 0.77], 'net first': ['deep', 0.71], 'over short': ['smash', 0.61],
+  'net feet': ['low', 0.75], 'net wide': ['deep', 0.77], 'net first': ['deep', 0.71], 'over short': ['topspin', 0.85],
   'over mid': ['bandeja', 0.59], 'over deep': ['low', 0.73], 'pair centre': ['deep', 0.71], 'pair pulled': ['deep', 0.67],
   'pair lobPa': ['low', 0.73], 'pair cross': ['bandeja', 0.59], 'pair mine': ['deep', 0.69],
 };

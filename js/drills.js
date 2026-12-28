@@ -131,6 +131,7 @@
 
   /* ---------- Shots of the player ---------- */
   /* aim: the usual target of a player on the right, until the user selects a different one.
+     straight: the review does not recommend a target across the court.
      glass: the hit goes into the own back glass and has no aim; the player turns around.
      fit: own rules of a shot for the contact, { part: contact => 0…1 }. They replace the same parts of contactQuality; without fit the shot uses the general ones. */
   const GROUND = { height: c => groundFit(c.ball.y), front: c => frontFit(frontOf(c)) };    // the best height of a bajada does not help the other shots after a bounce
@@ -146,11 +147,13 @@
     bandeja: { name: 'Бандеха', aim: [-2.4, -7.8], clear: 0.25, max: 17, spin: -16, err: 0.75 },
     vibora:  { name: 'Вибора', aim: [-3.6, -7.4], clear: 0.2, max: 22, spin: -10, side: 28, err: 1.1, base: 1.1 },
     smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
+    topspin: { name: 'Топспин-смэш', aim: [2, -5], clear: 0.15, max: 25, spin: 38, err: 1.8, base: 2.4, straight: true },
   };
-  // In each set from left to right: safe, medium, risky.
-  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'] };
+  // In each set from left to right: safe, medium, risky. A shot that is in two sets of the same rally keeps its position, because the user selects a position.
+  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], near: ['bandeja', 'topspin', 'smash'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'] };
+  const NEAR = 4.5;                // an overhead nearer to the net than this can finish the rally
   // The situation selects the set: the first one that agrees with the contact.
-  const SITUATIONS = [['late', c => c.phase !== 'air' && c.ball.y <= HIGH.from && c.ball.z >= LATE.z && !!c.player && frontOf(c) < LATE.front], ['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['ground', () => true]];
+  const SITUATIONS = [['late', c => c.phase !== 'air' && c.ball.y <= HIGH.from && c.ball.z >= LATE.z && !!c.player && frontOf(c) < LATE.front], ['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['near', c => c.ball.y > OVER && c.ball.z < NEAR], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['ground', () => true]];
   const setFor = c => SITUATIONS.find(s => s[1](c))[0], shotsFor = c => SETS[setFor(c)];
   // Until this moment the ball is, or will be, at the height of a bajada off the glass; −1: it does not rise so high.
   function highUntil(ral) {
@@ -222,6 +225,8 @@
     if (!pick) return { code: 'winner', value: 1, land: first };
     return { code: pick.code, value: pick.value, hit: pick, land: first };
   }
+  // The ball bounced on the other half and flew back over the net without a touch of the opponents: the bounce on our half.
+  function comesBack(tr) { const f = tr.events.filter(e => e.type === 'floor'); return f[0] && f[0].z < 0 && f[1] && f[1].z > 0 && !tr.events.some(e => e.type === 'net' && e.t > f[0].t) ? f[1] : null; }
   function rate(b, air, slack, glass) {
     const far = -b.z, tight = slack < 0.25 ? 0.1 : 0;
     if (air) {
@@ -484,6 +489,7 @@
     vibora: [-4, -2, 0, 2, 4].map(x => ({ x, z: -7.4 })),
     contra: [{ x: 0, z: -8.6 }],
     smash: [-3.8, 0, 3.8].flatMap(x => [{ x, z: -5 }, { x, z: -7 }]),
+    topspin: [-2, 0, 2].flatMap(x => [{ x, z: -5 }, { x, z: -7.2 }]),
   };
   /* The six parts of the opponents' half that a user can select: deep left, middle, right, then the same near the net.
      The service line divides them. The point in a part comes from the targets that the review compares.
@@ -500,7 +506,7 @@
   function* shotSteps(ral, contact, n) {
     n = n || 24; const m = contact.opts = contact.opts || {}; if (m[n]) { yield m[n]; return; }
     const res = {}, ids = shotsFor(contact);
-    for (const id of ids) { const a = []; for (const t of AIMS[id]) { a.push(expected(ral, contact, id, t, n)); yield null; } res[id] = a.sort((x, y) => y.value - x.value)[0]; }
+    for (const id of ids) { const a = []; for (const t of AIMS[id]) { if (SHOTS[id].straight && t.x * ral.sx < 0) continue; a.push(expected(ral, contact, id, t, n)); yield null; } res[id] = a.sort((x, y) => y.value - x.value)[0]; }
     res.best = ids.map(k => res[k]).sort((a, b) => b.value - a.value)[0];
     res.ids = ids; yield m[n] = res;
   }
@@ -510,7 +516,7 @@
     return { tr, result: judge(tr, opps, ral.back), opps, id, target };
   }
 
-  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, OVER, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
+  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, comesBack, OVER, NEAR, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
   root.Drills = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
