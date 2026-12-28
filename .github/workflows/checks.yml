@@ -39,36 +39,73 @@ jobs:
     name: Site files
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: npm run site
+      # The image of the WebKit jobs must have the same version as the npm package.
+      - id: playwright
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: site, path: _site, if-no-files-found: error, retention-days: 7 }
 
-  browser:
-    name: Browser (${{ matrix.browser }})
+  # Most of the time is the calculation of the 3D picture without a graphics card. One browser uses only approximately two processors.
+  # Thus each computer operates two browsers, and the steps are divided between four computers.
+  chromium:
+    name: Browser (chromium, ${{ matrix.part }})
     needs: site
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        part: [1/4, 2/4, 3/4, 4/4, text]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # Without --with-deps: the computer has the libraries of Chromium, and the package server of Ubuntu is sometimes very slow.
+      - run: npx playwright install --only-shell chromium
+        timeout-minutes: 3
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: site, path: _site }
       - name: Full app
-        run: npm run test:smoke -- ${{ matrix.browser }}
-        env: { SITE: _site }
+        if: matrix.part != 'text'
+        run: npm run test:smoke -- chromium
+        env: { SITE: _site, PART: "${{ matrix.part }}", JOBS: 2 }
       - name: Text on all screens
-        if: matrix.browser == 'chromium'
+        if: matrix.part == 'text'
         run: |
           python3 -m http.server 8123 --bind 127.0.0.1 --directory _site > /dev/null 2>&1 &
-          for lang in en es ru; do node tests/browser/lang.js "$lang"; done
+          pids=()
+          for lang in en es ru; do node tests/browser/lang.js "$lang" & pids+=($!); done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+
+  # WebKit must have many packages of Ubuntu, and the package server is sometimes very slow. The image of Playwright contains them and the browser.
+  webkit:
+    name: Browser (webkit, ${{ matrix.part }})
+    needs: site
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.site.outputs.playwright }}-resolute
+      options: --ipc=host --init
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: site, path: _site }
+      - name: Full app
+        run: npm run test:smoke -- webkit
+        env: { SITE: _site, PART: "${{ matrix.part }}", JOBS: 2 }
