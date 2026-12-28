@@ -68,6 +68,9 @@ test('the topspin smash is the best answer to a short lob, straight ahead, and w
   }
   assert.ok(n >= 18 && win / n > 0.7, `best in ${win} of ${n}`); assert.ok(straight / n > 0.85, `straight ahead ${straight} of ${n}, the limit of the review`); assert.ok(cross / n < 0.2, `crosscourt ${cross}`); assert.ok(home / n > 0.7, `back over the net ${home} of ${n}`);
 });
+test('the smash and the bandeja keep their position when a lob is short, so an early selection stays correct', () => {
+  for (const id of ['bandeja', 'smash']) assert.equal(D.SETS.near.indexOf(id), D.SETS.over.indexOf(id), id);
+});
 test('an overhead far from the net does not offer the topspin smash', () => {
   for (const v of ['mid', 'deep']) for (let s = 1; s <= 4; s++) { const r = rally('over', v, s * 97), c = r.byPhase.air; if (c && c.ball.z >= D.NEAR) assert.ok(!D.shotsFor(c).includes('topspin') && D.shotsFor(c).includes('vibora')); }
 });
@@ -75,9 +78,17 @@ test('the chiquita is the best answer to a comfortable ball away from the glass,
   let n = 0, win = 0, aim = 0; for (const [k, v] of [['back', 'close'], ['serve', 'weak'], ['double', 'backSide']]) for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 4; s++) {
     const r = D.makeRally(k, { seed: s * 131, side, hand, variant: v }), c = r.best; if (D.setFor(c) !== 'step') continue; const o = D.shotOptions(r, c, 24); n++; if (o.best.id === 'chiquita') win++;
     if ([-2 * r.sx, 0].some(x => D.expected(r, c, 'chiquita', { x, z: -3 }, 24).value + 0.05 >= 0.87 * o.best.value)) aim++;
+    assert.ok(o.chiquita.target.x * r.sx <= 0, 'the review does not recommend the line, because the theory does not');
     const t = { x: -2 * r.sx, z: -3 }; assert.ok(D.plainShot('chiquita', c.ball, t).speed < 14.01 && D.plainShot('chiquita', c.ball, t).speed < D.plainShot('drive', c.ball, { x: t.x, z: -7 }).speed, 'slow');
   }
   assert.ok(n >= 40 && win / n > 0.85, `best in ${win} of ${n}`); assert.ok(aim / n > 0.9, `target ${aim} of ${n}`);
+});
+test('a high ball that dropped to the waist: a lob or a chiquita, as the review tip says', () => {
+  let n = 0, ok = 0; for (const side of ['right', 'left']) for (let s = 1; s <= 6; s++) {
+    const r = D.makeRally('back', { seed: s * 97, side, hand: 'left', variant: 'high' }), [a, b] = r.phases.glass1, p = {}; let t = a; while (t < b && (P.at(r.tr, t, p).y > 1.1 || p.vy > 0)) t += 0.01; if (t >= b) continue;
+    const c = D.bestContact(r.tr, t, Math.min(b, t + 0.05), D.makePath(r.home, { x: p.x - 0.6 * r.handSide, z: p.z + 0.3 }, r.read), r.handSide); if (!c) continue; c.phase = 'glass1'; assert.equal(D.setFor(c), 'step'); n++; const o = D.shotOptions(r, c, 24); if (o.best.id !== 'drive') ok++;
+  }
+  assert.ok(n >= 6 && ok / n > 0.75, `${ok} of ${n}`);
 });
 test('there is no chiquita from deep, and none if the opponents are at their glass', () => {
   for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) for (let s = 1; s <= 3; s++) { const r = rally(k, v, s * 97); for (const c of Object.values(r.byPhase)) if (r.back || c.ball.z >= D.STEP || c.phase === 'air') assert.ok(!D.shotsFor(c).includes('chiquita'), k + v); assert.equal(!!r.best && r.best.foesUp, !!r.best && !r.back, k + v); }
@@ -86,7 +97,7 @@ test('a low ball at the feet is worth more only if the pair can walk to the net 
   // The ball falls to 0.5 m in front of an opponent at 3 m from the net, after t seconds.
   const at = (t, z, y = 0.5) => { const n = 60, dt = t / (n - 1), pts = new Float64Array(n * 6); for (let i = 0; i < n; i++) pts.set([0, i === n - 1 ? y : 3, -2.6, 0, 0, 0], i * 6); return D.judge({ events: [{ type: 'floor', surf: 'floor', z: -3, x: 0, y: 0, t: t + 0.2 }], dur: t + 0.02, n, dt, pts }, [{ x: 0, z: -3 }], false, z); };
   const near = at(1, 6), deep = at(1, 9), fast = at(0.5, 6); assert.deepEqual([near.code, deep.code, fast.code], ['lowVolley', 'lowVolley', 'lowVolley']);
-  assert.ok(near.value > deep.value + 0.1, `${near.value} ${deep.value}`); assert.ok(near.value > fast.value + 0.1); assert.equal(at(1, 9).value, at(1, undefined).value, 'a deep hit has the usual score');
+  assert.ok(near.value > deep.value + 0.1, `${near.value} ${deep.value}`); assert.ok(near.value > fast.value + 0.1); assert.equal(at(1, 2.7).value, near.value, 'a pair that is at the net already does not lose the value'); assert.equal(at(1, 9).value, at(1, undefined).value, 'a deep hit has the usual score');
 });
 test('own rules of a shot replace only their part of the contact, and only for this shot', () => {
   const r = rally('double', 'sideBack'), c = r.best, L = D.SHOTS.low, own = L.fit, value = id => D.expected(r, c, id, D.AIMS.low[0], 40).value, was = [D.qualityFor('low', c), value('low'), value('lob')];
@@ -103,7 +114,7 @@ const ADVICE = {
   'back glass': ['lob', 0.63],
   'back close': ['chiquita', 0.86], 'back high': ['bajada', 0.63], 'back fast': ['contra', 0.35],
   'serve wall': ['lob', 0.59], 'serve body': ['lob', 0.58], 'serve centre': ['lob', 0.6], 'serve weak': ['chiquita', 0.86],
-  'double sideBack': ['lob', 0.65], 'double backSide': ['chiquita', 0.73], 'double sideOnly': ['lob', 0.66], 'net body': ['deep', 0.67],
+  'double sideBack': ['lob', 0.65], 'double backSide': ['lob', 0.62], 'double sideOnly': ['lob', 0.66], 'net body': ['deep', 0.67],
   'net feet': ['low', 0.75], 'net wide': ['deep', 0.77], 'net first': ['deep', 0.71], 'over short': ['topspin', 0.85],
   'over mid': ['bandeja', 0.59], 'over deep': ['low', 0.73], 'pair centre': ['deep', 0.71], 'pair pulled': ['deep', 0.67],
   'pair lobPa': ['low', 0.73], 'pair cross': ['bandeja', 0.59], 'pair mine': ['deep', 0.69],

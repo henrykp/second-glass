@@ -131,14 +131,14 @@
 
   /* ---------- Shots of the player ---------- */
   /* aim: the usual target of a player on the right, until the user selects a different one.
-     straight: the review does not recommend a target across the court.
+     dir: the only direction that the review recommends, together with the middle. 1: straight ahead, −1: across the court.
      glass: the hit goes into the own back glass and has no aim; the player turns around.
      fit: own rules of a shot for the contact, { part: contact => 0…1 }. They replace the same parts of contactQuality; without fit the shot uses the general ones. */
   const GROUND = { height: c => groundFit(c.ball.y), front: c => frontFit(frontOf(c)) };    // the best height of a bajada does not help the other shots after a bounce
   const SHOTS = {
     lob:     { name: 'Свеча', aim: [-2.4, -8.3], T: 2.15, spin: -4, err: 1, fit: GROUND },
     low:     { name: 'Низкий мяч', aim: [-2.4, -4.6], clear: 0.2, max: 17, spin: -14, err: 0.8, fit: GROUND },
-    chiquita: { name: 'Чикита', aim: [-2, -3], clear: 0.2, max: 14, spin: -10, err: 0.6, fit: GROUND },
+    chiquita: { name: 'Чикита', aim: [-2, -3], clear: 0.2, max: 14, spin: -10, err: 0.6, dir: -1, fit: GROUND },
     drive:   { name: 'Драйв', aim: [-2, -7], clear: 0.25, max: 24, spin: 6, err: 1.4, fit: GROUND },
     bajada:  { name: 'Бахада', aim: [-2, -4.6], clear: 0.15, max: 20, spin: -8, err: 1, fit: { height: c => highFit(c.ball.y), front: c => frontFit(frontOf(c)), hand: c => c.fh ? 1 : 0.8 } },
     contra:  { name: 'Контрапаред', aim: [0, -8.6], glass: true, T: 1.95, spin: 0, err: 1.4, fit: { height: c => bell(c.ball.y, 0.75, 0.4), front: c => lateFit(frontOf(c)) } },
@@ -148,10 +148,10 @@
     bandeja: { name: 'Бандеха', aim: [-2.4, -7.8], clear: 0.25, max: 17, spin: -16, err: 0.75 },
     vibora:  { name: 'Вибора', aim: [-3.6, -7.4], clear: 0.2, max: 22, spin: -10, side: 28, err: 1.1, base: 1.1 },
     smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
-    topspin: { name: 'Топспин-смэш', aim: [2, -5], clear: 0.15, max: 25, spin: 38, err: 1.8, base: 2.4, straight: true },
+    topspin: { name: 'Топспин-смэш', aim: [2, -5], clear: 0.15, max: 25, spin: 38, err: 1.8, base: 2.4, dir: 1 },
   };
-  // In each set from left to right: safe, medium, risky.
-  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], near: ['bandeja', 'smash', 'topspin'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'], step: ['lob', 'chiquita', 'drive'] };
+  // In each set from left to right: safe, medium, risky. A shot that is in two sets of the same rally keeps its position, because the user selects a position.
+  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], near: ['bandeja', 'topspin', 'smash'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'], step: ['lob', 'chiquita', 'drive'] };
   const NEAR = 4.5;                // an overhead nearer to the net than this can finish the rally
   const STEP = 7.4;                // from here the pair can reach the net behind a slow ball, if the opponents are there
   // The situation selects the set: the first one that agrees with the contact.
@@ -223,7 +223,7 @@
       for (let i = 0; i < opps.length; i++) {
         const ox = b.x - opps[i].x, oz = b.z - opps[i].z, need = Math.sqrt(ox * ox + oz * oz) - OPP.reach, slack = (b.z < opps[i].z - 0.4 ? OPP.back : OPP.v) * (t - OPP.react) - need;
         if (slack < 0) continue;
-        const r = back ? rateBack(b, t < first.t, slack) : rate(b, t < first.t, slack, wall && t > wall.t, z < STEP ? clamp((WALK * t / (z - 3) - 0.6) / 0.3, 0, 1) : 0);
+        const r = back ? rateBack(b, t < first.t, slack) : rate(b, t < first.t, slack, wall && t > wall.t, z < STEP ? clamp((WALK * t / Math.max(0.01, z - 3) - 0.6) / 0.3, 0, 1) : 0);
         if (!pick || r.value < pick.value) pick = { ...r, i, t, x: b.x, y: b.y, z: b.z };
       }
     }
@@ -486,7 +486,7 @@
   const AIMS = {
     lob: [-4, -2, 0, 2, 4].map(x => ({ x, z: -8.4 })),
     low: [-4, -2.4, 0, 2.4, 4].flatMap(x => [{ x, z: -3.6 }, { x, z: -5.2 }]),
-    chiquita: [-2, 0, 2].flatMap(x => [{ x, z: -3 }, { x, z: -3.8 }]).concat([{ x: -3.6, z: -3 }, { x: 3.6, z: -3 }]),
+    chiquita: [-2, 0, 2].flatMap(x => [{ x, z: -3 }, { x, z: -3.8 }]),
     drive: [-3.8, -2, 0, 2, 3.8].map(x => ({ x, z: -7 })),
     bajada: [-2, 0, 2].flatMap(x => [{ x, z: -4.6 }, { x, z: -7 }]),      // the feet or the middle, as the theory says: near the side fence the score is the same, but with few hits the luck selects it
     deep: [-4, -2, 0, 2, 4].map(x => ({ x, z: -8 })),
@@ -513,7 +513,7 @@
   function* shotSteps(ral, contact, n) {
     n = n || 24; const m = contact.opts = contact.opts || {}; if (m[n]) { yield m[n]; return; }
     const res = {}, ids = shotsFor(contact);
-    for (const id of ids) { const a = []; for (const t of AIMS[id]) { if (SHOTS[id].straight && t.x * ral.sx < 0) continue; a.push(expected(ral, contact, id, t, n)); yield null; } res[id] = a.sort((x, y) => y.value - x.value)[0]; }
+    for (const id of ids) { const a = []; for (const t of AIMS[id]) { if (t.x * ral.sx * (SHOTS[id].dir || 0) < 0) continue; a.push(expected(ral, contact, id, t, n)); yield null; } res[id] = a.sort((x, y) => y.value - x.value)[0]; }
     res.best = ids.map(k => res[k]).sort((a, b) => b.value - a.value)[0];
     res.ids = ids; yield m[n] = res;
   }
