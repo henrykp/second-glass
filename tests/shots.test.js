@@ -83,7 +83,7 @@ test('the chiquita is the best answer to a comfortable ball away from the glass,
   }
   assert.ok(n >= 40 && win / n > 0.85, `best in ${win} of ${n}`); assert.ok(aim / n > 0.9, `target ${aim} of ${n}`);
 });
-test('a high ball that dropped to the waist: a lob or a chiquita, as the review tip says', () => {
+test('a high ball that dropped to the waist: a lob or a ball at the feet, as the review tip says', () => {
   let n = 0, ok = 0; for (const side of ['right', 'left']) for (let s = 1; s <= 6; s++) {
     const r = D.makeRally('back', { seed: s * 97, side, hand: 'left', variant: 'high' }), [a, b] = r.phases.glass1, p = {}; let t = a; while (t < b && (P.at(r.tr, t, p).y > 1.1 || p.vy > 0)) t += 0.01; if (t >= b) continue;
     const c = D.bestContact(r.tr, t, Math.min(b, t + 0.05), D.makePath(r.home, { x: p.x - 0.6 * r.handSide, z: p.z + 0.3 }, r.read), r.handSide); if (!c) continue; c.phase = 'glass1'; assert.equal(D.setFor(c), 'step'); n++; const o = D.shotOptions(r, c, 24); if (o.best.id !== 'drive') ok++;
