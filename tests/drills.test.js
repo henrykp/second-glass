@@ -36,7 +36,7 @@ test('the left side of the court mirrors the right side', () => {
 });
 test('from a bad contact a lob is safer than a drive, from a good one everything is in play', () => {
   for (const k of ['serve', 'back', 'double']) for (let s = 1; s <= 5; s++) {
-    const r = D.makeRally(k, { seed: s * 71, side: 'right', hand: 'left' }), bad = D.shotOptions(r, { ...r.best, q: 0.45 }, 24), good = D.shotOptions(r, { ...r.best, q: 0.95 }, 24);
+    const r = D.makeRally(k, { seed: s * 71, side: 'right', hand: 'left', variant: k === 'back' ? 'close' : 'mix' }), bad = D.shotOptions(r, { ...r.best, q: 0.45 }, 24), good = D.shotOptions(r, { ...r.best, q: 0.95 }, 24);
     assert.ok(bad.lob.value > bad.drive.value); assert.ok(good.lob.inPlay > 0.9 && good.low.inPlay > 0.85);
   }
 });

@@ -95,6 +95,17 @@ const err = [];
     });
     assert.equal(r.length, 12); for (const [d, m, st, total] of r) assert.ok(st === 'review' && total >= 0 && total <= 100, `${d} ${m}: ${st}, ${total}`); return `${r.length} rallies`;
   });
+  await step('offers the bajada for a high ball off the glass, in both tempos', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, o = [], third = () => document.querySelector('[data-shot="2"]').textContent; A.stop(); A.setView('play'); A.stop(); A.cfg.drill = 'back'; W.render = () => {};
+      A.cfg.mode = 'pause'; A.newRally(7, 'high'); A.start(); A.setShot(2);
+      for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) { if (A.S.st === 'freezeA') { A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.choosePhase('glass1'); } else if (A.S.st === 'freezeB') { o.push(third()); A.confirmShot(); } A.step(1 / 60); }
+      o.push(A.S.shot, A.S.rev.rows.every(x => x.v > 0.8)); A.cfg.mode = 'slow'; A.newRally(7, 'high'); A.start(); const live = [];
+      for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) { if (A.S.st === 'fly') { const x = third(); if (live[live.length - 1] !== x) live.push(x); } A.step(1 / 60); }
+      W.render = render; A.setShot(0); return { o, live };
+    });
+    assert.ok(/Bajada/.test(r.o[0]) && r.o[1] === 'bajada' && r.o[2] === true, JSON.stringify(r)); assert.ok(r.live.length === 2 && /Bajada/.test(r.live[0]) && /Drive/.test(r.live[1]), JSON.stringify(r)); return r.live.join(', then ');
+  });
   await step('has a level for each hint and tempo, and changes the hint in the middle of a rally', async () => {
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, was = [A.cfg.level, A.cfg.drill], o = {}; W.render = () => {}; A.cfg.drill = 'serve'; const set = k => document.querySelector(`#levels [data-level=${k}]`).click(), see = () => { A.draw(1 / 60); return [W.path1.visible, W.arrow.visible, W.curl.visible, !document.querySelector('#ball').hidden].map(Number).join(''); };
@@ -305,7 +316,7 @@ const err = [];
       }
       return { lang: I18n.lang, missing: [...I18n.missing], topics: Topics.TOPICS.length, n };
     });
-    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 12 && r.n >= 56, JSON.stringify(r)); return `${r.n} answers`;
+    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 12 && r.n >= 58, JSON.stringify(r)); return `${r.n} answers`;
   });
   // This step is the last one, and the first page is closed. Two courts in one browser share the software renderer, and a slow computer then does not start the second court in time.
   // It does not wait for the load event: the app can start to build the court before that event, and the event then comes late.

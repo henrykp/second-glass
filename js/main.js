@@ -16,7 +16,7 @@
   const PHASE_BTN = [['air', 'С лёта'], ['floor', 'После пола'], ['glass1', 'После стекла'], ['glass2', 'После двух']];
   const INTRO = {
     serve: 'Соперник подаёт в твой квадрат. Следи за ракеткой: какое у мяча вращение и дойдёт ли он до бокового стекла?',
-    back: 'Мяч дойдёт до заднего стекла. По месту отскока пойми, далеко ли он выйдет, и встань там.',
+    back: 'Мяч дойдёт до заднего стекла. По месту отскока пойми, далеко ли он выйдет, и встань там. Высокий мяч можно атаковать бахадой.',
     double: 'Мяч летит в твой угол. Пойми, какое стекло будет первым, и встань там, куда он выйдет.',
     net: 'Соперники бьют от стекла: в корпус, в ноги или мимо. Брать с лёта или дать отскочить?',
     over: 'Над тобой свеча. По её глубине реши: атаковать, удержать сетку бандехой или отойти.',
@@ -76,7 +76,7 @@
   }
 
   function sendPartner(to, t0) { const n = partnerAt(t0); S.paSegs = S.paSegs.filter(s => s.t0 < t0); S.paSegs.push(Drills.makePath({ x: n.x, z: n.z }, to, t0, (n.v || 0) * 0.4)); }
-  const setNow = () => S.st === 'freezeB' || S.mode === 'pause' && S.plan ? Drills.setFor(S.plan) : Drills.setAhead(S.r, S.t >= S.first);
+  const setNow = () => S.st === 'freezeB' || S.mode === 'pause' && S.plan ? Drills.setFor(S.plan) : Drills.setAhead(S.r, S.t >= S.first, S.t);
   // The shot that the user selected: now, and for the contact c.
   const shotNow = () => Drills.SETS[setNow()][S.slot], shotAt = c => Drills.shotsFor(c)[S.slot];
   // Until the user picks a target, it follows the shot.
@@ -102,14 +102,16 @@
   }
   /* ---------- Players ---------- */
   const UPF = { x: 0, z: -1 }, DOWNF = { x: 0, z: 1 }, gone = { x: 0, y: 1, z: 0 };
+  // The tilt of the racket face; a bajada goes from high to low.
+  const face = id => id === 'lob' ? { open: 0.9 } : id === 'bajada' ? { open: 0.04, cut: 0.45 } : { open: 0.18 };
   // Swings of a player: the opponent's hit at the start, the partner's hit before it, our hit and the reply.
   function swingsOf(k) {
     const r = S.r, L = [], mk = (t, contact, aim, o) => ({ t, contact, aim, ...o });
     if (k === 'o1') L.push(mk(0, r.from, r.v, { cut: r.spinKind ? Drills.clamp(-r.top / 34, -1, 1) : 0, wipe: r.spinKind ? Drills.clamp(Math.abs(r.side) / 32, 0, 1) : 0, open: r.serve ? r.spinKind ? Drills.clamp(0.22 - r.top / 70, 0.05, 0.7) : 0.3 : r.lob ? 0.95 : 0.12, air: !r.back && !r.serve }));
     if (k === 'pa' && S.pre.hit) L.push(mk(-S.pre.T, S.pre.hit, S.pre.v, { air: r.back }));
-    if (k === 'pa' && S.by === 'pa') L.push(mk(S.contact.t, S.contact.ball, dirTo(S.contact.ball, S.target), { air: S.phase === 'air', shot: S.shot, open: S.shot === 'lob' ? 0.9 : 0.18, fh: S.contact.fh }));
-    if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, dirTo(S.paPlan.ball, o.target), { air: S.paPlan.phase === 'air', shot: o.id, open: o.id === 'lob' ? 0.9 : 0.18, fh: S.paPlan.fh })); }
-    if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan, shot = c && (S.by ? S.shot : shotAt(c)); if (c) L.push(mk(c.t, c.ball, dirTo(c.ball, S.target), { air: S.phase === 'air', shot, open: shot === 'lob' ? 0.9 : 0.18, fh: c.fh, ...(over() ? null : S.go) })); }
+    if (k === 'pa' && S.by === 'pa') L.push(mk(S.contact.t, S.contact.ball, dirTo(S.contact.ball, S.target), { air: S.phase === 'air', shot: S.shot, ...face(S.shot), fh: S.contact.fh }));
+    if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, dirTo(S.paPlan.ball, o.target), { air: S.paPlan.phase === 'air', shot: o.id, ...face(o.id), fh: S.paPlan.fh })); }
+    if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan, shot = c && (S.by ? S.shot : shotAt(c)); if (c) L.push(mk(c.t, c.ball, dirTo(c.ball, S.target), { air: S.phase === 'air', shot, ...face(shot), fh: c.fh, ...(over() ? null : S.go) })); }
     const h = S.our && S.our.result.hit; if (h && k === (h.i ? 'o2' : 'o1')) L.push(mk(S.contact.t + h.t, h, S.reply ? dirTo(h, S.replyTo) : DOWNF, { air: /olley|smash|bandeja|Over/.test(h.code), fh: h.fh, start: S.contact.t }));
     // adjacent swings do not overlap: the first has time to end, the second starts from the same stance
     for (let i = 1; i < L.length; i++) { const d = L[i].t - L[i - 1].t, m = L[i - 1].t + d * 0.45; if (d < 1.95) L[i - 1].to = m; L[i].start = Math.max(d < 1.95 ? m : L[i].t - 1, L[i].start === undefined ? -99 : L[i].start); }
@@ -298,7 +300,7 @@
     let ps = ready, fr = null; const k = mine() || (S.committed || S.mode === 'pause' ? S.plan : null) || (S.whiffT ? { t: S.whiffT + 0.12, ghost: true } : S.guess);
     if (k) {
       const SHOT = mine() ? S.shot : k.ghost ? 'low' : shotAt(k), sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, aim = V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
-      const up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : SHOT === 'smash' ? -0.35 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
+      const up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : SHOT === 'smash' ? -0.35 : SHOT === 'bajada' ? -0.1 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
       const back = up ? { hand: at(hs * 0.42, 0.02, 0.4), dir: d(hs * 0.25, 0.8, -0.5), normal: nrm } : { hand: at(s * 0.5, -0.24, 0.42), dir: d(s * 0.5, 0.75, -0.25), normal: nrm }, hit = { hand: ball.clone().addScaledVector(dir, -0.32), dir, normal: nrm }, fol = { hand: at(-s * 0.12, SHOT === 'lob' ? 0.12 : up ? -0.3 : -0.12, 0.72), dir: d(-s * 0.45, 0.75, 0.3), normal: nrm };
       // the racket moves in an arc: back, down behind the ball, through the contact point and on towards the target
       const K = (u, p) => ({ u, ...p }), far = aim.clone().multiplyScalar(up ? 0.22 : 0.26), drop = up ? { hand: at(hs * 0.4, 0.16, 0.36), dir: d(hs * 0.2, -0.2, -0.9), normal: nrm } : { hand: at(s * 0.56, Math.min(-0.3, ball.y - c.position.y - 0.12), 0.4), dir: d(s * 0.75, 0.05, -0.4), normal: nrm }, ext = { hand: hit.hand.clone().add(far).add(V(0, up ? -0.12 : 0.08, 0)), dir: dir.clone().add(d(0, 0, 0.7)), normal: nrm };

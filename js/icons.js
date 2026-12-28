@@ -17,6 +17,7 @@
   const fly = (d, x, y) => g(floor + '<path class="net" d="M60 48V31"/><path class="fly" d="' + d + '"/>' + dot(x, y));
   I.shot = {
     lob: fly('M14 38Q58 -34 104 44', 14, 38), low: fly('M14 38Q62 14 88 45', 14, 38), drive: fly('M14 32Q62 20 108 42', 14, 32), deep: fly('M22 30Q70 12 106 45', 22, 30), short: fly('M22 30Q60 14 78 45', 22, 30), punch: fly('M22 24 102 44', 22, 24),
+    bajada: fly('M14 14Q60 20 94 45', 14, 14),
     bandeja: fly('M20 14Q74 8 104 45', 20, 14), vibora: fly('M20 14Q80 14 100 45L112 38', 20, 14), smash: fly('M20 9 88 46 104 14', 20, 9),
   };
   // Draws a block again without losing the focus: finds the same element by its data attribute or id.

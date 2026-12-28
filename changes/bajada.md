@@ -1,0 +1,3 @@
+- A new shot: the bajada. It attacks a ball that comes off the glass at the height of the shoulder.
+- The drill for the back glass has a third ball: the high ball after an overhead of the opponent.
+- The topic about the back glass explains the bajada and has two more questions.
