@@ -104,9 +104,12 @@
 
     let tv = 0, tt;
     if (a.contact) {
-      tv = top ? D.clamp(D.worth(r, a.contact) / D.worth(r, top), 0, 1) ** 0.7 : 0;
+      // The lesson plays this ball in the air (hold). A later hit gives up the net, also if this place permits nothing better.
+      const gaveNet = r.hold && a.contact.phase !== 'air' && top && top.phase !== 'air';
+      tv = top ? D.clamp(D.worth(r, a.contact) / D.worth(r, top), 0, 1) ** 0.7 * (gaveNet ? 0.4 : 1) : 0;
       const same = top && a.phase === top.phase, hit = $t('Удар {x}, {y}.', { x: ph(a.phase), y: $t((a.shotId ? D.isForehand(a.shotId, a.contact) : a.contact.fh) ? 'форхенд' : 'бэкхенд') });
       tt = a.illegal ? $t('Подачу нельзя бить с лёта: мяч обязан отскочить на твоей половине. Очко соперникам.')
+        : gaveNet ? `${hit} ${$t('Так ты отдаёшь сетку. Встань так, чтобы достать мяч с лёта.')}`
         : tv > 0.85 ? `${hit} ${$t('Момент выбран верно.')}`
         : same ? `${hit} ${$t(a.contact.t < top.t ? 'Поторопился на {n} с.' : 'Запоздал на {n} с.', { n: num(Math.abs(a.contact.t - top.t), 2) })}`
         : `${hit} ${why(a.contact)} ${$t('С этого места лучше бить {x}.', { x: ph(top.phase) })}`;

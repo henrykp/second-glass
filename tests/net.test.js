@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const P = require('../js/physics.js'), D = require('../js/drills.js');
+const P = require('../js/physics.js'), D = require('../js/drills.js'), C = require('../js/coach.js');
 const all = (kind, v, n = 6) => Array.from({ length: n }, (_, i) => D.makeRally(kind, { seed: 11 + i * 37, side: 'right', hand: 'left', variant: v }));
 const count = (a, f) => a.filter(f).length;
 
@@ -64,4 +64,14 @@ const praised = (r, f) => Object.keys(r.byPhase).some(ph => f(ph) && (r.byPhase[
 test('the review does not praise a hit that the lesson refuses', () => {
   for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => assert.ok(!praised(r, ph => ph !== 'air'), `${k} ${v} ${r.seed}`));
   many('over', 'deep', r => assert.ok(!praised(r, ph => ph === 'air'), `over deep ${r.seed}`));
+});
+test('the review of a hit from a place that is too deep says that it gives up the net', () => {
+  let n = 0;
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => { const S = D.spots(r); for (const p of S) {
+    const path = D.makePath(r.home, p, r.read), c = D.fromStand(r, path).best; if (!c || c.phase === 'air') continue; n++;
+    const best = D.shotOptions(r, c, 12).best, our = { ...D.hitBall(r, c, best.id, best.target, 1), result: { code: 'comfort', value: best.value, hit: { y: 1 } } };
+    const o = C.review({ ral: r, stand: p, contact: c, phase: c.phase, path, by: 'me', spots: S, meAt: c.player, shotId: best.id, target: best.target, our }), row = o.rows[1];
+    assert.ok(row.v < 0.85 && /отдаёшь сетку/.test(row.text) && !/Момент выбран верно/.test(row.text), `${k} ${v} ${r.seed}: ${row.text}`); assert.ok(o.total < 72, `${k} ${v} ${r.seed}: ${o.total}`);
+  } });
+  assert.ok(n > 20, `${n} deep hits`);
 });
