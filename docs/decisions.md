@@ -10,7 +10,8 @@ Do not change these decisions without a reason. Add new decisions to this docume
 | The left hand is the default, and a setting can change it | The hand changes the best position, the middle forehand and the texts |
 | The user selects a point and does not move the player with keys | The app trains the decision, not the speed of the fingers |
 | Three points with keys | A free click was slow |
-| No separate drill for the back glass | The owner does not want it |
+| A separate drill for the back glass. On 28 December 2026 this replaced the opposite decision | The bajada and the contrapared start from the back glass |
+| Contrapared has no aim and no new controls. Its result is random | In a real game this shot is an emergency, and nobody can aim it well |
 | A wide view, but less wide than the first version (140° → 125°) | The user must see the body and the ball, without strongly bent lines |
 | The view switch is an icon and is not on the court | It covered the top of the screen in full screen |
 | A new design from a brief | Refer to [design.md](design.md) |
@@ -36,6 +37,9 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 ### Game
 - **Three tempos.** "With pauses" stops the ball two times. The second stop has two steps: the shot and the target. "Slow motion" uses 0.4 of the real speed. "Real time" uses the real speed.
 - **Physics gives the correct answer.** The score is the contact quality multiplied by the value of the position. If the difference between two options is 0.07 or less, the two options are correct.
+- **The user always selects from three shots.** The situation selects the set (`SITUATIONS` in `drills.js`). A fourth button is too much for a beginner and for a phone.
+- **A shot can have its own rules for the contact** (`fit` in `SHOTS`). A high ball after the glass is bad for a low ball, but good for an attack. Now no shot uses such a rule.
+- **A test keeps the advice on 19 fixed balls** (`tests/shots.test.js`). Thus a new shot cannot change the other situations by accident.
 - **Incorrect points** look possible, but they are a minimum of 20% worse than the best point. Their sequence is random.
 - **The body is an obstacle.** The player cannot hit a ball that goes through the body.
 - **In defense, it is better to let the ball touch the glass.** An early shot gets a factor of 0.82. The LTA calls an early shot a usual error.

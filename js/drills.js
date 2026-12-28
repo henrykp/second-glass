@@ -35,6 +35,8 @@
 
   /* ---------- How comfortable it is to hit the ball ---------- */
   const REACH = 1.5, OVER = 1.65;            // above OVER the hit is overhead
+  // How good the height of the ball is: overhead, for a volley and after a bounce.
+  const heightFit = (y, air) => y > OVER ? bell(y, 2.3, y < 2.3 ? 0.42 : 0.3) : air ? bell(y, 1.2, y < 1.2 ? 0.5 : 0.45) : y < 0.85 ? bell(y, 0.85, 0.36) : bell(y, 0.95, 0.5);
   // handSide: −1 racket on the left (left-handed), +1 on the right. late: how many seconds were missing to stop. air: a volley.
   function contactQuality(b, p, handSide, late, air) {
     const lat = b.x - p.x, front = p.z - b.z, d = Math.hypot(lat, front), over = b.y > OVER;
@@ -43,11 +45,11 @@
     const q = over ? {
       side: own > 0.3 ? bell(own, 0.3, 0.45) : bell(own, 0.3, 0.32),
       front: bell(front, 0.35, 0.4),
-      height: bell(b.y, 2.3, b.y < 2.3 ? 0.42 : 0.3),
+      height: heightFit(b.y, air),
     } : {
       side: bell(Math.abs(lat), 0.72, Math.abs(lat) < 0.72 ? 0.36 : 0.42),
       front: bell(front, 0.3, front < 0.3 ? 0.42 : 0.5),
-      height: air ? bell(b.y, 1.2, b.y < 1.2 ? 0.5 : 0.45) : b.y < 0.85 ? bell(b.y, 0.85, 0.36) : bell(b.y, 0.95, 0.5),
+      height: heightFit(b.y, air),
     };
     q.speed = 1 / (1 + (Math.hypot(b.vx, b.vz) / (air ? 24 : 17)) ** 3);
     q.still = late > 0 ? Math.max(0.25, 1 - late * 2.6) : 1;
@@ -81,10 +83,9 @@
     const all = tr.grid = tr.grid || new Map(), key = t0; let g = all.get(key); if (g && g.t1 >= t1) return g;
     const n = Math.max(0, Math.floor((t1 - t0) * 90 + 1e-4) + 2), b = [], top = new Float64Array(n), ts = new Float64Array(n);
     for (let i = 0, t = t0; i < n; i++, t += 1 / 90) {
-      const q = P.at(tr, t, {}), over = q.y > OVER, air = t < tf; ts[i] = t; b.push(q);
+      const q = P.at(tr, t, {}), air = t < tf; ts[i] = t; b.push(q);
       if (q.y > 2.8 || q.y < 0.06 || q.z < 0.08) continue;
-      const hgt = over ? bell(q.y, 2.3, q.y < 2.3 ? 0.42 : 0.3) : air ? bell(q.y, 1.2, q.y < 1.2 ? 0.5 : 0.45) : q.y < 0.85 ? bell(q.y, 0.85, 0.36) : bell(q.y, 0.95, 0.5);
-      top[i] = 1.000001 * hgt / (1 + (Math.hypot(q.vx, q.vz) / (air ? 24 : 17)) ** 3) * clamp(0.35 + (COURT.halfL - q.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfW - Math.abs(q.x)) / 1.1, 0.3, 1);
+      top[i] = 1.000001 * heightFit(q.y, air) / (1 + (Math.hypot(q.vx, q.vz) / (air ? 24 : 17)) ** 3) * clamp(0.35 + (COURT.halfL - q.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfW - Math.abs(q.x)) / 1.1, 0.3, 1);
     }
     g = { t1, n, b, top, ts }; all.set(key, g); return g;
   }
@@ -122,20 +123,31 @@
   }
 
   /* ---------- Shots of the player ---------- */
+  /* aim: the usual target of a player on the right, until the user selects a different one.
+     fit: own rules of a shot for the contact, { part: contact => 0…1 }. They replace the same parts of contactQuality; without fit the shot uses the general ones. */
   const SHOTS = {
-    lob:     { name: 'Свеча', T: 2.15, spin: -4, err: 1 },
-    low:     { name: 'Низкий мяч', clear: 0.2, max: 17, spin: -14, err: 0.8 },
-    drive:   { name: 'Драйв', clear: 0.25, max: 24, spin: 6, err: 1.4 },
-    deep:    { name: 'Воллей вглубь', clear: 0.2, max: 16, spin: -14, err: 0.8 },
-    short:   { name: 'Короткий воллей', clear: 0.18, max: 10, spin: -10, err: 1.2, base: 1.5 },
-    punch:   { name: 'Резкий воллей', clear: 0.15, max: 24, spin: 0, err: 1.3 },
-    bandeja: { name: 'Бандеха', clear: 0.25, max: 17, spin: -16, err: 0.75 },
-    vibora:  { name: 'Вибора', clear: 0.2, max: 22, spin: -10, side: 28, err: 1.1, base: 1.1 },
-    smash:   { name: 'Смэш', clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
+    lob:     { name: 'Свеча', aim: [-2.4, -8.3], T: 2.15, spin: -4, err: 1 },
+    low:     { name: 'Низкий мяч', aim: [-2.4, -4.6], clear: 0.2, max: 17, spin: -14, err: 0.8 },
+    drive:   { name: 'Драйв', aim: [-2, -7], clear: 0.25, max: 24, spin: 6, err: 1.4 },
+    deep:    { name: 'Воллей вглубь', aim: [-2.4, -8], clear: 0.2, max: 16, spin: -14, err: 0.8 },
+    short:   { name: 'Короткий воллей', aim: [-3.6, -3.2], clear: 0.18, max: 10, spin: -10, err: 1.2, base: 1.5 },
+    punch:   { name: 'Резкий воллей', aim: [-2, -7], clear: 0.15, max: 24, spin: 0, err: 1.3 },
+    bandeja: { name: 'Бандеха', aim: [-2.4, -7.8], clear: 0.25, max: 17, spin: -16, err: 0.75 },
+    vibora:  { name: 'Вибора', aim: [-3.6, -7.4], clear: 0.2, max: 22, spin: -10, side: 28, err: 1.1, base: 1.1 },
+    smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
   };
   // In each set from left to right: safe, medium, risky.
   const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'] };
-  const setFor = c => c.ball.y > OVER ? 'over' : c.phase === 'air' ? 'net' : 'ground';
+  // The situation selects the set: the first one that agrees with the contact.
+  const SITUATIONS = [['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['ground', () => true]];
+  const setFor = c => SITUATIONS.find(s => s[1](c))[0], shotsFor = c => SETS[setFor(c)];
+  // The set that the user sees before the contact is known.
+  const setAhead = (ral, bounced) => bounced || !ral.back && !ral.lob ? 'ground' : ral.lob ? 'over' : 'net';
+  // The quality of the contact for this shot.
+  function qualityFor(id, c) {
+    const fit = SHOTS[id].fit; if (!fit) return c.q;
+    let q = c.q; for (const k in fit) q *= fit[k](c) / Math.max(1e-9, c.parts[k]); return clamp(q, 0, 1);
+  }
   function plainShot(id, from, target) {
     const s = SHOTS[id], spin = P.spinFor(from, target, s.spin);
     if (s.side) spin.y = s.side * 2 * Math.PI * (target.x > from.x ? 1 : -1) * -1;
@@ -402,10 +414,10 @@
   /* ---------- Expected result of a shot ---------- */
   const TRY = { maxFloor: 2, tmp: true };
   function expected(ral, contact, id, target, n) {
-    const shot = plainShot(id, contact.ball, target), opps = oppsAt(ral, contact.t), r = rng(77);
+    const shot = plainShot(id, contact.ball, target), opps = oppsAt(ral, contact.t), r = rng(77), q = qualityFor(id, contact);
     let value = 0, inPlay = 0; const codes = {};
     for (let i = 0; i < n; i++) {
-      const v = withError(shot, id, contact.q, r), j = judge(P.simulate(contact.ball, v, shot.spin, TRY), opps, ral.back);
+      const v = withError(shot, id, q, r), j = judge(P.simulate(contact.ball, v, shot.spin, TRY), opps, ral.back);
       value += j.value; if (j.value > 0) inPlay++; codes[j.code] = (codes[j.code] || 0) + 1;
     }
     return { value: value / n, inPlay: inPlay / n, codes, id, target };
@@ -434,18 +446,18 @@
   // The same in parts: one target for each step. The game computes the review in advance this way while the ball flies. The answer is remembered.
   function* shotSteps(ral, contact, n) {
     n = n || 24; const m = contact.opts = contact.opts || {}; if (m[n]) { yield m[n]; return; }
-    const res = {}, ids = SETS[setFor(contact)];
+    const res = {}, ids = shotsFor(contact);
     for (const id of ids) { const a = []; for (const t of AIMS[id]) { a.push(expected(ral, contact, id, t, n)); yield null; } res[id] = a.sort((x, y) => y.value - x.value)[0]; }
     res.best = ids.map(k => res[k]).sort((a, b) => b.value - a.value)[0];
     res.ids = ids; yield m[n] = res;
   }
   function hitBall(ral, contact, id, target, seed) {
-    const shot = plainShot(id, contact.ball, target), v = withError(shot, id, contact.q, rng(seed));
+    const shot = plainShot(id, contact.ball, target), v = withError(shot, id, qualityFor(id, contact), rng(seed));
     const tr = P.simulate(contact.ball, v, shot.spin, { maxFloor: 4 }), opps = oppsAt(ral, contact.t);
     return { tr, result: judge(tr, opps, ral.back), opps, id, target };
   }
 
-  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, setFor, OVER, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
+  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, OVER, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
   root.Drills = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
