@@ -396,7 +396,11 @@
   // The last decision has two steps: the shot, then the part of the court.
   function toAim() { if (S.st !== 'freezeB') return; if (noAim()) return confirmShot(); S.aiming = true; panel(); }
   function setPart(i) { if (!(S.st === 'freezeB' || S.mode !== 'pause' && !S.committed && (S.st === 'fly' || S.st === 'pre'))) return; if (noAim()) return; S.part = +i; S.aimed = false; autoAim(); showPart(); }
-  function showPart() { const k = noAim() ? -1 : Drills.partOf(S.target); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.part === k)); }
+  // The caption offers a click on the court. It keeps its space when a click does nothing, so the map does not move during a rally.
+  const showCap = () => { $('mapcap').style.visibility = noAim() ? 'hidden' : ''; };
+  function showPart() {
+    showCap(); const k = noAim() ? -1 : Drills.partOf(S.target); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.part === k));
+  }
   function setShot(n) {
     const wild = noAim(); S.slot = cfg.slot = +n; save(); if (!over() && S.st !== 'out') autoAim(); document.querySelectorAll('[data-shot]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shot === S.slot)); showPart();
     if (S.st === 'freezeB' && noAim() !== wild) { S.aiming = false; panel(); }      // a shot without a target step changes the main button, and it closes an open target step
@@ -469,7 +473,7 @@
     else if (st === 'freezeB') { autoAim(); k = S.aiming ? 'd' : 'c'; if (S.aiming) cap = $t('Или кликни в точку на корте'); h = `<div class="ask"><h2>${S.aiming ? $t('Куда бьёшь?') : $t('Каким ударом?')}</h2>${pathBar(S.aiming ? 3 : 2)}</div><div class="row2">${S.aiming ? partBtns() : shotBtns()}<button class="main" data-hit>${S.aiming || noAim() ? $t('Бить') : $t('Дальше')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
     else if (live && (st === 'fly' || st === 'pre')) { k = 'live'; autoAim(); cap = $t('Или кликни в точку на корте'); h = `<div class="row2">${st === 'fly' ? spotBtns() : `<div class="pick"><button disabled class="wait">${$t('Жди удара соперника. Здесь появятся три точки.')}</button></div>`}${partBtns(true)}</div><div class="row2">${shotBtns(true)}<button class="main" data-hit>${$t('Удар##кнопка')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
     box.dataset.k = k; put('dock', h); if (k && k !== was) { box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); say(box.querySelector('h2') ? box.querySelector('h2').textContent : ''); }
-    $('mapcap').textContent = cap; $('mapbox').classList.toggle('aim', !!cap && !live); $('mapbox').hidden = over() || small() && st === 'ready';
+    $('mapcap').textContent = cap; showCap(); $('mapbox').classList.toggle('aim', !!cap && !live); $('mapbox').hidden = over() || small() && st === 'ready';
   }
 
   /* Review: first the conclusion, then the weakest part, the rest on request. */
