@@ -63,7 +63,7 @@ Use `-R henrykp/second-glass` with `gh pr`, `gh run`, `gh release` and `gh workf
 | See if a run waits for the owner | `gh api repos/henrykp/second-glass/actions/runs/<run>/pending_deployments` |
 | Wait for a run | `timeout 570 gh run watch <run> --interval 20` |
 
-The CI run takes approximately 8 minutes, and the job "Plan" takes approximately one minute. One Bash call must be shorter than 10 minutes. Thus use the `timeout` above and repeat the command if the run is not complete. Do not use `gh run watch` for a run that waits for an approval, because it does not stop.
+The CI run takes approximately 4 minutes, and the job "Plan" takes approximately one minute. One Bash call must be shorter than 10 minutes. Thus use the `timeout` above and repeat the command if the run is not complete. Do not use `gh run watch` for a run that waits for an approval, because it does not stop.
 
 ## Task: examine if a release is ready
 1. Examine `origin/main`, not the local files, because the local branch can be old.
