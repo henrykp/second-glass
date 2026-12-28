@@ -38,9 +38,11 @@
   const HIGH = { from: 1.35, to: 2.1, y: 1.55, w: 0.3 };   // a ball at this height off the glass is a ball for a bajada; y: the best height
   // How good the height of the ball is: overhead, for a volley and after a bounce.
   const groundFit = y => y < 0.85 ? bell(y, 0.85, 0.36) : bell(y, 0.95, 0.5), highFit = y => bell(y, HIGH.y, HIGH.w);
-  const plainFit = (y, air) => y > OVER ? bell(y, 2.3, y < 2.3 ? 0.42 : 0.3) : air ? bell(y, 1.2, y < 1.2 ? 0.5 : 0.45) : groundFit(y);
+  // Two overheads: a smash is a hit at the highest point, near the net. A bandeja and a vibora are hits at the height of the eyes, farther back (NEAR).
+  const NEAR = 4.5, EYES = 1.75, smashFit = y => bell(y, 2.3, y < 2.3 ? 0.42 : 0.3), eyeFit = y => bell(y, EYES, y < EYES ? 0.3 : 0.4);
+  const plainFit = (y, air, z) => y > OVER ? air && z >= NEAR ? eyeFit(y) : smashFit(y) : air ? bell(y, 1.2, y < 1.2 ? 0.5 : 0.45) : groundFit(y);
   // Off the glass there are two good heights: the waist, and the shoulder for a bajada.
-  const heightFit = (y, air, glass) => glass ? Math.max(plainFit(y), highFit(y)) : plainFit(y, air);
+  const heightFit = (y, air, glass, z) => glass ? Math.max(plainFit(y), highFit(y)) : plainFit(y, air, z);
   /* front: how far the ball is in front of the player. Behind the player, near the glass, there is only an emergency: a hit into the glass.
      It is worth less than half of a good contact, so it never wins if a normal hit is possible. LATE: from this side of the player, from this distance to the net. */
   const LATE = { front: -0.2, z: 6.5, best: -0.38, w: 0.32, k: 0.5 }, frontFit = front => bell(front, 0.3, front < 0.3 ? 0.42 : 0.5), lateFit = front => bell(front, LATE.best, LATE.w), frontOf = c => c.player.z - c.ball.z;
@@ -52,11 +54,11 @@
     const q = over ? {
       side: own > 0.3 ? bell(own, 0.3, 0.45) : bell(own, 0.3, 0.32),
       front: bell(front, 0.35, 0.4),
-      height: heightFit(b.y, air, glass),
+      height: heightFit(b.y, air, glass, b.z),
     } : {
       side: bell(Math.abs(lat), 0.72, Math.abs(lat) < 0.72 ? 0.36 : 0.42),
       front: air || b.z < LATE.z ? frontFit(front) : Math.max(frontFit(front), LATE.k * lateFit(front)),
-      height: heightFit(b.y, air, glass),
+      height: heightFit(b.y, air, glass, b.z),
     };
     q.speed = 1 / (1 + (Math.hypot(b.vx, b.vz) / (air ? 24 : 17)) ** 3);
     q.still = late > 0 ? Math.max(0.25, 1 - late * 2.6) : 1;
@@ -92,7 +94,7 @@
     for (let i = 0, t = t0; i < n; i++, t += 1 / 90) {
       const q = P.at(tr, t, {}), air = t < tf; ts[i] = t; b.push(q);
       if (q.y > 2.8 || q.y < 0.06 || q.z < 0.08) continue;
-      top[i] = 1.000001 * heightFit(q.y, air, t > tg) / (1 + (Math.hypot(q.vx, q.vz) / (air ? 24 : 17)) ** 3) * clamp(0.35 + (COURT.halfL - q.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfW - Math.abs(q.x)) / 1.1, 0.3, 1);
+      top[i] = 1.000001 * heightFit(q.y, air, t > tg, q.z) / (1 + (Math.hypot(q.vx, q.vz) / (air ? 24 : 17)) ** 3) * clamp(0.35 + (COURT.halfL - q.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfW - Math.abs(q.x)) / 1.1, 0.3, 1);
     }
     g = { t1, n, b, top, ts }; all.set(key, g); return g;
   }
@@ -136,6 +138,7 @@
      glass: the hit goes into the own back glass and has no aim; the player turns around.
      fit: own rules of a shot for the contact, { part: contact => 0…1 }. They replace the same parts of contactQuality; without fit the shot uses the general ones. */
   const GROUND = { height: c => groundFit(c.ball.y), front: c => frontFit(frontOf(c)) };    // the best height of a bajada does not help the other shots after a bounce
+  const EYE = { height: c => eyeFit(c.ball.y) }, TOP = { height: c => smashFit(c.ball.y) };
   const SHOTS = {
     lob:     { name: 'Свеча', aim: [-2.4, -8.3], T: 2.15, spin: -4, err: 1, go: true, fit: GROUND },
     low:     { name: 'Низкий мяч', aim: [-2.4, -4.6], clear: 0.2, max: 17, spin: -14, err: 0.8, fit: GROUND },
@@ -146,14 +149,13 @@
     deep:    { name: 'Воллей вглубь', aim: [-2.4, -8], clear: 0.2, max: 16, spin: -14, err: 0.8 },
     short:   { name: 'Короткий воллей', aim: [-3.6, -3.2], clear: 0.18, max: 10, spin: -10, err: 1.2, base: 1.5 },
     punch:   { name: 'Резкий воллей', aim: [-2, -7], clear: 0.15, max: 24, spin: 0, err: 1.3 },
-    bandeja: { name: 'Бандеха', aim: [-2.4, -7.8], clear: 0.25, max: 17, spin: -16, err: 0.75 },
-    vibora:  { name: 'Вибора', aim: [-3.6, -7.4], clear: 0.2, max: 22, spin: -10, side: 28, err: 1.1, base: 1.1 },
-    smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
-    topspin: { name: 'Топспин-смэш', aim: [2, -5], clear: 0.15, max: 25, spin: 38, err: 1.8, base: 2.4, dir: 1 },
+    bandeja: { name: 'Бандеха', aim: [-2.4, -7.8], clear: 0.25, max: 17, spin: -16, err: 0.75, fit: EYE },
+    vibora:  { name: 'Вибора', aim: [-3.6, -7.4], clear: 0.2, max: 22, spin: -10, side: 28, err: 1.1, base: 1.1, fit: EYE },
+    smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 31, spin: 8, err: 1.7, base: 2.3, fit: TOP },
+    topspin: { name: 'Топспин-смэш', aim: [2, -5], clear: 0.15, max: 25, spin: 38, err: 1.8, base: 2.4, dir: 1, fit: TOP },
   };
   // In each set from left to right: safe, medium, risky. A shot that is in two sets of the same rally keeps its position, because the user selects a position.
   const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], near: ['bandeja', 'topspin', 'smash'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'], step: ['lob', 'chiquita', 'drive'] };
-  const NEAR = 4.5;                // an overhead nearer to the net than this can finish the rally
   const STEP = 7.4;                // from here the pair can reach the net behind a slow ball, if the opponents are there. Not after two walls: the theory recommends the lob from the corner
   // The situation selects the set: the first one that agrees with the contact.
   const SITUATIONS = [['late', c => c.phase !== 'air' && c.ball.y <= HIGH.from && c.ball.z >= LATE.z && !!c.player && frontOf(c) < LATE.front], ['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['near', c => c.ball.y > OVER && c.ball.z < NEAR], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['step', c => !!c.foesUp && c.ball.z < STEP && c.phase !== 'glass2'], ['ground', () => true]];
@@ -299,7 +301,7 @@
   };
   // A medium lob is a lob that the player can hit in the air. If they cannot get under it in time, it is a lob to leave for the glass (deep).
   const OVERHEAD = {
-    short: { name: 'Короткая свеча', lob: true, x: [1.2, 3.6], z: [4.6, 6.0], T: [1.75, 2.0] },
+    short: { name: 'Короткая свеча', lob: true, x: [1.2, 3.6], z: [4.6, 6.0], T: [1.75, 2.0], ball: [1.9, 2.8] },
     mid:   { name: 'Средняя свеча', lob: true, x: [1.0, 3.6], z: [6.6, 7.9], T: [1.9, 2.2], best: 'air', hold: true },
     deep:  { name: 'Свеча за спину', lob: true, x: [1.2, 3.6], z: [8.5, 9.3], T: [2.2, 2.5] },
   };
