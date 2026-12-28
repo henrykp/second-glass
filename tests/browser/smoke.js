@@ -129,6 +129,20 @@ const err = [], steps = [];
     });
     assert.ok(/Bajada/.test(r.o[0]) && r.o[1] === 'bajada' && r.o[2] === true, JSON.stringify(r)); assert.ok(r.live.length === 3 && /Drive/.test(r.live[0]) && /Bajada/.test(r.live[1]) && /Drive/.test(r.live[2]), JSON.stringify(r)); return r.live.join(', then ');
   });
+  await step('offers the chiquita for a ball away from the glass, strikes the shot of the button, and both players go forward', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, out = [], names = () => [...document.querySelectorAll('[data-shot] span')].map(e => e.textContent).join(', '), run = f => { for (let i = 0; i < 4000 && !f(); i++) A.step(1 / 60); }; A.stop(); A.setView('play'); A.stop(); W.render = () => {};
+      for (const [drill, variant] of [['back', 'close'], ['serve', 'weak']]) for (const seed of [97, 194, 291]) {
+        const o = { v: variant }; A.cfg.drill = drill; A.cfg.mode = 'slow'; A.setShot(1); A.newRally(seed, variant); A.start(); run(() => A.S.st === 'fly' && A.S.t >= A.S.r.read); A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.step(1 / 60); const best = A.S.r.best, step = Drills.setFor(best) === 'step'; o.first = names();
+        run(() => A.S.t >= best.t - 0.1); o.last = names(); const label = Drills.SETS[Drills.setFor(best)][1]; A.swing(); run(() => A.S.our); o.shot = A.S.shot; o.plan = Drills.shotsFor(A.S.contact)[1]; o.step = step; const z = [A.S.contact.player.z];
+        if (o.shot === 'chiquita' && A.S.our.result.value > 0.4) { o.go = A.S.segs[A.S.segs.length - 1].to.z; o.pa = A.S.paSegs[A.S.paSegs.length - 1].to.z; o.from = z[0]; } run(() => A.S.st === 'review'); o.label = label; out.push(o);
+      }
+      A.cfg.mode = 'pause'; A.cfg.drill = 'back'; A.setShot(1); A.newRally(97, 'close'); A.start(); run(() => A.S.st === 'freezeA'); A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.choosePhase('glass1'); run(() => A.S.st === 'freezeB'); const pause = [...document.querySelectorAll('[data-shot] .t')].map(e => e.textContent).join(', '); A.confirmShot(); run(() => A.S.st === 'review'); const row = [A.S.shot, A.S.rev.rows.every(x => x.v > 0.8)];
+      W.render = render; A.setShot(0); return { out, pause, row };
+    });
+    for (const o of r.out) { assert.equal(o.first, 'Lob, Low ball, Drive', JSON.stringify(o)); assert.equal(o.shot, o.plan); if (o.step) { assert.equal(o.last, 'Lob, Chiquita, Drive', JSON.stringify(o)); assert.equal(o.shot, 'chiquita'); } if (o.go) assert.ok(o.go < 4 && o.pa < 4 && o.from > 5, JSON.stringify(o)); }
+    const n = r.out.filter(o => o.go).length; assert.ok(n >= 3, JSON.stringify(r.out)); assert.match(r.pause, /Chiquita/); assert.deepEqual(r.row, ['chiquita', true]); return `${r.out.filter(o => o.step).length} of ${r.out.length} balls, the pair goes forward in ${n}`;
+  });
   await step('swings the bajada from high to low in first person', async () => {
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, set = A.fp.set, eye = A.cfg.eye, out = []; let y = 0; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'back'; A.cfg.mode = 'pause'; A.cfg.eye = 'eyes'; A.fp.set = function (q, ...a) { y = q.hand.y; return set.call(this, q, ...a); };
@@ -433,7 +447,7 @@ const err = [], steps = [];
       }
       return { lang: I18n.lang, missing: [...I18n.missing], topics: Topics.TOPICS.length, n };
     });
-    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 13 && r.n >= 64, JSON.stringify(r)); return `${r.n} answers`;
+    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 14 && r.n >= 68, JSON.stringify(r)); return `${r.n} answers`;
   });
   // This step is always the last one in its part, and it closes the first page. Two courts in one browser share the software renderer, and a slow computer then does not start the second court in time.
   // It does not wait for the load event: the app can start to build the court before that event, and the event then comes late.

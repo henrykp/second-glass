@@ -1,0 +1,3 @@
+- A new shot: the chiquita, a slow ball to the feet of the opponents at the net. You can select it when you meet the ball away from the back glass.
+- After a chiquita, you and your partner go forward to the net.
+- The theory has a new topic about the chiquita, with four questions.
