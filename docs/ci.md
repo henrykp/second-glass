@@ -23,7 +23,7 @@ Dependabot looks for new versions of the npm packages and the actions each month
 | Site files | Puts the app files in one folder. All subsequent jobs use this folder |
 | Browser (chromium, 1/4 to 4/4) | Opens the app, plays all drills and opens all theory topics in three languages. Each job does a different part of the steps |
 | Browser (chromium, text) | Examines the text on all screens in three languages |
-| Browser (webkit) | Does all steps of the four parts in the Safari engine |
+| Browser (webkit, 1/4 to 4/4) | Does the same four parts in the Safari engine |
 | Checks passed | Shows one result for all checks |
 
 ESLint shows its messages on the changed lines of the pull request.
@@ -33,7 +33,11 @@ ESLint shows its messages on the changed lines of the pull request.
 
 If you change the quantity of parts, change all values of `part` in `checks.yml`. For five parts, they are `1/5` to `5/5`.
 
-The Chromium jobs do not install packages of Ubuntu. The computer of GitHub has the libraries of Chromium, and the package server is sometimes very slow.
+No browser job installs packages of Ubuntu, because the package server is sometimes very slow:
+- The computer of GitHub has the libraries of Chromium.
+- The WebKit jobs operate in the [image of Playwright](https://playwright.dev/docs/docker), which contains WebKit and its libraries. The job "Site files" reads the version of the image from `package-lock.json`. Thus an update of the npm package also updates the image.
+
+The name of the image ends with `resolute`, the name of Ubuntu 26.04. If a new version of Playwright has no such image, the WebKit jobs cannot start. Then change this name in `checks.yml`.
 
 ## Automated code review
 Claude reviews each pull request from a branch of this repository. It does not review pull requests from forks or from Dependabot, because GitHub does not give them the secrets. A person must review those.

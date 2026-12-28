@@ -59,7 +59,7 @@ gh api -X PATCH repos/henrykp/second-glass/pulls/<number> -F body=@body.md
 ```
 
 ### Wait
-The checks take approximately 8 minutes. If the app watches the pull request and sends events, end your turn and wait for an event. If not, start one command in the background:
+The checks take approximately 3 minutes. If the app watches the pull request and sends events, end your turn and wait for an event. If not, start one command in the background:
 
 ```bash
 timeout 1500 gh pr checks <number> -R henrykp/second-glass --watch --interval 30
