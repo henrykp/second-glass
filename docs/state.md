@@ -32,9 +32,9 @@ Date of last change: 27 December 2026.
 - **Safari.** The owner reported that one click did not operate the settings. We could not reproduce this problem in WebKit on Linux. We removed the possible causes. Wait for the owner to confirm the result.
 
 ## Locations of the project
-- **GitHub:** `henrykp/second-glass`, public, branch `main`. A rule protects `main`: each change must have a pull request and the status `Checks passed`. Refer to [ci.md](ci.md) for the pipeline and the releases. Version 1.0.0 is the first release. Commit and push only when the owner asks.
-- **Site:** https://henrykp.github.io/second-glass/. The pipeline updates it only when it publishes a release.
-- **Playground:** a Cloudflare Pages project with the release candidates and a preview of each pull request. Refer to [ci.md](ci.md).
+- **GitHub:** `henrykp/second-glass`, public, branch `main`. A rule protects `main`: each change must have a pull request and the status `Checks passed`. Refer to [ci.md](ci.md) for the pipeline and the releases. The tags show the versions, and no file contains the version. Commit and push only when the owner asks.
+- **Site:** https://henrykp.github.io/second-glass/. The pipeline updates it only when it publishes a release, or when a person selects an earlier release.
+- **Playground:** a Cloudflare Pages project with the release candidate (the newest `main`) and a preview of each pull request. Refer to [ci.md](ci.md).
 - **Old repository:** `henrykp/second-glass-archive`, private. It has the first two pull requests and the commits with the personal email of the owner. Do not push its branches to the public repository.
 
 ## Code structure
@@ -122,7 +122,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 221 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | 218 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |

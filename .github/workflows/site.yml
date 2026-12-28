@@ -1,0 +1,52 @@
+# Puts the files of a published release on the public site. release.yml calls it.
+# A person can also start it with the tag of an earlier release, to go back to that release. Refer to docs/ci.md.
+name: Site
+on:
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of a published release, such as v1.2.3
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    name: Deploy to GitHub Pages
+    if: vars.DEPLOY_PAGES == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Get the files of the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error title=Incorrect tag::\"$TAG\" is not a tag such as v1.2.3."; exit 1
+          fi
+          gh release download "$TAG" --pattern "second-glass-$TAG.zip" --pattern SHA256SUMS
+          sha256sum --check SHA256SUMS
+          unzip -q "second-glass-$TAG.zip"
+          echo "The site gets the release $TAG." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: second-glass }
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deploy

@@ -1,0 +1,24 @@
+# Examines the title of a pull request. It becomes the commit on main, and the release calculates its version from that commit. Refer to docs/ci.md.
+# This is not a job of ci.yml, because a change of the title must not start all checks again.
+name: Title
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: Pull request title # the rules of main contain this name
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: node tools/release.js title "$TITLE"
+        env: { TITLE: "${{ github.event.pull_request.title }}" }

@@ -1,4 +1,4 @@
-# The checks that the pull request pipeline and the release pipeline use.
+# The checks that ci.yml does on each pull request and on main.
 name: Checks
 on:
   workflow_call:

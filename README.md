@@ -79,7 +79,7 @@ npm test
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Rules for the community |
 | [SECURITY.md](SECURITY.md) | How to report a security problem |
 | [SUPPORT.md](SUPPORT.md) | Where to get help |
-| [CHANGELOG.md](CHANGELOG.md) | Changes in each version |
+| [Releases](https://github.com/henrykp/second-glass/releases) | Changes in each version |
 | [docs/state.md](docs/state.md) | Code structure, tests and known limits |
 | [docs/issues.md](docs/issues.md) | How the GitHub issues show the status of the work |
 | [docs/ci.md](docs/ci.md) | Pipeline, releases, previews and automated code review |
