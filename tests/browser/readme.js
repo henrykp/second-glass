@@ -13,7 +13,7 @@ const PICTURES = {
 };
 const progress = () => {
   const days = {}, now = new Date(); [12, 0, 20, 8, 0, 16, 6].forEach((n, i) => { const d = new Date(now); d.setDate(now.getDate() - 6 + i); days[[d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-')] = n; });
-  localStorage.setItem('padel.v1', JSON.stringify({ ui: 2, tour: 1, gfx: { level: 'high' }, days, stats: { serve: { n: 22, sum: 1500, last: [70, 80, 74] }, double: { n: 20, sum: 900, last: [40, 60, 52] }, net: { n: 10, sum: 700, last: [88, 91] } } }));
+  localStorage.setItem('padel.v1', JSON.stringify({ ui: 2, tour: 1, gfx: { level: 'high' }, days, stats: { serve: { n: 22, sum: 1500, last: [70, 80, 74] }, back: { n: 12, sum: 780, last: [58, 70, 67] }, double: { n: 20, sum: 900, last: [40, 60, 52] }, net: { n: 10, sum: 700, last: [88, 91] } } }));
   localStorage.setItem('padel.theory', JSON.stringify({ q: {}, best: { serve: 3, return: 4, double: 2 }, topic: 'double' }));
 };
 (async () => {

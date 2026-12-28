@@ -1,0 +1,3 @@
+- A drill for the back glass. A normal ball drops near the glass. A ball that bounces close to the glass comes out further forward.
+- A theory topic about the back glass, with five questions.
+- The skill map has a circle for the new drill. The circles for the glass and the serve are further apart, and their names are smaller on a phone.

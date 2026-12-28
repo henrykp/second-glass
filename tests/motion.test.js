@@ -1,7 +1,7 @@
 // Movements of the players and bounces that looked strange before.
 const test = require('node:test'), assert = require('node:assert');
 const P = require('../js/physics.js'), D = require('../js/drills.js'), M = require('../js/motion.js');
-const KINDS = ['serve', 'double', 'net', 'over', 'pair'];
+const KINDS = ['serve', 'back', 'double', 'net', 'over', 'pair'];
 
 test('after the glass, at the second floor bounce the ball does not fly back and does not freeze', () => {
   let n = 0;

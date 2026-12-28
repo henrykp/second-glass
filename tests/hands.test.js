@@ -16,7 +16,7 @@ test('a late swing is faster but has no jumps, and gets to the ball on time', ()
   for (const lead of [0.05, 0.15, 0.4, 0.9, 2]) for (const u0 of [undefined, -0.2]) { const sw = { t: 5, start: 5 - lead, u0, to: 5.5 }; let p = null; for (let t = 5 - lead; t <= 5.5; t += 0.001) { const u = F.phaseOf(t, sw, -0.95, 0.9); if (p !== null) assert.ok(u >= p - 1e-9 && u - p < 0.03, `${lead} ${u0} ${t}`); p = u; } assert.ok(Math.abs(F.phaseOf(5, sw, -0.95, 0.9)) < 1e-9 && Math.abs(p - 0.9) < 0.01); }
 });
 test('hand of the opponent: the ball is on the correct side, and the opponent stands in the given place', () => {
-  for (const k of ['serve', 'double', 'net', 'over', 'pair']) for (const foes of [['left', 'right'], ['right', 'left'], ['left', 'left'], ['right', 'right']]) for (const side of ['left', 'right']) for (let s = 1; s < 6; s++) { const r = D.makeRally(k, { seed: s * 7, side, hand: 'left', foes });
+  for (const k of ['serve', 'back', 'double', 'net', 'over', 'pair']) for (const foes of [['left', 'right'], ['right', 'left'], ['left', 'left'], ['right', 'right']]) for (const side of ['left', 'right']) for (let s = 1; s < 6; s++) { const r = D.makeRally(k, { seed: s * 7, side, hand: 'left', foes });
     r.opps.forEach((o, i) => { const x = i ? -r.from.x : r.from.x; assert.equal(r.foes[i], foes[x < 0 ? 0 : 1] === 'left' ? -1 : 1); }); assert.equal(Math.sign(r.opps[0].x - r.from.x), r.foes[0]); assert.ok(Math.abs(r.opps[0].x) < 4.7); }
 });
 test('for a reply the opponent stands so that the ball is in front and to the side, and gets there on time', () => {

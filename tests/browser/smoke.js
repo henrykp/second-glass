@@ -93,7 +93,7 @@ const err = [];
       }
       return o;
     });
-    assert.equal(r.length, 10); for (const [d, m, st, total] of r) assert.ok(st === 'review' && total >= 0 && total <= 100, `${d} ${m}: ${st}, ${total}`); return `${r.length} rallies`;
+    assert.equal(r.length, 12); for (const [d, m, st, total] of r) assert.ok(st === 'review' && total >= 0 && total <= 100, `${d} ${m}: ${st}, ${total}`); return `${r.length} rallies`;
   });
   await step('has a level for each hint and tempo, and changes the hint in the middle of a rally', async () => {
     const r = await p.evaluate(() => {
@@ -305,7 +305,7 @@ const err = [];
       }
       return { lang: I18n.lang, missing: [...I18n.missing], topics: Topics.TOPICS.length, n };
     });
-    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 11 && r.n >= 51, JSON.stringify(r)); return `${r.n} answers`;
+    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 12 && r.n >= 56, JSON.stringify(r)); return `${r.n} answers`;
   });
   // This step is the last one, and the first page is closed. Two courts in one browser share the software renderer, and a slow computer then does not start the second court in time.
   // It does not wait for the load event: the app can start to build the court before that event, and the event then comes late.

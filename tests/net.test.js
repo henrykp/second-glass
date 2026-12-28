@@ -38,7 +38,7 @@ test('three points: one is the best, the others are clearly worse, the order cha
   assert.equal(place.size, 3);
 });
 test('the ball does not fly through the player: the best point is not on its path', () => {
-  for (const [k, v] of [['double', 'sideBack'], ['double', 'backSide'], ['serve', 'wall'], ['serve', 'body']]) for (const hand of ['left', 'right']) for (let i = 0; i < 5; i++) {
+  for (const [k, v] of [['back', 'glass'], ['back', 'close'], ['double', 'sideBack'], ['double', 'backSide'], ['serve', 'wall'], ['serve', 'body']]) for (const hand of ['left', 'right']) for (let i = 0; i < 5; i++) {
     const r = D.makeRally(k, { seed: 3 + i * 53, side: 'right', hand, variant: v }), path = D.makePath(r.home, r.best.stand, r.read), o = {};
     for (let t = 0.05; t < r.best.t; t += 0.01) { P.at(r.tr, t, o); const p = path.at(t); assert.ok(o.y > 1.8 || Math.hypot(o.x - p.x, o.z - p.z) > 0.33, `${v} ${hand} ${i}`); }
   }
