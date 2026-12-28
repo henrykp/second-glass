@@ -103,13 +103,15 @@
     rows.push({ name: 'Позиция', v: pos, text: pos > 0.85 ? $t(top.phase !== 'air' && D.setFor(top) === 'late' ? 'Лучшей точки нет: мяч уже за спиной.' : 'Из этой точки мяч берётся удобно.') : `${why(top, 0, all.body)} ${off ? $t('Удобнее {x}: {y}.', { x: goodSpot(a) || $t('встать'), y: off }) : ''}`.trim() });
 
     let tv = 0, tt;
+    // The lesson plays this ball in the air (hold). Do not recommend a later hit, also if this place permits nothing better.
+    const deep = r.hold && top && top.phase !== 'air', keepNet = () => $t('Так ты отдаёшь сетку. Встань так, чтобы достать мяч с лёта.');
     if (a.contact) {
-      // The lesson plays this ball in the air (hold). A later hit is never the correct moment, also if the volley from this place is weak or not possible.
-      const late = r.hold && a.contact.phase !== 'air' && top, gaveNet = late && top.phase !== 'air';
+      // A later hit is never the correct moment for this ball, also if the volley from this place is weak.
+      const late = r.hold && a.contact.phase !== 'air' && top;
       tv = top ? D.clamp(D.worth(r, a.contact) / D.worth(r, top), 0, 1) ** 0.7 * (late ? 0.4 : 1) : 0;
       const same = top && a.phase === top.phase, hit = $t('Удар {x}, {y}.', { x: ph(a.phase), y: $t((a.shotId ? D.isForehand(a.shotId, a.contact) : a.contact.fh) ? 'форхенд' : 'бэкхенд') });
       tt = a.illegal ? $t('Подачу нельзя бить с лёта: мяч обязан отскочить на твоей половине. Очко соперникам.')
-        : gaveNet ? `${hit} ${$t('Так ты отдаёшь сетку. Встань так, чтобы достать мяч с лёта.')}`
+        : late && deep ? `${hit} ${keepNet()}`
         : tv > 0.85 ? `${hit} ${$t('Момент выбран верно.')}`
         : same ? `${hit} ${$t(a.contact.t < top.t ? 'Поторопился на {n} с.' : 'Запоздал на {n} с.', { n: num(Math.abs(a.contact.t - top.t), 2) })}`
         : `${hit} ${why(a.contact)} ${$t('С этого места лучше бить {x}.', { x: ph(top.phase) })}`;
@@ -118,7 +120,7 @@
       const walls = r.walls.length;
       tt = a.phase && !r.phases[a.phase] ? (a.phase === 'glass2' ? $t(walls ? 'Второго стекла не было: мяч отскочил от пола раньше.' : 'Стекла в этом розыгрыше не было.') : $t('До стекла мяч не долетел.'))
         : !top && all.body ? $t('Мяч летел прямо в тебя, ударить было нечем.')
-        : a.phase && !all[a.phase] ? `${$t('{x} мяч прошёл вне досягаемости.', { x: cap(ph(a.phase)) })}${top ? ' ' + $t('Отсюда получилось бы {x}.', { x: ph(top.phase) }) : ''}`
+        : a.phase && !all[a.phase] ? `${$t('{x} мяч прошёл вне досягаемости.', { x: cap(ph(a.phase)) })}${deep ? ' ' + keepNet() : top ? ' ' + $t('Отсюда получилось бы {x}.', { x: ph(top.phase) }) : ''}`
         : $t(a.whiff ? 'Взмах был, но мяча рядом не оказалось.' : 'Удара не было, мяч отскочил второй раз.');
     }
     rows.push({ name: 'Момент', v: tv, text: tt });

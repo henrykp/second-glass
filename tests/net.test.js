@@ -92,3 +92,18 @@ test('the review never calls a later hit of these two balls the correct moment, 
   });
   assert.ok(n > 200 && weak > 100, `${n} later hits, ${weak} from a place where a volley is possible`);
 });
+test('after a missed ball, the review of these two balls does not recommend a later hit', () => {
+  let deep = 0, air = 0;
+  for (const [k, v] of [['over', 'mid'], ['net', 'first']]) many(k, v, r => {
+    const S = D.spots(r);
+    for (const p of S.concat([-3.6, 3.6].flatMap(x => [6.5, 8, 9.2].map(z => ({ x, z }))))) {
+      const path = D.makePath(r.home, p, r.read), here = D.fromStand(r, path), top = here.best;
+      for (const phase of ['air', 'floor', 'glass1', 'glass2']) {
+        if (!top || here[phase] || !r.phases[phase]) continue;
+        const text = C.review({ ral: r, stand: p, contact: null, phase, path, by: 'me', spots: S, meAt: p }).rows[1].text;
+        if (top.phase === 'air') { air++; assert.match(text, /получилось бы с лёта/); } else { deep++; assert.match(text, /отдаёшь сетку/); assert.doesNotMatch(text, /получилось бы/); }
+      }
+    }
+  });
+  assert.ok(deep > 20 && air > 20, `${deep} and ${air} missed balls`);
+});
