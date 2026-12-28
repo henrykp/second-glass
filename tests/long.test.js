@@ -23,8 +23,12 @@ test('the replies are possible: over the net, into our court, and one of our pai
 test('the reply agrees with the place of the opponent and with our place', () => {
   for (const foe in L.FOES) for (const { ral: r } of legs(foe)) {
     if (r.serve || r.variant === 'any') continue; const b = L.BALLS.find(x => x.id === r.variant), us = L.placeOf((r.home.z + r.partner.z) / 2); assert.ok(b.at === us || us === 'way' && b.at === 'back', `${b.id} ${us}`);
-    if (b.far) assert.ok(r.from.z <= D.DEEP, 'nobody lobs from the net'); if (b.up) assert.ok(r.from.y > 1.9 && r.from.z > D.DEEP, 'a hard overhead starts high and near the net');
+    if (b.far) assert.ok(r.from.z <= D.DEEP, 'nobody lobs from the net'); if (b.above) assert.ok(r.from.y > 1.9 && r.from.z > D.DEEP, 'a hard overhead starts high and near the net');
   }
+});
+test('the opponents use many different balls, also the lobs over the head and behind a pair at the net', () => {
+  const n = {}; for (const foe in L.FOES) for (const { ral: r } of legs(foe)) n[r.variant] = (n[r.variant] || 0) + 1;
+  for (const id of ['body', 'feet', 'mid', 'deep', 'lobPa', 'centre', 'pulled', 'glass', 'close', 'paGlass']) assert.ok(n[id] >= 2, `${id}: ${n[id] || 0}`);
 });
 test('the user gets approximately three of four balls, and the partner gets only clear balls', () => {
   const a = legs('medium').concat(legs('strong')), me = a.filter(l => l.by === 'me').length / a.length; assert.ok(me > 0.65 && me < 0.9, 'share of the user ' + me);

@@ -182,15 +182,15 @@
     S.by = by || 'me'; S.contact = c; S.phase = c.phase = phase;
     if (S.by === 'pa') { const o = Drills.shotOptions(S.r, c, 14).best; S.shot = o.id; S.target = o.target; } else S.shot = shotAt(c); S.illegal = S.r.serve && c.t < S.first;
     const high = S.shot === 'lob' || Drills.SHOTS[S.shot].glass;
-    S.our = struck(c, S.shot, S.target); const h = S.our.result.hit, base = S.our.opps, t = c.t;
+    S.our = struck(c, S.shot, S.target); const h = S.our.result.hit, base = S.our.opps, t = c.t, deep = Drills.foesBack(S.r, c, base);
     S.oppPath = base.map((o, i) => {
       if (h && h.i === i) { const p = Drills.replyFrom(o, h, S.r.foes[i]); h.fh = p.fh; return Drills.makePath(o, p, t + p.wait, 0, { v: p.v, a: 24 }); }
-      const back = high && S.our.result.value > 0; return Drills.makePath(o, { x: S.r.long && h ? Long.aside(o, Drills.replyFrom(base[h.i], h, S.r.foes[h.i])) : o.x, z: S.r.back ? o.z : back ? Math.max(-7, o.z - 2.4) : Math.min(o.z + 0.4, -2.8) }, t + 0.35, 0, { v: 3, a: 7 });
+      const back = high && S.our.result.value > 0; return Drills.makePath(o, { x: S.r.long && h ? Long.aside(o, Drills.replyFrom(base[h.i], h, S.r.foes[h.i])) : o.x, z: deep ? o.z : back ? Math.max(-7, o.z - 2.4) : Math.min(o.z + 0.4, -2.8) }, t + 0.35, 0, { v: 3, a: 7 });
     });
     if (S.r.long) onward(h); else {
-    if (h) { S.replyTo = { x: S.r.sx * (h.i ? 2.4 : -2.4), z: 7.2 }; const fast = h.y > 1.5 && !S.r.back; S.reply = Physics.simulate(h, Physics.aimClear(h, S.replyTo, fast ? 0.1 : 0.35, fast ? 25 : 14, { x: 0, y: 0, z: 0 }).v, null, { maxFloor: 5 }); }
+    if (h) { S.replyTo = { x: S.r.sx * (h.i ? 2.4 : -2.4), z: 7.2 }; const fast = h.y > 1.5 && !deep; S.reply = Physics.simulate(h, Physics.aimClear(h, S.replyTo, fast ? 0.1 : 0.35, fast ? 25 : 14, { x: 0, y: 0, z: 0 }).v, null, { maxFloor: 5 }); }
     // after a lob or a chiquita the pair goes to the net, otherwise it returns to base. After a contrapared it stays back, because a hard overhead can follow
-    const go = (Drills.SHOTS[S.shot].go || S.r.back) && !Drills.SHOTS[S.shot].glass && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
+    const go = (Drills.SHOTS[S.shot].go || deep) && !Drills.SHOTS[S.shot].glass && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
     S.segs = S.segs.filter(s => s.t0 <= t); const p = meAt(t); if (S.by === 'me' || S.r.back && go) S.segs.push(Drills.makePath({ x: p.x, z: p.z }, { x: S.r.back ? Drills.clamp(p.x, -3.2, 3.2) : S.r.sx * 2.4, z }, t + 0.3, 0)); if (go) { const q = partnerAt(t); sendPartner({ x: S.r.back ? q.x : S.r.partner.x, z }, t + 0.3); }
     }
     S.think = S.by === 'me' && !S.illegal ? Drills.shotSteps(S.r, c, 24) : null; const res = S.our.result, land = S.our.tr.events[0], back = h ? null : Drills.comesBack(S.our.tr); S.end = t + (S.illegal ? 0.9 : h ? h.t + 0.55 : back ? Math.min(3.4, back.t + 0.3) : Math.min(2.6, (S.our.tr.events[1] || land || { t: 1 }).t + 0.35)); S.st = 'out';
@@ -335,7 +335,7 @@
   function count(v) {
     const k = cfg.stats[cfg.drill] = cfg.stats[cfg.drill] || { n: 0, sum: 0, last: [] }, d = Home.key(new Date()); k.n++; k.sum += v.total; k.last = k.last.concat(v.total).slice(-10);
     cfg.days[d] = (cfg.days[d] || 0) + 1; for (const x of Object.keys(cfg.days).sort().slice(0, -60)) delete cfg.days[x];
-    set.list.push({ v: v.total, rows: v.rows.map(r => [r.name, r.v]) });
+    set.list.push({ v: v.total, rows: v.rows.map(r => [r.name, r.v]), when: S.run.legs.flatMap((l, i) => (v.hits ? v.hits[i].rows : v.rows).filter(r => r.name === 'Момент').map(r => ({ v: r.v, best: l.r.best && l.r.best.phase, phase: l.contact ? l.phase : null }))) });
     for (const q of S.run.legs) if (q.had) set.had = set.had ? Levels.easier(set.had, q.had) : q.had;
     if (set.list.length === size()) { const q = cfg.drill + Levels.tag(set.had || played()), a = cfg.sets[q] = cfg.sets[q] || []; set.prev = a[a.length - 1]; set.avg = Math.round(set.list.reduce((s, x) => s + x.v, 0) / size()); a.push(set.avg); cfg.sets[q] = a.slice(-20); }
     save();
@@ -569,7 +569,7 @@
   function summary() {
     const by = {}; for (const x of set.list) for (const [n, v] of x.rows) (by[n] = by[n] || []).push(v); const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
     const names = Object.keys(by).sort((a, b) => avg(by[a]) - avg(by[b])), low = names[0], lv = Math.round(avg(by[low]) * 100), d = set.prev === undefined ? null : set.avg - set.prev, best = Math.max(...set.list.map(x => x.v)), had = set.had || played(), lvl = Levels.find(had);
-    const to = Levels.next(lvl), up = set.avg >= 80 && to, FIX = { 'Позиция': $t('Перед следующим подходом посмотри схему: где выходит мяч и где ждёт игрок.'), 'Момент': $t('Чаще пропускай мяч до стекла: после него он медленнее и ближе к сетке.'), 'Удар и цель': $t('Когда неудобно, играй свечу или глубокий мяч. Сильный удар оставь для лёгких мячей.'), 'Чей мяч': $t('Смотри, у кого мяч спереди и под форхендом. Он и бьёт.'), 'Страховка': $t('Двигайся вместе с партнёром: на одной глубине и без дыры в центре.'), 'Сетка': $t('Из защиты выходи к сетке за глубокой свечой или чикитой. У сетки играй глубоко и не отдавай её без причины.') };
+    const to = Levels.next(lvl), up = set.avg >= 80 && to, FIX = { 'Позиция': $t('Перед следующим подходом посмотри схему: где выходит мяч и где ждёт игрок.'), 'Момент': Coach.timing(set.list.flatMap(x => x.when)), 'Удар и цель': $t('Когда неудобно, играй свечу или глубокий мяч. Сильный удар оставь для лёгких мячей.'), 'Чей мяч': $t('Смотри, у кого мяч спереди и под форхендом. Он и бьёт.'), 'Страховка': $t('Двигайся вместе с партнёром: на одной глубине и без дыры в центре.'), 'Сетка': $t('Из защиты выходи к сетке за глубокой свечой или чикитой. У сетки играй глубоко и не отдавай её без причины.') };
     put('info', `<div class="score"><b>${set.avg}</b><h1 style="font-size:33px">${set.avg >= 88 ? $t('Отличный подход') : set.avg >= 72 ? $t('Крепкий подход') : set.avg >= 50 ? $t('Подход есть, растём дальше') : $t('Трудный подход, это нормально')}</h1></div>
       <p class="muted">${$t(Drills.DRILLS[cfg.drill].name)}, ${lvl === 'own' ? pairName(had).toLowerCase() : $t('уровень «{x}»', { x: $t(LEVELS[lvl].name).toLowerCase() })}. ${d === null ? $t('Это твой первый результат, от него и считаем.') : d > 0 ? $t('На {n} больше, чем в прошлый раз.', { n: d }) : d < 0 ? $t('Прошлый раз было {n}.', { n: set.prev }) : $t('Ровно как в прошлый раз.')}</p>
       <div class="bars" style="--k:${set.list.length}" role="img" aria-label="${$t('Баллы по розыгрышам: {x}', { x: set.list.map(x => x.v).join(', ') })}">${set.list.map((x, i) => `<i class="${tone(x.v / 100)}" style="--h:${Math.max(2, x.v * 0.84)}%;--n:${i}"><span>${x.v}</span></i>`).join('')}</div>

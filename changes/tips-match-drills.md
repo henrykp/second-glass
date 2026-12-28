@@ -1,0 +1,4 @@
+- After a lob over your head or behind your partner, the opponents now go to the net. A lob after the glass is a good answer, as the theory says.
+- The timing advice after ten rallies now depends on your balls. Before, it always told you to wait for the glass.
+- The tips for a ball at the feet and for a wide volley now agree with the best positions in the drill.
+- The lesson about two glass walls does not promise more time. The ball is as slow as after one wall.

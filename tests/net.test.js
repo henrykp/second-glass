@@ -70,6 +70,26 @@ test('a press at the best moment of a lob in the air gives an overhead, as the b
   for (const v of ['short', 'mid']) many('over', v, r => { const b = r.best, path = D.makePath(r.home, b.stand, r.read); for (const d of [-0.15, -0.1, -0.05, 0]) { const c = D.bestContact(r.tr, b.t + d + 0.04, b.t + d + 0.2, path, r.handSide); c.phase = 'air'; assert.ok(/near|over/.test(D.setFor(c)), `${v} ${r.seed} ${d}: ${D.setFor(c)} at ${c.ball.y.toFixed(2)} m`); } });
   const low = { ball: { y: 1.4, z: 6 }, phase: 'air' }; assert.equal(D.setFor({ ...low, lob: true }), 'over'); assert.equal(D.setFor(low), 'net');
 });
+test('after a lob over the head the opponents are at the net, and the review accepts the lob of the lesson', () => {
+  for (const [k, v, most] of [['over', 'deep', 0.6], ['pair', 'cross', 0.9]]) { let n = 0, lob = 0, list = 0, ok = 0; many(k, v, r => {
+    const c = r.best, o = D.shotOptions(r, c, 24); n++; if (o.best.id === 'lob') lob++; if (o.lob.value > o.best.value - 0.07) list++; assert.match(c.phase, /glass/, `${k} ${v} ${r.seed}`); assert.equal(D.foesBack(r, c), false);
+    for (const p of D.oppsAt(r, c.t)) assert.ok(p.z > -5.6, `${k} ${v} ${r.seed}: an opponent is ${(-p.z).toFixed(1)} m from the net`); if (o.lob.value + 0.05 > 0.87 * o.best.value) ok++;
+  }); assert.ok(lob / n > most && list / n > 0.8 && ok / n > 0.9, `${k} ${v}: the lob is the best answer in ${lob} of ${n} and in the list of the review in ${list}, accepted in ${ok}`); }
+  const r = D.makeRally('over', { seed: 101, side: 'right', hand: 'right', variant: 'deep' }); assert.equal(D.foesBack(r, { phase: 'air' }), true); assert.ok(D.oppsAt(r, 1)[0].z < -6);
+});
+test('the tips for a ball at the feet and for a wide volley agree with the best places', () => {
+  const back = [], side = []; many('net', 'feet', r => back.push(r.best.stand.z - r.home.z)); many('net', 'wide', r => side.push((r.best.stand.x - r.home.x) * r.sx)); for (const a of [back, side]) a.sort((x, y) => x - y);
+  assert.ok(back[6] > 1.3 && back[53] < 2.3, `two steps back: ${back[6]} to ${back[53]} m`); assert.ok(side[6] > 0.2 && side[53] < 1.1, `a step to the fence: ${side[6]} to ${side[53]} m`);
+});
+test('the ball after two walls is approximately as slow as after one', () => {
+  const speed = (k, v) => { const a = []; many(k, v, r => a.push(r.best.speed)); return a.sort((x, y) => x - y)[30]; }, one = speed('back', 'glass');
+  for (const v of ['sideBack', 'backSide']) assert.ok(Math.abs(speed('double', v) / one - 1) < 0.2, `${v} ${speed('double', v).toFixed(1)}, one wall ${one.toFixed(1)} m/s`);
+});
+test('the timing advice for a set depends on its balls', () => {
+  const x = (best, phase, v = 0.3) => ({ best, phase, v }), t = (...a) => C.timing(a);
+  assert.match(t(x('floor', 'glass1'), x('floor', null), x('glass1', 'floor')), /после отскока/); assert.match(t(x('air', 'floor'), x('air', 'glass1')), /с лёта/); assert.match(t(x('glass1', 'floor')), /до стекла/); assert.match(t(x('glass2', 'glass1')), /второго стекла/);
+  assert.match(t(x('air', 'air'), x('air', 'air'), x('air', 'floor')), /рано или поздно/); assert.match(t(x('glass1', 'floor', 0.2), x('air', 'air', 1), x('air', 'air', 1)), /до стекла/, 'balls with a good moment do not count'); assert.ok(t().length > 10);
+});
 test('a deep lob stays a ball for the glass, and a ball at the feet a ball after the bounce', () => {
   let n = 0, floor = 0; many('over', 'deep', r => assert.match(r.best.phase, /glass/)); many('net', 'feet', r => { n++; if (r.best.phase === 'floor') floor++; }); assert.ok(floor / n > 0.9, `${floor} of ${n}`);
 });
