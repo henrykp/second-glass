@@ -90,6 +90,12 @@ test('a high ball that dropped to the waist: a lob or a chiquita, as the review 
   }
   assert.ok(n >= 6 && ok / n > 0.75, `${ok} of ${n}`);
 });
+test('a review tip names the chiquita only if the drill offers it', () => {
+  const C = require('../js/coach.js'), seen = {}; for (const [k, v] of [['serve', 'weak'], ['back', 'close']]) for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 12; s++) {
+    const r = D.makeRally(k, { seed: s * 97, side, hand, variant: v }), on = D.shotsFor(r.best).includes('chiquita'); assert.equal(/чикит/i.test(C.tip(r)), on, `${k} ${v} ${s}`); seen[v + on] = true;
+  }
+  assert.ok(seen.weaktrue && seen.weakfalse && seen.closetrue, Object.keys(seen).join());
+});
 test('there is no chiquita from deep, and none if the opponents are at their glass', () => {
   for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) for (let s = 1; s <= 3; s++) { const r = rally(k, v, s * 97); for (const c of Object.values(r.byPhase)) if (r.back || c.ball.z >= D.STEP || c.phase === 'air') assert.ok(!D.shotsFor(c).includes('chiquita'), k + v); assert.equal(!!r.best && r.best.foesUp, !!r.best && !r.back, k + v); }
 });
