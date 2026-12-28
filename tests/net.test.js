@@ -65,6 +65,11 @@ test('a bandeja is best at the height of the eyes, a smash at the highest point'
   for (const id of ['bandeja', 'vibora']) assert.ok(top(id, 6) <= 1.8, `${id} ${top(id, 6)}`); for (const [id, z] of [['smash', 6], ['smash', 3.5], ['topspin', 3.5]]) assert.ok(top(id, z) >= 2.2, id);
   assert.ok(D.qualityFor('bandeja', at(1.7, 6)) > 0.9 * D.qualityFor('bandeja', at(1.8, 6))); const h = []; many('over', 'mid', r => h.push(r.best.ball.y)); h.sort((a, b) => a - b); assert.ok(h[0] >= 1.6 && h[h.length >> 1] < 2, `median height ${h[h.length >> 1]}`);
 });
+// Without pauses, a press at the moment t gives the best contact from t + 0.04 s to t + 0.2 s (contactNow in js/main.js).
+test('a press at the best moment of a lob in the air gives an overhead, as the button shows', () => {
+  for (const v of ['short', 'mid']) many('over', v, r => { const b = r.best, path = D.makePath(r.home, b.stand, r.read); for (const d of [-0.15, -0.1, -0.05, 0]) { const c = D.bestContact(r.tr, b.t + d + 0.04, b.t + d + 0.2, path, r.handSide); c.phase = 'air'; assert.ok(/near|over/.test(D.setFor(c)), `${v} ${r.seed} ${d}: ${D.setFor(c)} at ${c.ball.y.toFixed(2)} m`); } });
+  const low = { ball: { y: 1.4, z: 6 }, phase: 'air' }; assert.equal(D.setFor({ ...low, lob: true }), 'over'); assert.equal(D.setFor(low), 'net');
+});
 test('a deep lob stays a ball for the glass, and a ball at the feet a ball after the bounce', () => {
   let n = 0, floor = 0; many('over', 'deep', r => assert.match(r.best.phase, /glass/)); many('net', 'feet', r => { n++; if (r.best.phase === 'floor') floor++; }); assert.ok(floor / n > 0.9, `${floor} of ${n}`);
 });

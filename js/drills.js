@@ -35,30 +35,32 @@
 
   /* ---------- How comfortable it is to hit the ball ---------- */
   const REACH = 1.5, OVER = 1.65;            // above OVER the hit is overhead
+  // A lob falls fast. The player waits for it with the racket up, so a late hit is still an overhead down to LOW, but a poor one.
+  const LOW = 1.3, overFrom = lob => lob ? LOW : OVER, isOver = c => c.ball.y > overFrom(c.lob);
   const HIGH = { from: 1.35, to: 2.1, y: 1.55, w: 0.3 };   // a ball at this height off the glass is a ball for a bajada; y: the best height
   // How good the height of the ball is: overhead, for a volley and after a bounce.
   const groundFit = y => y < 0.85 ? bell(y, 0.85, 0.36) : bell(y, 0.95, 0.5), highFit = y => bell(y, HIGH.y, HIGH.w);
   // Two overheads: a smash is a hit at the highest point, near the net. A bandeja and a vibora are hits at the height of the eyes, farther back (NEAR).
-  const NEAR = 4.5, EYES = 1.75, smashFit = y => bell(y, 2.3, y < 2.3 ? 0.42 : 0.3), eyeFit = y => bell(y, EYES, y < EYES ? 0.3 : 0.4);
-  const plainFit = (y, air, z) => y > OVER ? air && z >= NEAR ? eyeFit(y) : smashFit(y) : air ? bell(y, 1.2, y < 1.2 ? 0.5 : 0.45) : groundFit(y);
+  const NEAR = 4.5, EYES = 1.8, smashFit = y => bell(y, 2.3, y < 2.3 ? 0.42 : 0.3), eyeFit = y => bell(y, EYES, y < EYES ? 0.3 : 0.4);
+  const plainFit = (y, air, z, lob) => y > overFrom(air && lob) ? air && z >= NEAR ? eyeFit(y) : smashFit(y) : air ? bell(y, 1.2, y < 1.2 ? 0.5 : 0.45) : groundFit(y);
   // Off the glass there are two good heights: the waist, and the shoulder for a bajada.
-  const heightFit = (y, air, glass, z) => glass ? Math.max(plainFit(y), highFit(y)) : plainFit(y, air, z);
+  const heightFit = (y, air, glass, z, lob) => glass ? Math.max(plainFit(y), highFit(y)) : plainFit(y, air, z, lob);
   /* front: how far the ball is in front of the player. Behind the player, near the glass, there is only an emergency: a hit into the glass.
      It is worth less than half of a good contact, so it never wins if a normal hit is possible. LATE: from this side of the player, from this distance to the net. */
   const LATE = { front: -0.2, z: 6.5, best: -0.38, w: 0.32, k: 0.5 }, frontFit = front => bell(front, 0.3, front < 0.3 ? 0.42 : 0.5), lateFit = front => bell(front, LATE.best, LATE.w), frontOf = c => c.player.z - c.ball.z;
   // handSide: −1 racket on the left (left-handed), +1 on the right. late: how many seconds were missing to stop. air: a volley. glass: after a wall.
-  function contactQuality(b, p, handSide, late, air, glass) {
-    const lat = b.x - p.x, front = p.z - b.z, d = Math.hypot(lat, front), over = b.y > OVER;
+  function contactQuality(b, p, handSide, late, air, glass, lob) {
+    const lat = b.x - p.x, front = p.z - b.z, d = Math.hypot(lat, front), over = b.y > overFrom(air && lob);
     if (d > REACH || b.y > 2.8 || b.y < 0.06 || b.z < 0.08) return null;
     const own = lat * handSide, fh = over || own >= 0;
     const q = over ? {
       side: own > 0.3 ? bell(own, 0.3, 0.45) : bell(own, 0.3, 0.32),
       front: bell(front, 0.35, 0.4),
-      height: heightFit(b.y, air, glass, b.z),
+      height: heightFit(b.y, air, glass, b.z, lob),
     } : {
       side: bell(Math.abs(lat), 0.72, Math.abs(lat) < 0.72 ? 0.36 : 0.42),
       front: air || b.z < LATE.z ? frontFit(front) : Math.max(frontFit(front), LATE.k * lateFit(front)),
-      height: heightFit(b.y, air, glass, b.z),
+      height: heightFit(b.y, air, glass, b.z, lob),
     };
     q.speed = 1 / (1 + (Math.hypot(b.vx, b.vz) / (air ? 24 : 17)) ** 3);
     q.still = late > 0 ? Math.max(0.25, 1 - late * 2.6) : 1;
@@ -72,14 +74,14 @@
   }
 
   /* The body is an obstacle too: a ball that flies through the player cannot be hit afterwards, and a ball that passes very near disturbs the swing.
-     near[i]: how near the ball came to the body by moment i/90; block: when it hit the player. */
+     near[i]: how near the ball came to the body by moment i/90; block: when it hit the player. The racket is up under a lob, so before the bounce a lob has more time. */
   const place = (path, t, o) => { if (path.pos) path.pos(t, o); else { const p = path.at(t); o.x = p.x; o.z = p.z; } return o; }, tmp = { x: 0, z: 0 };
   function clearance(tr, path) {
     if (path.near && path.near.tr === tr) return path.near;
     if (!tr.s90) { const n = Math.ceil(tr.dur * 90) + 1, s = tr.s90 = new Float32Array(n * 3), b = {}; for (let i = 0; i < n; i++) { P.at(tr, i / 90, b); s[i * 3] = b.x; s[i * 3 + 1] = b.y; s[i * 3 + 2] = b.z; } }
     const s = tr.s90, n = s.length / 3, min = new Float32Array(n); let m = 81, block = 1e9;
     for (let i = 0; i < n; i++) {
-      if (s[i * 3 + 1] < 1.8 && s[i * 3 + 2] > 0) { place(path, i / 90, tmp); const dx = s[i * 3] - tmp.x, dz = s[i * 3 + 2] - tmp.z, d = dx * dx + dz * dz; if (d < m) m = d; if (d < 0.1156 && block > 1e8) block = i / 90; }
+      if (s[i * 3 + 1] < (tr.lob && i / 90 < tr.events[0].t ? LOW : 1.8) && s[i * 3 + 2] > 0) { place(path, i / 90, tmp); const dx = s[i * 3] - tmp.x, dz = s[i * 3 + 2] - tmp.z, d = dx * dx + dz * dz; if (d < m) m = d; if (d < 0.1156 && block > 1e8) block = i / 90; }
       min[i] = m;
     }
     for (let i = 0; i < n; i++) min[i] = Math.sqrt(min[i]);
@@ -94,7 +96,7 @@
     for (let i = 0, t = t0; i < n; i++, t += 1 / 90) {
       const q = P.at(tr, t, {}), air = t < tf; ts[i] = t; b.push(q);
       if (q.y > 2.8 || q.y < 0.06 || q.z < 0.08) continue;
-      top[i] = 1.000001 * heightFit(q.y, air, t > tg, q.z) / (1 + (Math.hypot(q.vx, q.vz) / (air ? 24 : 17)) ** 3) * clamp(0.35 + (COURT.halfL - q.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfW - Math.abs(q.x)) / 1.1, 0.3, 1);
+      top[i] = 1.000001 * heightFit(q.y, air, t > tg, q.z, tr.lob) / (1 + (Math.hypot(q.vx, q.vz) / (air ? 24 : 17)) ** 3) * clamp(0.35 + (COURT.halfL - q.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfW - Math.abs(q.x)) / 1.1, 0.3, 1);
     }
     g = { t1, n, b, top, ts }; all.set(key, g); return g;
   }
@@ -107,12 +109,12 @@
       const t = g.ts[i]; if (t > t1 + 1e-6 || near && t > near.block) break; if (g.top[i] <= low) continue;
       const b = g.b[i]; place(path, t, p); const dx = b.x - p.x, dz = b.z - p.z; if (dx * dx + dz * dz > R2) continue;
       if (!near) { near = clearance(tr, path); if (t > near.block) break; }
-      const c = contactQuality(b, p, handSide, path.end - t + 0.08, t < tr.tf, t > tr.tg); if (!c) continue;
+      const c = contactQuality(b, p, handSide, path.end - t + 0.08, t < tr.tf, t > tr.tg, tr.lob); if (!c) continue;
       const k = Math.min(near.min.length - 1, Math.floor((t - 0.12) * 90)); c.parts.body = k > 0 ? clamp(0.5 + (near.min[k] - 0.34) / 0.6, 0.5, 1) : 1; c.q *= c.parts.body;
       if (c.q > low) { low = c.q; best = c; at = i; best.player = { x: p.x, z: p.z }; }
     }
     if (!best) return null; const b = g.b[at];
-    return { ...best, foesUp: !!tr.foesUp, t: g.ts[at], ball: { x: b.x, y: b.y, z: b.z }, speed: Math.hypot(b.vx, b.vy, b.vz) };
+    return { ...best, foesUp: !!tr.foesUp, lob: !!tr.lob && g.ts[at] < tr.tf, t: g.ts[at], ball: { x: b.x, y: b.y, z: b.z }, speed: Math.hypot(b.vx, b.vy, b.vz) };
   }
 
   /* ---------- Phases: before the bounce, before the glass, after the first wall, after the second ---------- */
@@ -158,7 +160,7 @@
   const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], near: ['bandeja', 'topspin', 'smash'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'], step: ['lob', 'chiquita', 'drive'] };
   const STEP = 7.4;                // from here the pair can reach the net behind a slow ball, if the opponents are there. Not after two walls: the theory recommends the lob from the corner
   // The situation selects the set: the first one that agrees with the contact.
-  const SITUATIONS = [['late', c => c.phase !== 'air' && c.ball.y <= HIGH.from && c.ball.z >= LATE.z && !!c.player && frontOf(c) < LATE.front], ['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['near', c => c.ball.y > OVER && c.ball.z < NEAR], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['step', c => !!c.foesUp && c.ball.z < STEP && c.phase !== 'glass2'], ['ground', () => true]];
+  const SITUATIONS = [['late', c => c.phase !== 'air' && c.ball.y <= HIGH.from && c.ball.z >= LATE.z && !!c.player && frontOf(c) < LATE.front], ['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['near', c => isOver(c) && c.ball.z < NEAR], ['over', isOver], ['net', c => c.phase === 'air'], ['step', c => !!c.foesUp && c.ball.z < STEP && c.phase !== 'glass2'], ['ground', () => true]];
   const setFor = c => SITUATIONS.find(s => s[1](c))[0], shotsFor = c => SETS[setFor(c)];
   // Until this moment the ball is, or will be, at the height of a bajada off the glass; −1: it does not rise so high.
   function highUntil(ral) {
@@ -356,6 +358,7 @@
       if (a.netY < P.netHeight(0) + 0.12) continue;
       const tr = P.simulate(from, a.v, spin), ev = tr.events;
       tr.foesUp = !D.back;                 // the opponents are at the net or on their way to it
+      tr.lob = !!V.lob;
       if (ev[0].type !== 'floor' || ev.some(e => e.surf === 'mesh' || e.type === 'out')) continue;
       if (D.back && ev[0].z > 9.6) continue;
       const walls = ev.slice(1).filter(e => e.type !== 'floor').map(e => e.type);
@@ -529,7 +532,7 @@
     return { tr, result: judge(tr, opps, ral.back, SHOTS[id].go ? contact.ball.z : undefined), opps, id, target };
   }
 
-  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, comesBack, OVER, NEAR, STEP, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
+  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, comesBack, isOver, OVER, NEAR, STEP, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
   root.Drills = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
