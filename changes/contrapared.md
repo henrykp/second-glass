@@ -1,0 +1,4 @@
+- A new shot: the contrapared. It saves a ball that is already behind you with a hit into your own back glass.
+- The contrapared has no target step, because nobody can aim it well. Its result is different each time.
+- The drill for the back glass has a fourth ball: the fast ball that passes you.
+- The theory has a new topic about the contrapared, with four questions.

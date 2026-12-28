@@ -8,7 +8,7 @@ for (const t of T.TOPICS) for (const sx of [1, -1]) test(`diagram "${t.id}", ${s
     for (const k of ['me', 'pa', 'o1', 'o2']) for (const p of [s.from[k], s.to[k]]) if (Math.abs(p.x) > 4.8 || (k[0] === 'o' ? p.z > -0.8 || p.z < -9.7 : p.z < 0.8 || p.z > 9.7)) bad.push(at + k + ' outside their half');
     for (const k of ['me', 'pa', 'o1', 'o2']) { const v = Math.hypot(s.from[k].x - s.to[k].x, s.from[k].z - s.to[k].z) / (s.tr ? s.ballT : s.t1 - s.t0); if (v > 4.6) bad.push(at + k + ' runs ' + v.toFixed(1) + ' m/s'); }
     if (!s.tr) continue;
-    const f = s.tr.events.find(e => e.type !== 'netcord');
+    const glass = s.raw.shot.id && D.SHOTS[s.raw.shot.id].glass, f = s.tr.events.find(e => e.type !== 'netcord' && !(glass && e.type === 'back' && e.z > 0));      // this shot goes into the own glass first
     if (f.type !== 'floor') bad.push(at + 'first contact ' + f.type); else if (Math.hypot(f.x - s.target.x, f.z - s.target.z) > 0.5) bad.push(at + `landed at ${f.x.toFixed(1)};${f.z.toFixed(1)}`);
     if (s.contact.y < 0.3 || s.contact.y > 2.75) bad.push(at + 'hit height ' + s.contact.y.toFixed(2));
     const h = Math.hypot(s.from[s.by].x - s.contact.x, s.from[s.by].z - s.contact.z); if (h > 1.3) bad.push(at + `${s.by} is far from the ball: ${h.toFixed(1)}`);

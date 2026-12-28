@@ -1,7 +1,7 @@
 // The table of shots: each shot is complete, the situation selects the set, and a shot can have its own rules for the contact.
 const test = require('node:test'), assert = require('node:assert');
 global.self = global; require('../js/icons.js');
-const D = require('../js/drills.js'), I = global.Icons, IDS = Object.keys(D.SHOTS);
+const D = require('../js/drills.js'), P = require('../js/physics.js'), I = global.Icons, IDS = Object.keys(D.SHOTS);
 const rally = (kind, variant, seed = 53) => D.makeRally(kind, { seed, side: 'right', hand: 'left', variant });
 
 test('each shot has a name, a picture, a usual target, targets for the review and a set', () => {
@@ -17,10 +17,11 @@ test('the situation selects the set, and each contact has one', () => {
 });
 test('the set before the contact: from the drill until the bounce, then the shots after a bounce', () => {
   assert.deepEqual([['serve', 'wall'], ['double', 'sideBack'], ['net', 'body'], ['over', 'mid'], ['pair', 'centre'], ['pair', 'lobPa']].map(([k, v]) => D.setAhead(rally(k, v), false)), ['ground', 'ground', 'net', 'over', 'net', 'over']);
-  for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) if (v !== 'high' && k !== 'over' && !/lobPa|cross/.test(v)) assert.equal(D.setAhead(rally(k, v), true), 'ground', k + v);
+  for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) if (v !== 'high' && v !== 'fast' && k !== 'over' && !/lobPa|cross/.test(v)) assert.equal(D.setAhead(rally(k, v), true), 'ground', k + v);
 });
 test('a ball that rises high off the glass shows the bajada until it drops to the waist', () => {
   const r = rally('back', 'high'), end = r.phases.glass1[1]; assert.equal(D.setAhead(r, false, 0), 'ground'); assert.equal(D.setAhead(r, true, r.best.t), 'high'); assert.equal(D.setAhead(r, true, end), 'ground');
+  const f = rally('back', 'fast'); assert.equal(D.setAhead(f, false, 0), 'ground'); assert.equal(D.setAhead(f, true, f.best.t), 'late');
   const d = rally('over', 'deep'); assert.equal(D.setAhead(d, false, 0), 'over'); assert.equal(D.setAhead(d, true, d.phases.floor[0]), 'high');
 });
 test('the bajada is the best answer to its own ball, and does not help a low ball', () => {
@@ -38,6 +39,26 @@ test('the theory and the drill give the same target for the bajada: low, between
 test('before the bounce, the names of the shots do not tell which ball it is', () => {
   for (const k of ['serve', 'back', 'double']) for (const v in D.DRILLS[k].variants) for (const t of [-3, -1.2, -0.5, 0, 0.3]) assert.equal(D.setAhead(rally(k, v), false, t), 'ground', k + v + t);
 });
+test('the contrapared goes into the own glass and over the net, has no aim, and its result is different each time', () => {
+  const codes = new Set(); let n = 0, win = 0, over = 0;
+  for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 5; s++) {
+    const r = D.makeRally('back', { seed: s * 131, side, hand, variant: 'fast' }), c = r.best, o = D.shotOptions(r, c, 24), aim = D.AIMS.contra[0];
+    assert.equal(D.setFor(c), 'late'); assert.ok(c.player.z < c.ball.z - 0.2, 'the ball is behind the player'); for (let i = 0; i < 6; i++) assert.deepEqual(D.partAim(i, 'contra', r, c), aim);
+    const plain = D.plainShot('contra', c.ball, aim), e = P.simulate(c.ball, plain.v, plain.spin, { maxFloor: 1 }).events; assert.ok(e[0].type === 'back' && e[0].surf === 'glass' && e[0].z > 0 && e[1].type === 'floor' && Math.abs(e[1].z - aim.z) < 0.3, 'own glass, then the other half');
+    n++; if (o.best.id === 'contra') win++; for (let q = 1; q <= 6; q++) { const h = D.hitBall(r, c, 'contra', aim, q * 7919 + s); codes.add(h.result.code); if (h.result.value > 0) over++; } assert.deepEqual(D.hitBall(r, c, 'contra', aim, 3).tr.pts, D.hitBall(r, c, 'contra', aim, 3).tr.pts, 'the replay is the same');
+  }
+  // Without the random error, each permitted contact hits the glass, not the fence above it, also far from the glass.
+  for (const z of [6.5, 6.8, 7.2, 8, 9]) for (const x of [-4.4, 0, 3.87]) for (const y of [0.25, 0.75, 1.02, 1.3]) { const from = { x, y, z }, h = D.plainShot('contra', from, D.AIMS.contra[0]), e = P.simulate(from, h.v, h.spin, { maxFloor: 1 }).events; assert.ok(e[0].surf === 'glass' && e[1].type === 'floor' && e[1].z < -7, JSON.stringify(from)); }
+  assert.ok(win / n > 0.8, `${win} of ${n}`); assert.ok(codes.size >= 4, [...codes].join()); assert.ok(over < n * 6 && over > n * 4.5, `${over} of ${n * 6} went over the net`);
+});
+test('the contrapared is never better than a normal hit that is possible', () => {
+  for (const [k, v] of [['back', 'glass'], ['back', 'close'], ['double', 'sideBack'], ['serve', 'wall']]) for (let s = 1; s <= 4; s++) { const r = rally(k, v, s * 97); for (const c of Object.values(r.byPhase)) if (D.setFor(c) === 'late') assert.ok(c.score < 0.6 * r.best.score, k + v); assert.ok(!D.shotsFor(r.best).includes('contra')); }
+});
+test('the own glass is allowed, but not the own fence and not the own floor', () => {
+  const ev = (...a) => ({ events: a.map(([type, surf, z], i) => ({ type, surf, z, x: 0, y: 1, t: 0.2 * (i + 1) })), dur: 3, n: 2, dt: 1, pts: new Float64Array(12).fill(5) }), code = (...a) => D.judge(ev(...a), [], false).code;
+  assert.equal(code(['back', 'glass', 10], ['floor', 'floor', -7]), 'winner'); assert.equal(code(['back', 'mesh', 10], ['floor', 'floor', -7]), 'fence'); assert.equal(code(['back', 'glass', 10], ['floor', 'floor', 4]), 'own');
+  assert.equal(code(['back', 'glass', -10], ['floor', 'floor', -7]), 'long'); assert.equal(code(['net', 'net', 0], ['floor', 'floor', 1]), 'net');
+});
 test('own rules of a shot replace only their part of the contact, and only for this shot', () => {
   const r = rally('double', 'sideBack'), c = r.best, L = D.SHOTS.low, own = L.fit, value = id => D.expected(r, c, id, D.AIMS.low[0], 40).value, was = [D.qualityFor('low', c), value('low'), value('lob')];
   assert.equal(was[0], c.q);
@@ -51,7 +72,7 @@ test('own rules of a shot replace only their part of the contact, and only for t
    If you change the scores on purpose, write the new values here and the reason in docs/decisions.md. */
 const ADVICE = {
   'back glass': ['lob', 0.63],
-  'back close': ['low', 0.95], 'back high': ['bajada', 0.63],
+  'back close': ['low', 0.95], 'back high': ['bajada', 0.63], 'back fast': ['contra', 0.35],
   'serve wall': ['lob', 0.59], 'serve body': ['lob', 0.58], 'serve centre': ['lob', 0.6], 'serve weak': ['low', 0.71],
   'double sideBack': ['lob', 0.65], 'double backSide': ['lob', 0.62], 'double sideOnly': ['lob', 0.66], 'net body': ['deep', 0.67],
   'net feet': ['low', 0.75], 'net wide': ['deep', 0.77], 'net first': ['deep', 0.71], 'over short': ['smash', 0.61],

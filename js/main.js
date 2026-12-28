@@ -16,7 +16,7 @@
   const PHASE_BTN = [['air', 'С лёта'], ['floor', 'После пола'], ['glass1', 'После стекла'], ['glass2', 'После двух']];
   const INTRO = {
     serve: 'Соперник подаёт в твой квадрат. Следи за ракеткой: какое у мяча вращение и дойдёт ли он до бокового стекла?',
-    back: 'Мяч дойдёт до заднего стекла. По месту отскока пойми, далеко ли он выйдет, и встань там. Высокий мяч можно атаковать бахадой.',
+    back: 'Мяч дойдёт до заднего стекла. По месту отскока пойми, далеко ли он выйдет, и встань там. Высокий мяч можно атаковать бахадой, а мяч за спиной спасает контрапаред.',
     double: 'Мяч летит в твой угол. Пойми, какое стекло будет первым, и встань там, куда он выйдет.',
     net: 'Соперники бьют от стекла: в корпус, в ноги или мимо. Брать с лёта или дать отскочить?',
     over: 'Над тобой свеча. По её глубине реши: атаковать, удержать сетку бандехой или отойти.',
@@ -80,7 +80,7 @@
   /* Without pauses, the buttons must show the shot that a press gives. First: the best contact that is still ahead from this position,
      so the names do not change while the ball passes the player or rises off the glass. From 0.2 s before it: the contact of a press now. */
   function setLive() {
-    const r = S.r; if (S.t < S.first || S.st !== 'fly') return Drills.setAhead(r, S.t >= S.first, S.t);
+    const r = S.r; if (S.st !== 'fly' || S.t < S.first) return Drills.setAhead(r, S.t >= S.first, S.t);
     let c = null;
     if (S.dueFor !== S.segs.length) { S.dueFor = S.segs.length; S.due = Drills.fromStand(r, livePath()); }
     for (const ph of ['floor', 'glass1', 'glass2']) { const d = S.due[ph]; if (d && d.t > S.t && (!c || Drills.worth(r, d) > Drills.worth(r, c))) c = d; }
@@ -92,8 +92,10 @@
   const shotNow = () => Drills.SETS[setNow()][S.slot], shotAt = c => Drills.shotsFor(c)[S.slot];
   // Until the user picks a target, it follows the shot.
   // S.part: a part of the court that the user selected; its point follows the shot. S.aimed: an exact point from a click.
+  // A hit into the own glass has no aim: no target step, no target on the court, and the target keys do nothing.
+  const noAim = () => !!Drills.SHOTS[S.plan ? shotAt(S.plan) : shotNow()].glass;
   function autoAim() {
-    if (S.aimed) return; if (S.part !== null) { const c = S.plan; S.target = Drills.partAim(S.part, c ? shotAt(c) : shotNow(), S.r, c); return; } const a = Drills.SHOTS[S.plan ? shotAt(S.plan) : shotNow()].aim; S.target = { x: a[0] * S.r.sx, z: a[1] };
+    if (noAim()) { S.target = { ...Drills.AIMS[S.plan ? shotAt(S.plan) : shotNow()][0] }; return; } if (S.aimed) { S.target = { ...S.aimed }; return; } if (S.part !== null) { const c = S.plan; S.target = Drills.partAim(S.part, c ? shotAt(c) : shotNow(), S.r, c); return; } const a = Drills.SHOTS[S.plan ? shotAt(S.plan) : shotNow()].aim; S.target = { x: a[0] * S.r.sx, z: a[1] };
   }
   const mine = () => S.by === 'me' ? S.contact : null;
 
@@ -114,15 +116,17 @@
   /* ---------- Players ---------- */
   const UPF = { x: 0, z: -1 }, DOWNF = { x: 0, z: 1 }, gone = { x: 0, y: 1, z: 0 };
   // The tilt of the racket face; a bajada goes from high to low.
-  const face = id => id === 'lob' ? { open: 0.9 } : id === 'bajada' ? { open: 0.04, cut: 0.45 } : { open: 0.18 };
+  const face = id => id === 'lob' ? { open: 0.9 } : id === 'bajada' ? { open: 0.04, cut: 0.45 } : id === 'contra' ? { open: 0.75 } : { open: 0.18 };
+  // A hit of our pair for the player model: a hit into the own glass turns the body around.
+  const stroke = (c, id, target) => ({ aim: Drills.SHOTS[id].glass ? { x: 0, z: 1 } : dirTo(c.ball, target || S.target), fh: Drills.isForehand(id, c), shot: id, ...face(id) });
   // Swings of a player: the opponent's hit at the start, the partner's hit before it, our hit and the reply.
   function swingsOf(k) {
     const r = S.r, L = [], mk = (t, contact, aim, o) => ({ t, contact, aim, ...o });
     if (k === 'o1') L.push(mk(0, r.from, r.v, { cut: r.spinKind ? Drills.clamp(-r.top / 34, -1, 1) : 0, wipe: r.spinKind ? Drills.clamp(Math.abs(r.side) / 32, 0, 1) : 0, open: r.serve ? r.spinKind ? Drills.clamp(0.22 - r.top / 70, 0.05, 0.7) : 0.3 : r.lob ? 0.95 : 0.12, air: !r.back && !r.serve }));
     if (k === 'pa' && S.pre.hit) L.push(mk(-S.pre.T, S.pre.hit, S.pre.v, { air: r.back }));
-    if (k === 'pa' && S.by === 'pa') L.push(mk(S.contact.t, S.contact.ball, dirTo(S.contact.ball, S.target), { air: S.phase === 'air', shot: S.shot, ...face(S.shot), fh: S.contact.fh }));
-    if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, dirTo(S.paPlan.ball, o.target), { air: S.paPlan.phase === 'air', shot: o.id, ...face(o.id), fh: S.paPlan.fh })); }
-    if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan, shot = c && (S.by ? S.shot : shotAt(c)); if (c) L.push(mk(c.t, c.ball, dirTo(c.ball, S.target), { air: S.phase === 'air', shot, ...face(shot), fh: c.fh, ...(over() ? null : S.go) })); }
+    if (k === 'pa' && S.by === 'pa') L.push(mk(S.contact.t, S.contact.ball, null, { air: S.phase === 'air', ...stroke(S.contact, S.shot) }));
+    if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, null, { air: S.paPlan.phase === 'air', ...stroke(S.paPlan, o.id, o.target) })); }
+    if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan, shot = c && (S.by ? S.shot : shotAt(c)); if (c) L.push(mk(c.t, c.ball, null, { air: S.phase === 'air', ...stroke(c, shot), ...(over() ? null : S.go) })); else if (!S.by && S.guess && S.guess.glass && S.guess.back === undefined) L.push(S.guess); }
     const h = S.our && S.our.result.hit; if (h && k === (h.i ? 'o2' : 'o1')) L.push(mk(S.contact.t + h.t, h, S.reply ? dirTo(h, S.replyTo) : DOWNF, { air: /olley|smash|bandeja|Over/.test(h.code), fh: h.fh, start: S.contact.t }));
     // adjacent swings do not overlap: the first has time to end, the second starts from the same stance
     for (let i = 1; i < L.length; i++) { const d = L[i].t - L[i - 1].t, m = L[i - 1].t + d * 0.45; if (d < 1.95) L[i - 1].to = m; L[i].start = Math.max(d < 1.95 ? m : L[i].t - 1, L[i].start === undefined ? -99 : L[i].start); }
@@ -131,7 +135,7 @@
   const dirTo = (a, b) => ({ x: b.x - a.x, z: b.z - a.z });
   // The step track is rebuilt only when the player's plan changes.
   function track(k) {
-    const T = S.tracks, c = S.contact, L = k === 'me' ? S.segs : k === 'pa' ? S.paSegs : null, end = L && L.length ? L[L.length - 1] : null, aim = k === 'me' && (S.plan || c), key = [L ? L.length : 0, end ? end.t0 : 0, end && end.to ? end.to.x : 0, c ? c.t : 0, k === 'me' && S.plan ? S.plan.t : 0, aim ? S.target.x : 0, aim ? S.target.z : 0, S.by, S.slot, over()].join();
+    const T = S.tracks, c = S.contact, L = k === 'me' ? S.segs : k === 'pa' ? S.paSegs : null, end = L && L.length ? L[L.length - 1] : null, aim = k === 'me' && (S.plan || c), key = [L ? L.length : 0, end ? end.t0 : 0, end && end.to ? end.to.x : 0, c ? c.t : 0, k === 'me' && S.plan ? S.plan.t : 0, aim ? S.target.x : 0, aim ? S.target.z : 0, S.by, S.slot, over(), k === 'me' && !!S.guess && !!S.guess.glass && S.guess.back === undefined].join();
     const old = T[k]; if (old && old.key === key) return old;
     const r = S.r, mine = k === 'me' || k === 'pa', i = k === 'o2' ? 1 : 0, sw = swingsOf(k), pos = k === 'me' ? meAt : k === 'pa' ? partnerAt : t => oppAt(i, t), hs = k === 'me' ? r.handSide : k === 'pa' ? 1 : r.foes[i];
     const hits = sw.map(w => { const lat = (w.contact.x - pos(w.t).x) * (mine ? 1 : -1), over = w.contact.y > Drills.OVER; w.s = over || w.fh || w.fh === undefined && Math.abs(lat) < 0.1 ? hs : w.fh === false ? -hs : Math.sign(lat); return { t: w.t, s: w.s, aim: w.aim, over, air: !!w.air }; });
@@ -160,14 +164,15 @@
   function strike(c, phase, by) {
     S.by = by || 'me'; S.contact = c; S.phase = c.phase = phase;
     if (S.by === 'pa') { const o = Drills.shotOptions(S.r, c, 14).best; S.shot = o.id; S.target = o.target; } else S.shot = shotAt(c); S.illegal = S.r.serve && c.t < S.first;
+    const high = S.shot === 'lob' || Drills.SHOTS[S.shot].glass;
     S.our = struck(c, S.shot, S.target); const h = S.our.result.hit, base = S.our.opps, t = c.t;
     S.oppPath = base.map((o, i) => {
       if (h && h.i === i) { const p = Drills.replyFrom(o, h, S.r.foes[i]); h.fh = p.fh; return Drills.makePath(o, p, t + p.wait, 0, { v: p.v, a: 24 }); }
-      const back = S.shot === 'lob' && S.our.result.value > 0; return Drills.makePath(o, { x: o.x, z: S.r.back ? o.z : back ? Math.max(-7, o.z - 2.4) : Math.min(o.z + 0.4, -2.8) }, t + 0.35, 0, { v: 3, a: 7 });
+      const back = high && S.our.result.value > 0; return Drills.makePath(o, { x: o.x, z: S.r.back ? o.z : back ? Math.max(-7, o.z - 2.4) : Math.min(o.z + 0.4, -2.8) }, t + 0.35, 0, { v: 3, a: 7 });
     });
     if (h) { S.replyTo = { x: S.r.sx * (h.i ? 2.4 : -2.4), z: 7.2 }; const fast = h.y > 1.5 && !S.r.back; S.reply = Physics.simulate(h, Physics.aimClear(h, S.replyTo, fast ? 0.1 : 0.35, fast ? 25 : 14, { x: 0, y: 0, z: 0 }).v, null, { maxFloor: 5 }); }
-    // after a lob the pair goes to the net, otherwise it returns to base
-    const go = (S.shot === 'lob' || S.r.back) && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
+    // after a lob the pair goes to the net, otherwise it returns to base. After a contrapared it stays back, because a hard overhead can follow
+    const go = (S.shot === 'lob' || S.r.back) && !Drills.SHOTS[S.shot].glass && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
     S.segs = S.segs.filter(s => s.t0 <= t); const p = meAt(t); if (S.by === 'me' || S.r.back && go) S.segs.push(Drills.makePath({ x: p.x, z: p.z }, { x: S.r.back ? Drills.clamp(p.x, -3.2, 3.2) : S.r.sx * 2.4, z }, t + 0.3, 0)); if (go) { const q = partnerAt(t); sendPartner({ x: S.r.back ? q.x : S.r.partner.x, z }, t + 0.3); }
     S.think = S.by === 'me' && !S.illegal ? Drills.shotSteps(S.r, c, 24) : null; const res = S.our.result, land = S.our.tr.events[0]; S.end = t + (S.illegal ? 0.9 : h ? h.t + 0.55 : Math.min(2.6, (S.our.tr.events[1] || land || { t: 1 }).t + 0.35)); S.st = 'out';
     S.dist = res; panel();
@@ -189,16 +194,18 @@
     if (S.st !== 'fly' || S.whiffT && S.t < S.whiffT + 0.45) return;
     const c = contactNow();
     const g = S.guess; S.guess = null;
-    if (c) { S.go = { start: S.t, u0: g && g.fh === c.fh ? phaseOf(S.t, g, -1, 1) : undefined }; S.plan = c; S.phase = c.phase; S.freezeAt = 1e9; S.committed = true; autoAim(); }
+    if (c) { S.go = { start: S.t, u0: g && g.fh === Drills.isForehand(shotAt(c), c) ? phaseOf(S.t, g, -1, 1) : undefined }; S.plan = c; S.phase = c.phase; S.freezeAt = 1e9; S.committed = true; autoAim(); }
     else { S.whiffT = S.t; S.whiff = { s: (g ? g.fh : true) ? 1 : -1, u0: g ? phaseOf(S.t, g, -1, 1) : undefined }; }
   }
   /* Without pauses: until you hit, the player takes the racket back early on the side where the ball will arrive, and waits. Players do the same on a court. */
+  const turnFor = c => !!c && !!Drills.SHOTS[shotAt(c)].glass;
   function getReady() {
     const n = S.segs.length, was = S.guess; if (S.committed || S.whiff || S.paPlan) return;
     if (was && was.back !== undefined) { if (S.t < was.back + 0.2) return; S.guess = null; S.readyFor = 0; }      // changed their mind: first the racket returns to the ready position
-    if (S.readyFor === n) return; const c = Drills.fromStand(S.r, livePath()).best; S.readyFor = n; if (!c || c.t < S.t + 0.05) return;
-    if (S.guess && S.guess.fh !== c.fh) { S.guess.back = S.t; return; }
-    S.guess = { t: c.t, contact: c.ball, ball: c.ball, phase: c.phase, aim: dirTo(c.ball, S.target), air: c.phase === 'air', open: 0.18, fh: c.fh, s: c.fh ? S.r.handSide : -S.r.handSide, held: -0.2, start: S.guess ? S.guess.start : S.t };
+    if (S.readyC && S.readyC.n === n && S.readyFor === n && S.readyC.glass === turnFor(S.readyC.c)) return;
+    const c = S.readyC && S.readyC.n === n ? S.readyC.c : Drills.fromStand(S.r, livePath()).best, glass = turnFor(c), fh = c && (glass ? !c.fh : c.fh); S.readyC = { n, c, glass }; S.readyFor = n; if (!c || c.t < S.t + 0.05) return;
+    if (S.guess && (S.guess.fh !== fh || S.guess.glass !== glass)) { S.guess.back = S.t; return; }
+    S.guess = { t: c.t, contact: c.ball, ball: c.ball, phase: c.phase, player: c.player, glass, aim: glass ? { x: 0, z: 1 } : dirTo(c.ball, S.target), air: c.phase === 'air', open: 0.18, fh, s: fh ? S.r.handSide : -S.r.handSide, held: -0.2, start: S.guess ? S.guess.start : S.t };
   }
   function confirmShot() { if (S.st === 'freezeB') { S.st = 'fly'; S.committed = true; S.freezeAt = 1e9; cam.ox = cam.oy = 0; panel(); } }
 
@@ -310,14 +317,14 @@
     const bob = Math.sin(S.t * 2.4) * 0.006 + Math.abs(head.step) * 0.5 + head.ly, sway = head.lx + head.step, wide = Math.tan(c.fov * Math.PI / 360) / 0.754, ready = { hand: at(hs * 0.72 * Math.min(1.1, c.aspect / 1.25) + sway, -0.64 + bob, 0.84 / wide), dir: d(-hs * 0.5, 0.72, 0.42), normal: d(hs * 0.75, 0.1, -0.7) };
     let ps = ready, fr = null; const k = mine() || (S.committed || S.mode === 'pause' ? S.plan : null) || (S.whiffT ? { t: S.whiffT + 0.12, ghost: true } : S.guess);
     if (k) {
-      const SHOT = mine() ? S.shot : k.ghost ? 'low' : shotAt(k), sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, aim = V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
+      const SHOT = mine() ? S.shot : k.ghost ? 'low' : shotAt(k), sw = k.ghost ? { t: k.t, start: S.whiffT, u0: S.whiff.u0 } : k === S.guess ? k : { t: k.t, ...S.go }, u = phaseOf(S.t, sw, -0.62, 0.8), m = meAt(Math.min(S.t, k.t)), ball = k.ghost ? at(hs * S.whiff.s * 0.5, -0.45, 0.8) : V(k.ball.x, k.ball.y, k.ball.z), turn = !k.ghost && !!Drills.SHOTS[SHOT].glass, s = (k.ghost ? S.whiff.s > 0 : k.fh) || ball.y > Drills.OVER ? hs : -hs, sc = turn ? Math.sign(ball.clone().sub(c.position).dot(R)) || 1 : s, aim = turn ? V(0, 0, 1) : V(S.target.x - ball.x, 0, S.target.z - ball.z).normalize();
       // cut: the hand goes from above the ball to below it, as the theory says about the bajada
-      const cut = SHOT === 'bajada', high = ball.y - c.position.y, up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : SHOT === 'smash' ? -0.35 : SHOT === 'bajada' ? -0.1 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
-      const back = up ? { hand: at(hs * 0.42, 0.02, 0.4), dir: d(hs * 0.25, 0.8, -0.5), normal: nrm } : { hand: at(s * 0.5, cut ? high + 0.12 : -0.24, 0.42), dir: d(s * 0.5, 0.75, -0.25), normal: nrm }, hit = { hand: ball.clone().addScaledVector(dir, -0.32), dir, normal: nrm }, fol = { hand: at(-s * 0.12, SHOT === 'lob' ? 0.12 : up ? -0.3 : cut ? -0.42 : -0.12, 0.72), dir: d(-s * 0.45, 0.75, 0.3), normal: nrm };
+      const cut = SHOT === 'bajada', high = ball.y - c.position.y, up = ball.y > Drills.OVER, side = V(1, 0, 0), dir = side.clone().multiplyScalar(0.92 * s).add(V(0, up ? 2.6 : ball.y > 1.2 ? 0.5 : -0.12, -0.12)).normalize(), nrm = aim.clone().setY(SHOT === 'lob' ? 0.9 : turn ? 0.75 : SHOT === 'smash' ? -0.35 : SHOT === 'bajada' ? -0.1 : SHOT === 'drive' || SHOT === 'punch' ? 0.05 : 0.3);
+      const back = up ? { hand: at(hs * 0.42, 0.02, 0.4), dir: d(hs * 0.25, 0.8, -0.5), normal: nrm } : { hand: at(sc * 0.5, cut ? high + 0.12 : -0.24, 0.42), dir: d(sc * 0.5, 0.75, -0.25), normal: nrm }, hit = { hand: ball.clone().addScaledVector(dir, -0.32), dir, normal: nrm }, fol = { hand: at(-sc * 0.12, SHOT === 'lob' || turn ? 0.12 : up ? -0.3 : cut ? -0.42 : -0.12, 0.72), dir: d(-sc * 0.45, 0.75, 0.3), normal: nrm };
       // the racket moves in an arc: back, down behind the ball, through the contact point and on towards the target
-      const K = (u, p) => ({ u, ...p }), far = aim.clone().multiplyScalar(up ? 0.22 : 0.26), drop = up ? { hand: at(hs * 0.4, 0.16, 0.36), dir: d(hs * 0.2, -0.2, -0.9), normal: nrm } : { hand: at(s * 0.56, cut ? high + 0.04 : Math.min(-0.3, high - 0.12), 0.4), dir: d(s * 0.75, cut ? 0.45 : 0.05, -0.4), normal: nrm }, ext = { hand: hit.hand.clone().add(far).add(V(0, up ? -0.12 : cut ? -0.14 : 0.08, 0)), dir: dir.clone().add(d(0, 0, 0.7)), normal: nrm };
-      const keys = [K(-0.62, ready), K(-0.34, back), K(-0.15, drop), K(0, hit), K(0.09, ext), K(0.27, fol), K(0.8, ready)]; keys.twist = FPT[up ? 2 : s === hs ? 0 : 1].map(a => a * hs); ps = swingAt(keys, u);
-      const to = ball.clone().sub(c.position); fr = Head.free(u, up ? 'over' : s === hs ? 'fh' : 'bh', -hs, { r: to.dot(R), u: to.dot(U), f: to.dot(F) });
+      const K = (u, p) => ({ u, ...p }), far = aim.clone().multiplyScalar(up ? 0.22 : 0.26), drop = up ? { hand: at(hs * 0.4, 0.16, 0.36), dir: d(hs * 0.2, -0.2, -0.9), normal: nrm } : { hand: at(sc * 0.56, cut ? high + 0.04 : Math.min(-0.3, high - 0.12), 0.4), dir: d(sc * 0.75, cut ? 0.45 : 0.05, -0.4), normal: nrm }, ext = { hand: hit.hand.clone().add(far).add(V(0, up ? -0.12 : cut ? -0.14 : 0.08, 0)), dir: dir.clone().add(d(0, 0, 0.7)), normal: nrm };
+      const keys = [K(-0.62, ready), K(-0.34, back), K(-0.15, drop), K(0, hit), K(0.09, ext), K(0.27, fol), K(0.8, ready)]; keys.twist = FPT[up ? 2 : sc === hs ? 0 : 1].map(a => a * hs); ps = swingAt(keys, u);
+      const to = ball.clone().sub(c.position); fr = Head.free(u, up ? 'over' : sc === hs ? 'fh' : 'bh', -hs, { r: to.dot(R), u: to.dot(U), f: to.dot(F) });
     }
     // the same limit as for the players: if the plan changes on the move, the hand moves quickly but does not jump. Measured relative to the view.
     if (!ps.q) ps = { hand: ps.hand, q: Figures.turnOf(ps.dir, ps.normal) }; const m = fp.mem, dt = m ? Math.abs(S.t - m.t) : 9, st = Math.max(dt, 1 / 120), inv = c.quaternion.clone().invert(); let h = ps.hand.clone().applyMatrix4(c.matrixWorldInverse), q = inv.multiply(ps.q);
@@ -344,7 +351,7 @@
   function draw(dt) {
     camera(dt); const rev = over(), t = S.t, ball = ballAt(t); people(t, rev); firstPerson();
     world.drawBall(ballAt, t, allEvents(), rev ? 0.02 : 0.011);
-    const choose = S.st === 'freezeA' || S.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre'), aim = S.st === 'freezeB' || choose && S.mode !== 'pause', tgt = aim && (S.mode !== 'pause' || S.aiming) || rev && S.contact ? S.target : null, hov = hover && hover.z < 0 && aim ? hover : null, me = here('me', t);
+    const choose = S.st === 'freezeA' || S.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre'), wild = rev ? !!S.shot && !!Drills.SHOTS[S.shot].glass : noAim(), aim = !wild && (S.st === 'freezeB' || choose && S.mode !== 'pause'), tgt = !wild && (aim && (S.mode !== 'pause' || S.aiming) || rev && S.contact) ? S.target : null, hov = hover && hover.z < 0 && aim ? hover : null, me = here('me', t);
     world.put(world.stand, rev ? S.stand : null); world.showSpots(spotsOn() ? S.spots : rev ? S.spots.map((p, i) => i === S.spot ? null : p) : null, S.spot); world.put(world.ideal, rev ? S.rev.ideal : null);
     const part = aim && (S.mode !== 'pause' || S.aiming) ? Drills.partOf(S.target) : null; world.showPart(part === null ? null : Drills.PARTS[part]); world.put(world.target, tgt); world.put(world.reach, rev || S.st === 'out' ? null : me); world.put(world.hover, hov);
     const fly = !rev && t >= 0 && S.st !== 'out', hint = fly && aid() === 'path'; if (fly || !S.had) S.had = S.had ? Levels.easier(S.had, played()) : played(); reading(fly && aid() !== 'none', t); const pk = `${rev}${hint}${!!S.our}`;
@@ -380,17 +387,24 @@
     if (!S) return; Sound.boot();
     const live = S.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre');
     if (p.z > 0.4) { let k = -1, m = 1.5; S.spots.forEach((s, i) => { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < m) { m = d; k = i; } }); if (k >= 0) chooseSpot(k); }
-    else if (p.z < -0.4 && (S.st === 'freezeB' || live && !S.committed)) { S.aimed = true; S.part = null; S.target = { x: Drills.clamp(p.x, -4.7, 4.7), z: Drills.clamp(p.z, -9.6, -0.8) }; if (S.st === 'freezeB' && !S.aiming) toAim(); else showPart(); }
+    else if (p.z < -0.4 && (S.st === 'freezeB' || live && !S.committed) && !noAim()) { S.part = null; S.target = { x: Drills.clamp(p.x, -4.7, 4.7), z: Drills.clamp(p.z, -9.6, -0.8) }; S.aimed = { ...S.target }; if (S.st === 'freezeB' && !S.aiming) toAim(); else showPart(); }
   }
   const map = new CourtMap($('map'), { k: 1.6, ghost: true, pick, hover: p => { hover = p; } });
   function start() { if (!S) return; Sound.boot(); S.mode = cfg.mode; S.st = 'pre'; panel(); }
   function main() { if (!S) return; Sound.boot(); if (S.st === 'ready') start(); else if (S.st === 'review' && set.list.length >= SET && !set.seen) { set.seen = true; S.st = 'summary'; S.playing = false; panel(); } else if (over()) { newRally(); start(); } else if (S.st === 'freezeB') S.aiming ? confirmShot() : toAim(); else if (S.mode !== 'pause') swing(); }
   function again() { const seed = S.r.seed, v = S.r.variant; const full = set; newRally(seed, (cfg.variant[cfg.drill] || 'mix') === 'mix' ? 'mix' : v); set = full; S.again = true; start(); }
   // The last decision has two steps: the shot, then the part of the court.
-  function toAim() { if (S.st !== 'freezeB') return; S.aiming = true; panel(); }
-  function setPart(i) { if (!(S.st === 'freezeB' || S.mode !== 'pause' && !S.committed && (S.st === 'fly' || S.st === 'pre'))) return; S.part = +i; S.aimed = false; autoAim(); showPart(); }
-  function showPart() { const k = Drills.partOf(S.target); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.part === k)); }
-  function setShot(n) { S.slot = cfg.slot = +n; save(); if (!over() && S.st !== 'out') autoAim(); document.querySelectorAll('[data-shot]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shot === S.slot)); showPart(); }
+  function toAim() { if (S.st !== 'freezeB') return; if (noAim()) return confirmShot(); S.aiming = true; panel(); }
+  function setPart(i) { if (!(S.st === 'freezeB' || S.mode !== 'pause' && !S.committed && (S.st === 'fly' || S.st === 'pre'))) return; if (noAim()) return; S.part = +i; S.aimed = false; autoAim(); showPart(); }
+  // The caption offers a click on the court. It keeps its space when a click does nothing, so the map does not move during a rally.
+  const showCap = () => { $('mapcap').style.visibility = noAim() ? 'hidden' : ''; };
+  function showPart() {
+    showCap(); const k = noAim() ? -1 : Drills.partOf(S.target); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.part === k));
+  }
+  function setShot(n) {
+    const wild = noAim(); S.slot = cfg.slot = +n; save(); if (!over() && S.st !== 'out') autoAim(); document.querySelectorAll('[data-shot]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shot === S.slot)); showPart();
+    if (S.st === 'freezeB' && noAim() !== wild) { S.aiming = false; panel(); }      // a shot without a target step changes the main button, and it closes an open target step
+  }
   addEventListener('keydown', e => {
     if (tab !== 'play') return;
     if ($('settings').open || !S || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -429,11 +443,12 @@
   const pathBar = n => `<ol class="path" aria-label="${$t('Шаги решения')}">${[$t('Место'), $t('Момент'), $t('Удар'), $t('Цель')].map((x, i) => `<li${i === n ? ' aria-current="step"' : i < n ? ' class="done"' : ''}>${i === 0 && n === 1 ? `<button data-back title="Backspace">${$t('Место: {n}', { n: S.spot + 1 })}</button>` : i === 2 && n === 3 ? `<button data-back title="Backspace">${$t('Удар: {x}', { x: $t(Drills.SHOTS[shotNow()].name).toLowerCase() })}</button>` : x}</li>`).join('')}</ol>`;
   const spotBtns = () => '<div class="pick">' + S.spots.map((p, i) => `<button data-spot="${i}" aria-pressed="${S.spot === i}"><span class="disc">${i + 1}</span>${I.arrow(p.x - S.r.home.x, p.z - S.r.home.z)}<span>${Coach.steps(S.r.home, p).replace(', ', ',<br>')}</span></button>`).join('') + '</div>';
   const phaseBtns = () => `<div class="pick tall">${PHASE_BTN.concat(S.r.pair ? [['pa', 'Берёт партнёр']] : []).map(([p, a], i) => `<button data-phase="${p}">${I.phase[p]}<span class="t"><span class="disc">${i + 1}</span>${$t(a)}</span></button>`).join('')}</div>`;
-  const shotBtns = live => `<div class="pick${live ? '' : ' tall three'}">` + Drills.SETS[S.setShown = setNow()].map((id, i) => `<button data-shot="${i}" aria-pressed="${S.slot === i}">${live ? `<kbd>${'QWE'[i]}</kbd><span>${$t(Drills.SHOTS[id].name)}</span>` : `${I.shot[id]}<span class="t"><span class="disc">${i + 1}</span>${$t(Drills.SHOTS[id].name)}</span>`}</button>`).join('') + '</div>';
+  const shotName = id => $t(Drills.SHOTS[id].name).replace(/(контра|contra)(?=паред|pared)/i, '$1&shy;');      // a long name may continue on a second line
+  const shotBtns = live => `<div class="pick${live ? '' : ' tall three'}">` + Drills.SETS[S.setShown = setNow()].map((id, i) => `<button data-shot="${i}" aria-pressed="${S.slot === i}">${live ? `<kbd>${'QWE'[i]}</kbd><span>${shotName(id)}</span>` : `${I.shot[id]}<span class="t"><span class="disc">${i + 1}</span><span>${shotName(id)}</span></span>`}</button>`).join('') + '</div>';
 
   // A small court with the net at the bottom, as the user sees it. live: letters only, because there is no time to read.
   const PARTS = 'ASDZXC', PART = ['Глубоко слева', 'Глубоко в центр', 'Глубоко справа', 'Коротко слева', 'Коротко в центр', 'Коротко справа'];
-  const partBtns = live => { const k = Drills.partOf(S.target); return `<div class="parts${live ? ' live' : ''}" role="group" aria-label="${$t('Часть корта')}">${PART.map((x, i) => `<button data-part="${i}" aria-pressed="${i === k}"${live ? ` aria-label="${$t(x)}" title="${$t(x)}"><kbd>${PARTS[i]}</kbd><i></i>` : `><span class="disc">${i + 1}</span>${$t(x)}`}</button>`).join('')}</div>`; };
+  const partBtns = live => { const k = noAim() ? -1 : Drills.partOf(S.target); return `<div class="parts${live ? ' live' : ''}" role="group" aria-label="${$t('Часть корта')}">${PART.map((x, i) => `<button data-part="${i}" aria-pressed="${i === k}"${live ? ` aria-label="${$t(x)}" title="${$t(x)}"><kbd>${PARTS[i]}</kbd><i></i>` : `><span class="disc">${i + 1}</span>${$t(x)}`}</button>`).join('')}</div>`; };
 
   function hud() {
     if (S.st === 'ready' || S.st === 'summary') return put('hud', '');
@@ -455,10 +470,10 @@
     S.dock = 0;     const st = S.st, live = S.mode !== 'pause', box = $('dock'), was = box.dataset.k; let h = '', cap = '', k = '';
     if (st === 'freezeA' && S.spot === null) { k = 'a'; h = `<div class="ask"><h2>${S.r.pair ? $t('Чей мяч и куда встанешь?') : $t('Куда встанешь?')}</h2>${pathBar(0)}</div>${aid() !== 'none' && S.r.spinKind ? `<p class="muted spin">${$t('Подача: {x}', { x: Coach.spinName(S.r) })}</p>` : ''}${spotBtns()}`; }
     else if (st === 'freezeA') { k = 'b'; h = `<div class="ask"><h2>${S.r.pair ? $t('Кто бьёт и когда?') : $t('Когда бьёшь?')}</h2>${pathBar(1)}</div>${phaseBtns()}`; }
-    else if (st === 'freezeB') { autoAim(); k = S.aiming ? 'd' : 'c'; if (S.aiming) cap = $t('Или кликни в точку на корте'); h = `<div class="ask"><h2>${S.aiming ? $t('Куда бьёшь?') : $t('Каким ударом?')}</h2>${pathBar(S.aiming ? 3 : 2)}</div><div class="row2">${S.aiming ? partBtns() : shotBtns()}<button class="main" data-hit>${S.aiming ? $t('Бить') : $t('Дальше')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
+    else if (st === 'freezeB') { autoAim(); k = S.aiming ? 'd' : 'c'; if (S.aiming) cap = $t('Или кликни в точку на корте'); h = `<div class="ask"><h2>${S.aiming ? $t('Куда бьёшь?') : $t('Каким ударом?')}</h2>${pathBar(S.aiming ? 3 : 2)}</div><div class="row2">${S.aiming ? partBtns() : shotBtns()}<button class="main" data-hit>${S.aiming || noAim() ? $t('Бить') : $t('Дальше')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
     else if (live && (st === 'fly' || st === 'pre')) { k = 'live'; autoAim(); cap = $t('Или кликни в точку на корте'); h = `<div class="row2">${st === 'fly' ? spotBtns() : `<div class="pick"><button disabled class="wait">${$t('Жди удара соперника. Здесь появятся три точки.')}</button></div>`}${partBtns(true)}</div><div class="row2">${shotBtns(true)}<button class="main" data-hit>${$t('Удар##кнопка')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
     box.dataset.k = k; put('dock', h); if (k && k !== was) { box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); say(box.querySelector('h2') ? box.querySelector('h2').textContent : ''); }
-    $('mapcap').textContent = cap; $('mapbox').classList.toggle('aim', !!cap && !live); $('mapbox').hidden = over() || small() && st === 'ready';
+    $('mapcap').textContent = cap; showCap(); $('mapbox').classList.toggle('aim', !!cap && !live); $('mapbox').hidden = over() || small() && st === 'ready';
   }
 
   /* Review: first the conclusion, then the weakest part, the rest on request. */
@@ -472,7 +487,7 @@
     put('acts', `<div class="two"><button class="line" data-again>${$t('Повторить')} <kbd>R</kbd></button><button class="main" data-go>${last ? $t('Итог подхода') : $t('Дальше')} <kbd>${$t('Пробел')}</kbd></button></div>`);
     say(`${$t('{n} из {m}', { n: v.total, m: 100 })}. ${v.head}. ${low.v <= 0.8 ? $t(low.name) + ': ' + low.text : ''}`);
   }
-  const learn = () => ({ centre: 'centre', mine: 'centre', lobPa: 'switch', cross: 'switch', sideOnly: 'side', first: 'attack' }[S.r.variant] || Home.TOPIC[cfg.drill]);
+  const learn = () => ({ centre: 'centre', mine: 'centre', lobPa: 'switch', cross: 'switch', sideOnly: 'side', first: 'attack', fast: 'contra' }[S.r.variant] || Home.TOPIC[cfg.drill]);
   function summary() {
     const by = {}; for (const x of set.list) for (const [n, v] of x.rows) (by[n] = by[n] || []).push(v); const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
     const names = Object.keys(by).sort((a, b) => avg(by[a]) - avg(by[b])), low = names[0], lv = Math.round(avg(by[low]) * 100), d = set.prev === undefined ? null : set.avg - set.prev, best = Math.max(...set.list.map(x => x.v)), had = set.had || played(), lvl = Levels.find(had);
@@ -651,5 +666,5 @@
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); fail($t('Видеокарта отключилась'), $t('Прогресс сохранён. Обнови страницу, и корт вернётся.'), true); });
   };
   requestAnimationFrame(() => setTimeout(open));
-  window.__padel = { tour, get moves() { return S.mv ? S.mv.L : []; }, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, setPart, toAim, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
+  window.__padel = { tour, get moves() { return S.mv ? S.mv.L : []; }, swingsOf, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, setPart, toAim, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
 })();

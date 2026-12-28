@@ -12,7 +12,7 @@ test('a serve always follows the rules: hit not above the waist, ball in the dia
   }, { side });
 });
 test('the glass drills really touch their walls in the correct order', () => {
-  each('back', (r, v) => assert.ok(r.walls.join() === 'back' && r.best.phase === 'glass1' && (v === 'glass' ? r.best.stand.z >= 7.6 : r.best.stand.z <= 7.6)));
+  each('back', (r, v) => assert.ok(r.walls.join() === 'back' && r.best.phase === (v === 'fast' ? 'floor' : 'glass1') && (v === 'glass' ? r.best.stand.z >= 7.6 : r.best.stand.z <= 7.6)));
   each('double', (r, v) => assert.equal(r.walls.join(), { sideBack: 'side,back', backSide: 'back,side', sideOnly: 'side' }[v]));
 });
 test('the recommended point is on your half and you can run to it', () => {

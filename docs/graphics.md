@@ -102,7 +102,7 @@ The four players are models from an artist at the Balanced and High levels. The 
 - **Clothes.** The converter removes the numbers, the stripes and the advertisements of the football shirts. The app then gives the team colors to the shirts and the shorts.
 - **Transparent figure.** Your figure is transparent while you select a point. The app draws its depth first, thus the inner surfaces are not visible.
 
-`node tests/browser/moves.js folder "" player` makes pictures of ten strokes and measures the pose for a right hand and a left hand. We also examined each player in 24 rallies.
+`node tests/browser/moves.js folder "" player` makes pictures of twelve strokes and measures the pose for a right hand and a left hand. We also examined each player in 24 rallies.
 
 | Measurement | Result |
 |---|---|
