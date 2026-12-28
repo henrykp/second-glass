@@ -384,7 +384,7 @@
   const map = new CourtMap($('map'), { k: 1.6, ghost: true, pick, hover: p => { hover = p; } });
   function start() { if (!S) return; Sound.boot(); S.mode = cfg.mode; S.st = 'pre'; panel(); }
   function main() { if (!S) return; Sound.boot(); if (S.st === 'ready') start(); else if (S.st === 'review' && set.list.length >= SET && !set.seen) { set.seen = true; S.st = 'summary'; S.playing = false; panel(); } else if (over()) { newRally(); start(); } else if (S.st === 'freezeB') S.aiming ? confirmShot() : toAim(); else if (S.mode !== 'pause') swing(); }
-  function again() { const seed = S.r.seed, v = S.r.variant; const full = set; newRally(seed, cfg.variant[cfg.drill] === 'mix' ? 'mix' : v); set = full; S.again = true; start(); }
+  function again() { const seed = S.r.seed, v = S.r.variant; const full = set; newRally(seed, (cfg.variant[cfg.drill] || 'mix') === 'mix' ? 'mix' : v); set = full; S.again = true; start(); }
   // The last decision has two steps: the shot, then the part of the court.
   function toAim() { if (S.st !== 'freezeB') return; S.aiming = true; panel(); }
   function setPart(i) { if (!(S.st === 'freezeB' || S.mode !== 'pause' && !S.committed && (S.st === 'fly' || S.st === 'pre'))) return; S.part = +i; S.aimed = false; autoAim(); showPart(); }

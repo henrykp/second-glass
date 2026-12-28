@@ -95,6 +95,14 @@ const err = [];
     });
     assert.equal(r.length, 12); for (const [d, m, st, total] of r) assert.ok(st === 'review' && total >= 0 && total <= 100, `${d} ${m}: ${st}, ${total}`); return `${r.length} rallies`;
   });
+  await step('repeats the same ball in every drill, also before the user selects a ball in the list', async () => {
+    const bad = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, out = [], was = JSON.stringify(A.cfg.variant), ball = r => [r.seed, r.variant, r.from.x, r.v.x, r.v.y, r.v.z, r.home.x].join(); A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'pause';
+      for (const d in Drills.DRILLS) for (const pick of [undefined, Object.keys(Drills.DRILLS[d].variants)[1]]) for (const seed of [11, 12, 13]) { A.cfg.drill = d; if (pick) A.cfg.variant[d] = pick; else delete A.cfg.variant[d]; A.newRally(seed); const a = ball(A.S.r); A.S.st = 'review'; document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', bubbles: true })); A.stop(); if (!A.S.again || ball(A.S.r) !== a) out.push(d + ' ' + (pick || 'no selection') + ' ' + seed); }
+      W.render = render; A.cfg.variant = JSON.parse(was); return out;
+    });
+    assert.deepEqual(bad, []);
+  });
   await step('offers the bajada for a high ball off the glass, in both tempos', async () => {
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, o = [], third = () => document.querySelector('[data-shot="2"]').textContent; A.stop(); A.setView('play'); A.stop(); A.cfg.drill = 'back'; W.render = () => {};
