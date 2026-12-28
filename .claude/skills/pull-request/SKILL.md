@@ -34,7 +34,7 @@ In each command, replace `<number>` with the number of your pull request. Withou
 ## Stages
 
 ### Prepare
-1. Do `git fetch origin`. Make the branch from `origin/main`, in a worktree if a different session uses the folder.
+1. Do `git fetch origin`. Make the branch from `origin/main`, in a worktree if a different session uses the folder. If the change needs a branch that is not merged, obey "Chained branches".
 2. Find the issue, and obey [docs/issues.md](../../../docs/issues.md). Set `status: in progress`.
 3. One pull request has one purpose. Put a different problem in a new issue.
 4. Update the documents, as [CLAUDE.md](../../../CLAUDE.md) specifies.
@@ -43,13 +43,13 @@ In each command, replace `<number>` with the number of your pull request. Withou
 ### Check
 1. Do `npm run lint`, `npm run lint:docs` and `npm test`.
 2. If the app changed, do `npm run test:smoke` also, and look at the change in a browser. Make screenshots of a visible change.
-3. Read the full change with `git diff origin/main`. Look for secrets, files that do not belong to it, and errors.
+3. Read the full change with `git diff origin/main`. In a chain, compare with the previous branch. Look for secrets, files that do not belong to it, and errors.
 
 ### Open
 1. Add the files by name, not with `git add -A`. Then commit and push.
 2. Write the text in a file with the parts of [the template](../../../.github/PULL_REQUEST_TEMPLATE.md). Write `Closes #12` only if the change completes the issue.
 3. In "Not verified", write each item that you did not try. Set a check mark only for a check that you did.
-4. Do `gh pr create -R henrykp/second-glass --base main --title "fix: ..." --body-file <file>`. The title is a line for the release notes, so write it for a user.
+4. In a chain, use the previous branch as the base in this command, not `main`. Do `gh pr create -R henrykp/second-glass --base main --title "fix: ..." --body-file <file>`. The title is a line for the release notes, so write it for a user.
 5. Set the issue to `status: in review`.
 
 `gh pr edit` can fail with an error about "Projects (classic)". Then change the text with this command:
@@ -106,8 +106,32 @@ gh api graphql -f query='mutation{resolveReviewThread(input:{threadId:"<thread>"
 
 `node tools/pr.js` shows the numbers of the comment and of the thread.
 
+### Chained branches
+Use a chain if a change needs the code of a pull request that is not merged.
+
+1. Make the new branch from the previous branch. Open the pull request with `--base <previous branch>`. Then it shows only its own change.
+2. Write in its text: "Merge #<previous number> first. Do not merge this pull request while its base is `<previous branch>`." An early merge goes into the previous branch, not into `main`.
+3. If the previous branch changes, merge it into the next branch. Do this for each branch of the chain, in sequence.
+4. Tell the owner the sequence of the merges. The owner merges one pull request at a time, and its base must be `main`.
+
+The owner uses squash merges. Thus `main` gets a new commit that the next branch does not contain, and conflicts occur also with the correct base. Do these steps immediately after each merge:
+
+1. Do `git fetch origin`. Then do `git merge origin/<merged branch>` in the next branch. This adds the commits that the next branch does not have.
+2. Find the squash commit: `gh pr view <merged number> -R henrykp/second-glass --json mergeCommit --jq .mergeCommit.oid`. Compare it with the merged branch: `git diff origin/<merged branch> <squash commit>`.
+3. If there is no difference, do `git merge -s ours <squash commit>`. This keeps the files of the next branch and removes the conflicts. If there is a difference, `main` had other changes before this merge. Then do `git merge <squash commit>` and obey the steps 2 to 4 of "Conflicts".
+4. Do `git merge origin/main`. This adds the changes that came to `main` after the squash commit.
+5. Push. Then change the base to `main`, and correct the text of the pull request:
+
+```bash
+gh api -X PATCH repos/henrykp/second-glass/pulls/<number> -f base=main
+```
+
+6. Make sure that the pull request shows only its own change and has no conflict. Then tell the owner that it can be merged after its checks.
+
+Do not delete the merged branch before the base of the next pull request is `main`.
+
 ### Conflicts
-1. Do `git fetch origin` and `git merge origin/main`. Do not use a rebase, because it changes commits that are on GitHub.
+1. Do `git fetch origin` and `git merge origin/main`. In a chain, merge `origin/<previous branch>`, not `origin/main`. Do not use a rebase, because it changes commits that are on GitHub.
 2. Read the two sides of each conflict, and keep the purpose of both. In tables, keep the lines of both sides and correct the numbers.
 3. If the two sides do not agree, ask the owner.
 4. Do the stage "Check" for the full app. Then push.
@@ -117,12 +141,13 @@ gh api graphql -f query='mutation{resolveReviewThread(input:{threadId:"<thread>"
 2. Read the comments after the last commit. A review without a conversation can contain a problem.
 3. Compare the text of the pull request with the change, and correct it.
 4. Make sure that the type in the title agrees with the full change. An incorrect type gives an incorrect version, and nobody can correct it after the merge.
-5. Give the owner the report, and stop.
+5. If `node tools/pr.js` shows `Next: chained`, do not call the pull request ready. Tell the owner which pull request to merge first.
+6. Give the owner the report, and stop.
 
 ### After the merge
 1. Make sure that the state is `MERGED`, and that the linked issues are closed.
 2. If the change completed an issue that is open, write the result in it.
-3. Look at the other open pull requests. Tell the owner if one of them now has a conflict.
+3. Look at the other open pull requests. If one of them is the next in a chain, obey "Chained branches" immediately. Tell the owner if a different one now has a conflict.
 4. Ask the owner before you delete the branch or the worktree. First make sure that they have no work that is not in `main`.
 
 A merge does not change the public site. Only a release does this.

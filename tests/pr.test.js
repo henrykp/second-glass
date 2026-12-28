@@ -2,13 +2,14 @@
 const test = require('node:test'), assert = require('node:assert'), { next, checks, report } = require('../tools/pr.js');
 const run = (name, conclusion, startedAt = '1') => ({ __typename: 'CheckRun', name, status: conclusion ? 'COMPLETED' : 'IN_PROGRESS', conclusion, startedAt }), list = nodes => ({ totalCount: nodes.length, nodes });
 const thread = (isResolved, body = 'text') => ({ id: 'T1', isResolved, path: 'a.js', line: 3, comments: list([{ databaseId: 7, author: { login: 'x' }, authorAssociation: 'NONE', createdAt: '2', body }]) });
-const pr = (o = {}, runs = [run('Checks passed', 'SUCCESS')]) => ({ number: 1, title: 't', url: 'u', state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', headRefName: 'b', headRefOid: 'abcdefgh', closingIssuesReferences: list([]), comments: list([]), reviews: list([]), reviewThreads: list([]), commits: { nodes: [{ commit: { committedDate: '1', statusCheckRollup: { contexts: list(runs) } } }] }, ...o });
+const pr = (o = {}, runs = [run('Checks passed', 'SUCCESS')]) => ({ number: 1, title: 't', url: 'u', state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', headRefName: 'b', baseRefName: 'main', headRefOid: 'abcdefgh', closingIssuesReferences: list([]), comments: list([]), reviews: list([]), reviewThreads: list([]), commits: { nodes: [{ commit: { committedDate: '1', statusCheckRollup: { contexts: list(runs) } } }] }, ...o });
 
 test('a pull request is ready only with the gate, without open conversations and without a block', () => {
   assert.match(next(pr()), /^ready/); assert.match(next(pr({ reviewThreads: list([thread(true)]) })), /^ready/);
   assert.match(next(pr({ reviewThreads: list([thread(false)]) })), /^open conversations \(1\)/);
   assert.match(next(pr({}, [])), /^wait/); assert.match(next(pr({}, [run('Other', 'SUCCESS')])), /^wait/);
   assert.match(next(pr({ commits: { nodes: [{ commit: { statusCheckRollup: null } }] } })), /^wait/);
+  assert.match(next(pr({ baseRefName: 'previous' })), /^chained: do not merge/);
   assert.match(next(pr({ mergeStateStatus: 'BLOCKED' })), /^blocked/); assert.match(next(pr({ mergeStateStatus: 'BEHIND' })), /^blocked/); assert.match(next(pr({ isDraft: true })), /^draft/); assert.match(next(pr({ mergeable: 'UNKNOWN' })), /^wait/);
 });
 test('problems come before the wait, and a complete pull request has no other step', () => {
