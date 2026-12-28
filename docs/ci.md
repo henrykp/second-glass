@@ -27,27 +27,37 @@ Dependabot looks for new versions of the npm packages and the actions each month
 ESLint shows its messages on the changed lines of the pull request.
 
 ## Automated code review
-Claude reviews each pull request from a branch of this repository. It does not review pull requests from forks or from Dependabot, because GitHub does not give them an identity token. A person must review those.
+Claude reviews each pull request from a branch of this repository. It does not review pull requests from forks or from Dependabot, because GitHub does not give them the secrets. A person must review those.
 
 The review cannot approve, change or merge code. It is not part of `Checks passed`. But an open conversation stops the merge, because the protection of `main` has the rule "Require conversation resolution".
 
+The review uses the model Claude Sonnet 5.6 with medium effort. The options `--model` and `--effort` in `code-review.yml` set them.
+
 The skill [pull-request](../.claude/skills/pull-request/SKILL.md) tells an agent how to answer the comments and how to take a pull request to the merge. `node tools/pr.js` shows the checks, the open conversations, the comments and the next step.
 
-The review does not use a stored key. GitHub gives the job an identity token, and the action exchanges it for a short access token of the [Claude Console](https://platform.claude.com/). The name of this method is [Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions). Each review uses the credits of the Console organization. A Claude Max plan includes [monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans).
+The review uses the Claude subscription of the owner. The secret `CLAUDE_CODE_OAUTH_TOKEN` contains the token. Each review uses a part of the usage limits of the subscription. The [monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans) of the subscription do not pay for this action.
 
-- The four identifiers in `code-review.yml` are not secrets. They have no value without the identity token.
-- The job must have the permission `id-token: write`.
-- Do not add the secret `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` to the action. The action then uses that key and not the identity token.
+Only the owner can make the token, because it belongs to their account. Do not write it in a file, an issue or a chat. To replace it, do these steps:
 
-The federation rule in the Console must accept the subject of a pull request in this repository. GitHub puts numbers in it:
+1. Make a new token:
 
-```text
-repo:henrykp@26636958/second-glass@1513729043:pull_request
+```bash
+claude setup-token
 ```
 
-The rule also has two claims: `repository_owner` is `henrykp`, and `workflow` is `Code review`. If you change the name of the workflow, change the rule also. Do not add the claim `ref`, because each pull request has a different value.
+2. Put it in the secret. The command asks for the value:
 
-If the job stops with `Authentication failed`, open the [authentication history](https://platform.claude.com/keys/workload-identity?tab=history) in the Console. It shows the reason. The reason `match_subject_prefix` tells you that the rule has a different subject. The reason `match_claim_value_mismatch` tells you that a claim has a different value.
+```bash
+gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo henrykp/second-glass
+```
+
+Do not add an API key or the inputs `anthropic_federation_rule_id` and `anthropic_organization_id` to the action. Those methods use the credits of the Claude Console.
+
+If the job stops with `result is_error:true`, Claude did not complete the review. The log does not show the reason. If the log also shows `total_cost_usd: 0`, Claude refused the first request. Do these checks:
+
+1. Look at the usage limits of the subscription in the [Claude settings](https://claude.ai/settings/usage). If a limit is full, wait until it resets.
+2. If the limits are not full, replace the token.
+3. Click "Re-run failed jobs".
 
 ## The title of a pull request
 The title becomes the commit on `main`. It has the format of [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): a type, a colon and a text, such as `fix: Correct the glass bounce`. A scope is possible, such as `fix(tour): Show the languages`.
