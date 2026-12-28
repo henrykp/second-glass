@@ -35,21 +35,25 @@
 
   /* ---------- How comfortable it is to hit the ball ---------- */
   const REACH = 1.5, OVER = 1.65;            // above OVER the hit is overhead
+  const HIGH = { from: 1.35, to: 2.1, y: 1.55, w: 0.3 };   // a ball at this height off the glass is a ball for a bajada; y: the best height
   // How good the height of the ball is: overhead, for a volley and after a bounce.
-  const heightFit = (y, air) => y > OVER ? bell(y, 2.3, y < 2.3 ? 0.42 : 0.3) : air ? bell(y, 1.2, y < 1.2 ? 0.5 : 0.45) : y < 0.85 ? bell(y, 0.85, 0.36) : bell(y, 0.95, 0.5);
-  // handSide: −1 racket on the left (left-handed), +1 on the right. late: how many seconds were missing to stop. air: a volley.
-  function contactQuality(b, p, handSide, late, air) {
+  const groundFit = y => y < 0.85 ? bell(y, 0.85, 0.36) : bell(y, 0.95, 0.5), highFit = y => bell(y, HIGH.y, HIGH.w);
+  const plainFit = (y, air) => y > OVER ? bell(y, 2.3, y < 2.3 ? 0.42 : 0.3) : air ? bell(y, 1.2, y < 1.2 ? 0.5 : 0.45) : groundFit(y);
+  // Off the glass there are two good heights: the waist, and the shoulder for a bajada.
+  const heightFit = (y, air, glass) => glass ? Math.max(plainFit(y), highFit(y)) : plainFit(y, air);
+  // handSide: −1 racket on the left (left-handed), +1 on the right. late: how many seconds were missing to stop. air: a volley. glass: after a wall.
+  function contactQuality(b, p, handSide, late, air, glass) {
     const lat = b.x - p.x, front = p.z - b.z, d = Math.hypot(lat, front), over = b.y > OVER;
     if (d > REACH || b.y > 2.8 || b.y < 0.06 || b.z < 0.08) return null;
     const own = lat * handSide, fh = over || own >= 0;
     const q = over ? {
       side: own > 0.3 ? bell(own, 0.3, 0.45) : bell(own, 0.3, 0.32),
       front: bell(front, 0.35, 0.4),
-      height: heightFit(b.y, air),
+      height: heightFit(b.y, air, glass),
     } : {
       side: bell(Math.abs(lat), 0.72, Math.abs(lat) < 0.72 ? 0.36 : 0.42),
       front: bell(front, 0.3, front < 0.3 ? 0.42 : 0.5),
-      height: heightFit(b.y, air),
+      height: heightFit(b.y, air, glass),
     };
     q.speed = 1 / (1 + (Math.hypot(b.vx, b.vz) / (air ? 24 : 17)) ** 3);
     q.still = late > 0 ? Math.max(0.25, 1 - late * 2.6) : 1;
@@ -79,26 +83,26 @@
 
   /* Ball positions from t0 with a step of 1/90 s and the quality ceiling top: the most you can get at that moment wherever you stand.
      Moments with a ceiling not above the best found so far are skipped: the answer is the same and the search is tens of times shorter. */
-  function samples(tr, t0, t1, tf) {
+  function samples(tr, t0, t1, tf, tg) {
     const all = tr.grid = tr.grid || new Map(), key = t0; let g = all.get(key); if (g && g.t1 >= t1) return g;
     const n = Math.max(0, Math.floor((t1 - t0) * 90 + 1e-4) + 2), b = [], top = new Float64Array(n), ts = new Float64Array(n);
     for (let i = 0, t = t0; i < n; i++, t += 1 / 90) {
       const q = P.at(tr, t, {}), air = t < tf; ts[i] = t; b.push(q);
       if (q.y > 2.8 || q.y < 0.06 || q.z < 0.08) continue;
-      top[i] = 1.000001 * heightFit(q.y, air) / (1 + (Math.hypot(q.vx, q.vz) / (air ? 24 : 17)) ** 3) * clamp(0.35 + (COURT.halfL - q.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfW - Math.abs(q.x)) / 1.1, 0.3, 1);
+      top[i] = 1.000001 * heightFit(q.y, air, t > tg) / (1 + (Math.hypot(q.vx, q.vz) / (air ? 24 : 17)) ** 3) * clamp(0.35 + (COURT.halfL - q.z) / 0.75, 0.35, 1) * clamp(0.3 + (COURT.halfW - Math.abs(q.x)) / 1.1, 0.3, 1);
     }
     g = { t1, n, b, top, ts }; all.set(key, g); return g;
   }
 
   // The best moment for a hit in [t0, t1] if the player moves along path. Results worse than min are not needed.
   function bestContact(tr, t0, t1, path, handSide, min) {
-    if (tr.tf === undefined) { const f = tr.events.find(e => e.type === 'floor'); tr.tf = f ? f.t : 1e9; }
-    const g = samples(tr, t0, t1, tr.tf), R2 = REACH * REACH, p = { x: 0, z: 0 }; let best = null, near = null, low = min || 0, at = 0;
+    if (tr.tf === undefined) { const f = tr.events.find(e => e.type === 'floor'); tr.tf = f ? f.t : 1e9; const w = f && tr.events[tr.events.indexOf(f) + 1]; tr.tg = w && w.type !== 'floor' ? w.t : 1e9; }
+    const g = samples(tr, t0, t1, tr.tf, tr.tg), R2 = REACH * REACH, p = { x: 0, z: 0 }; let best = null, near = null, low = min || 0, at = 0;
     for (let i = 0; i < g.n; i++) {
       const t = g.ts[i]; if (t > t1 + 1e-6 || near && t > near.block) break; if (g.top[i] <= low) continue;
       const b = g.b[i]; place(path, t, p); const dx = b.x - p.x, dz = b.z - p.z; if (dx * dx + dz * dz > R2) continue;
       if (!near) { near = clearance(tr, path); if (t > near.block) break; }
-      const c = contactQuality(b, p, handSide, path.end - t + 0.08, t < tr.tf); if (!c) continue;
+      const c = contactQuality(b, p, handSide, path.end - t + 0.08, t < tr.tf, t > tr.tg); if (!c) continue;
       const k = Math.min(near.min.length - 1, Math.floor((t - 0.12) * 90)); c.parts.body = k > 0 ? clamp(0.5 + (near.min[k] - 0.34) / 0.6, 0.5, 1) : 1; c.q *= c.parts.body;
       if (c.q > low) { low = c.q; best = c; at = i; best.player = { x: p.x, z: p.z }; }
     }
@@ -125,10 +129,12 @@
   /* ---------- Shots of the player ---------- */
   /* aim: the usual target of a player on the right, until the user selects a different one.
      fit: own rules of a shot for the contact, { part: contact => 0…1 }. They replace the same parts of contactQuality; without fit the shot uses the general ones. */
+  const GROUND = { height: c => groundFit(c.ball.y) };    // the best height of a bajada does not help the other shots after a bounce
   const SHOTS = {
-    lob:     { name: 'Свеча', aim: [-2.4, -8.3], T: 2.15, spin: -4, err: 1 },
-    low:     { name: 'Низкий мяч', aim: [-2.4, -4.6], clear: 0.2, max: 17, spin: -14, err: 0.8 },
-    drive:   { name: 'Драйв', aim: [-2, -7], clear: 0.25, max: 24, spin: 6, err: 1.4 },
+    lob:     { name: 'Свеча', aim: [-2.4, -8.3], T: 2.15, spin: -4, err: 1, fit: GROUND },
+    low:     { name: 'Низкий мяч', aim: [-2.4, -4.6], clear: 0.2, max: 17, spin: -14, err: 0.8, fit: GROUND },
+    drive:   { name: 'Драйв', aim: [-2, -7], clear: 0.25, max: 24, spin: 6, err: 1.4, fit: GROUND },
+    bajada:  { name: 'Бахада', aim: [-2, -4.6], clear: 0.15, max: 20, spin: -8, err: 1, fit: { height: c => highFit(c.ball.y), hand: c => c.fh ? 1 : 0.8 } },
     deep:    { name: 'Воллей вглубь', aim: [-2.4, -8], clear: 0.2, max: 16, spin: -14, err: 0.8 },
     short:   { name: 'Короткий воллей', aim: [-3.6, -3.2], clear: 0.18, max: 10, spin: -10, err: 1.2, base: 1.5 },
     punch:   { name: 'Резкий воллей', aim: [-2, -7], clear: 0.15, max: 24, spin: 0, err: 1.3 },
@@ -137,12 +143,19 @@
     smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
   };
   // In each set from left to right: safe, medium, risky.
-  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'] };
+  const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], high: ['lob', 'low', 'bajada'] };
   // The situation selects the set: the first one that agrees with the contact.
-  const SITUATIONS = [['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['ground', () => true]];
+  const SITUATIONS = [['high', c => /glass/.test(c.phase) && c.ball.y > HIGH.from && c.ball.y <= HIGH.to], ['over', c => c.ball.y > OVER], ['net', c => c.phase === 'air'], ['ground', () => true]];
   const setFor = c => SITUATIONS.find(s => s[1](c))[0], shotsFor = c => SETS[setFor(c)];
-  // The set that the user sees before the contact is known.
-  const setAhead = (ral, bounced) => bounced || !ral.back && !ral.lob ? 'ground' : ral.lob ? 'over' : 'net';
+  // Until this moment the ball is, or will be, at the height of a bajada off the glass; −1: it does not rise so high.
+  function highUntil(ral) {
+    if (ral.highEnd !== undefined) return ral.highEnd; let end = -1; const b = {};
+    for (const ph of ['glass1', 'glass2']) { const w = ral.phases[ph]; if (w) for (let t = w[0]; t <= w[1]; t += 1 / 60) { P.at(ral.tr, t, b); if (setFor({ ball: b, phase: ph }) === 'high') end = t; } }
+    return ral.highEnd = end;
+  }
+  // The set that the user sees before the contact is known. t: now; without it, the moment of the bounce.
+  // Before the bounce, a high ball off the glass has the usual set: the user must read the ball, and the name of the shot must not tell it.
+  const setAhead = (ral, bounced, t) => !bounced && ral.lob ? 'over' : !bounced && ral.back ? 'net' : bounced && (t || 0) <= highUntil(ral) ? 'high' : 'ground';
   // The quality of the contact for this shot.
   function qualityFor(id, c) {
     const fit = SHOTS[id].fit; if (!fit) return c.q;
@@ -226,12 +239,14 @@
     side:  { name: 'С сильным боковым', top: [-14, -8], side: [28, 38], w: 18 },
     top:   { name: 'Кручёная', top: [18, 28], side: [0, 0], w: 12 },
   };
-  /* walls: the only walls the ball touches, in this order. best: the phase that must have the best contact, because the drill is about it.
+  /* from: where the opponent hits the ball, if it is not the usual volley. ball: the height of the best contact, because the drill is about a high ball.
+     walls: the only walls the ball touches, in this order. best: the phase that must have the best contact, because the drill is about it.
      stand: how far from the net the best point must be. Without it, some balls are better right after the glass, and the review tip would not agree with them.
      The depth of the bounce decides where the ball comes out: a ball near the service line reaches the glass high and drops next to it,
      a ball at the foot of the glass is still rising and comes out more than a metre further forward. */
   const BACKS = {
     glass: { name: 'Обычный мяч в заднее стекло', x: [0.9, 3.2], z: [6.8, 7.8], T: [0.8, 1.0], walls: ['back'], best: 'glass1', stand: [7.6, 9.2] },
+    high:  { name: 'Высокий мяч от стекла', from: { y: [2.3, 2.6], z: [-5, -3.8] }, x: [0.9, 3.2], z: [8.6, 9.4], T: [0.66, 0.8], walls: ['back'], best: 'glass1', stand: [5, 7.4], ball: [1.4, 1.8] },
     close: { name: 'Отскок у самого стекла', x: [0.9, 3.2], z: [8.4, 9.3], T: [0.8, 1.05], walls: ['back'], best: 'glass1', stand: [5, 7.6] },
   };
   const DOUBLES = {
@@ -259,7 +274,7 @@
     mine:   { name: 'Мяч в твою зону', pass: { x: [1.7, 3.2], y: [0.85, 1.35], z: [2.5, 2.9] }, T: [0.66, 0.82], who: 'me' },
   };
   const WEIGHTS = {
-    serve: { wall: 36, body: 24, centre: 23, weak: 17 }, back: { glass: 55, close: 45 }, double: { sideBack: 42, backSide: 38, sideOnly: 20 },
+    serve: { wall: 36, body: 24, centre: 23, weak: 17 }, back: { glass: 42, close: 33, high: 25 }, double: { sideBack: 42, backSide: 38, sideOnly: 20 },
     net: { body: 28, feet: 27, wide: 20, first: 25 }, over: { short: 30, mid: 42, deep: 28 }, pair: { centre: 26, pulled: 20, lobPa: 22, cross: 18, mine: 14 },
   };
   const DRILLS = {
@@ -293,8 +308,8 @@
         const o = r() < 0.5 ? -1 : 1; from = { x: o * r.in(1.2, 3.2), y: r.in(0.6, 0.95), z: r.in(-8.4, -7.2) }; spinR = V.lob ? r.in(-6, 0) : r.in(-6, 5);
         opps = [{ x: from.x + 0.58 * foe(from.x), z: from.z - 0.3 }, { x: -o * 2.3, z: -7.8 }];
       } else {
-        from = { x: sx * r.in(-3.0, -1.2), y: r.in(1.1, 1.8), z: r.in(-4, -2.7) }; spinR = r.in(-10, 2);
-        opps = [{ x: from.x + 0.58 * foe(from.x), z: from.z - 0.35 }, { x: sx * 2.2, z: -3.0 }];
+        from = { x: sx * r.in(-3.0, -1.2), y: r.in(...(V.from ? V.from.y : [1.1, 1.8])), z: r.in(...(V.from ? V.from.z : [-4, -2.7])) }; spinR = r.in(-10, 2);
+        opps = [V.from ? { x: from.x + 0.26 * foe(from.x), z: from.z - 0.2 } : { x: from.x + 0.58 * foe(from.x), z: from.z - 0.35 }, { x: sx * 2.2, z: -3.0 }];
       }
       const A = V.pass || V, target = { x: sx * r.in(...A.x), z: r.in(...A.z) }; if (V.pass) target.y = r.in(...A.y);
       const T = r.in(...V.T), spin = P.spinFor(from, target, spinR); if (sideR) { const l = Math.hypot(target.x - from.x, target.z - from.z), k = sideR * 2 * Math.PI, g = -0.3 * k; spin.y = k; spin.x += (target.x - from.x) / l * g; spin.z += (target.z - from.z) / l * g; }       // the axis leans slightly forward, so the ball moves to the same side after the bounce too
@@ -316,7 +331,7 @@
         ral.who = Math.abs(me - pa) < 0.1 ? 'any' : me > pa ? 'me' : 'pa';
         if (V.who && V.who !== ral.who) continue;
       } else if (!ral.best || ral.best.q < (D.back ? 0.45 : 0.55)) continue;
-      if (V.best && ral.best.phase !== V.best || V.stand && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1])) continue;
+      if (V.best && ral.best.phase !== V.best || V.stand && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1]) || V.ball && (ral.best.ball.y < V.ball[0] || ral.best.ball.y > V.ball[1])) continue;
       if (opt.phase && (!ral.best || ral.best.phase !== opt.phase)) continue;
       return ral;
     }
@@ -435,6 +450,7 @@
     lob: [-4, -2, 0, 2, 4].map(x => ({ x, z: -8.4 })),
     low: [-4, -2.4, 0, 2.4, 4].flatMap(x => [{ x, z: -3.6 }, { x, z: -5.2 }]),
     drive: [-3.8, -2, 0, 2, 3.8].map(x => ({ x, z: -7 })),
+    bajada: [-2, 0, 2].flatMap(x => [{ x, z: -4.6 }, { x, z: -7 }]),      // the feet or the middle, as the theory says: near the side fence the score is the same, but with few hits the luck selects it
     deep: [-4, -2, 0, 2, 4].map(x => ({ x, z: -8 })),
     short: [-4.2, -2.4, 2.4, 4.2].flatMap(x => [{ x, z: -2.8 }, { x, z: -4 }]),
     punch: [-3.8, -2, 0, 2, 3.8].map(x => ({ x, z: -7 })),
@@ -449,7 +465,7 @@
   const partOf = t => (t.x < PARTS[1].x0 ? 0 : t.x > PARTS[1].x1 ? 2 : 1) + (t.z > -6.95 ? 3 : 0);
   function partAim(i, id, ral, contact) {
     const p = PARTS[i], c = { x: (i % 3 - 1) * 3.2, z: i > 2 ? -4.2 : -8.2 }, L = AIMS[id].filter(t => t.x >= p.x0 && t.x <= p.x1 && t.z >= p.z0 && t.z <= p.z1).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z)); if (!L.length) return c; if (!contact || L.length < 2) return { ...L[0] };
-    const m = contact.parts = contact.parts || {}, k = i + id; if (!m[k]) m[k] = L.map(t => expected(ral, contact, id, t, 24)).sort((a, b) => b.value - a.value)[0].target; return { ...m[k] };
+    const m = contact.aims = contact.aims || {}, k = i + id; if (!m[k]) m[k] = L.map(t => expected(ral, contact, id, t, 24)).sort((a, b) => b.value - a.value)[0].target; return { ...m[k] };
   }
   function shotOptions(ral, contact, n) { let o; for (o of shotSteps(ral, contact, n)); return o; }
   // The same in parts: one target for each step. The game computes the review in advance this way while the ball flies. The answer is remembered.

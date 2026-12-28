@@ -1,0 +1,1 @@
+- "Repeat" now gives the same ball in every drill. Before, it gave a different ball until you selected a ball in the list.

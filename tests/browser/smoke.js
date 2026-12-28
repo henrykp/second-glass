@@ -110,6 +110,58 @@ const err = [], steps = [];
     });
     assert.equal(r.length, 12); for (const [d, m, st, total] of r) assert.ok(st === 'review' && total >= 0 && total <= 100, `${d} ${m}: ${st}, ${total}`); return `${r.length} rallies`;
   });
+  await step('repeats the same ball in every drill, also before the user selects a ball in the list', async () => {
+    const bad = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, out = [], was = JSON.stringify(A.cfg.variant), ball = r => [r.seed, r.variant, r.from.x, r.v.x, r.v.y, r.v.z, r.home.x].join(); A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'pause';
+      for (const d in Drills.DRILLS) for (const pick of [undefined, Object.keys(Drills.DRILLS[d].variants)[1]]) for (const seed of [11, 12, 13]) { A.cfg.drill = d; if (pick) A.cfg.variant[d] = pick; else delete A.cfg.variant[d]; A.newRally(seed); const a = ball(A.S.r); A.S.st = 'review'; document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', bubbles: true })); A.stop(); if (!A.S.again || ball(A.S.r) !== a) out.push(d + ' ' + (pick || 'no selection') + ' ' + seed); }
+      W.render = render; A.cfg.variant = JSON.parse(was); return out;
+    });
+    assert.deepEqual(bad, []);
+  });
+  await step('offers the bajada for a high ball off the glass, in both tempos', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, o = [], third = () => document.querySelector('[data-shot="2"]').textContent; A.stop(); A.setView('play'); A.stop(); A.cfg.drill = 'back'; W.render = () => {};
+      A.cfg.mode = 'pause'; A.newRally(7, 'high'); A.start(); A.setShot(2);
+      for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) { if (A.S.st === 'freezeA') { A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.choosePhase('glass1'); } else if (A.S.st === 'freezeB') { o.push(third()); A.confirmShot(); } A.step(1 / 60); }
+      o.push(A.S.shot, A.S.rev.rows.every(x => x.v > 0.8)); A.cfg.mode = 'slow'; A.newRally(7, 'high'); A.start(); const live = [];
+      for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) { if (A.S.st === 'fly') { if (A.S.spot === null && A.S.t >= A.S.r.read) A.chooseSpot(A.S.spots.findIndex(s => s.good)); const x = third(); if (live[live.length - 1] !== x) live.push(x); } A.step(1 / 60); }
+      W.render = render; A.setShot(0); return { o, live };
+    });
+    assert.ok(/Bajada/.test(r.o[0]) && r.o[1] === 'bajada' && r.o[2] === true, JSON.stringify(r)); assert.ok(r.live.length === 3 && /Drive/.test(r.live[0]) && /Bajada/.test(r.live[1]) && /Drive/.test(r.live[2]), JSON.stringify(r)); return r.live.join(', then ');
+  });
+  await step('swings the bajada from high to low in first person', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, set = A.fp.set, eye = A.cfg.eye, out = []; let y = 0; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'back'; A.cfg.mode = 'pause'; A.cfg.eye = 'eyes'; A.fp.set = function (q, ...a) { y = q.hand.y; return set.call(this, q, ...a); };
+      for (const seed of [7, 97, 194]) {
+        A.newRally(seed, 'high'); A.start(); A.setShot(2); const at = {}; let was = -9;
+        for (let i = 0; i < 6000 && A.S.st !== 'review'; i++) {
+          if (A.S.st === 'freezeA') { A.chooseSpot(A.S.spots.findIndex(s => s.good)); A.choosePhase('glass1'); } else if (A.S.st === 'freezeB') A.confirmShot(); A.step(1 / 240); A.draw(1 / 240);
+          const c = A.S.contact || A.S.plan; if (c) { const u = A.S.t - c.t; for (const k of [-0.12, 0, 0.1, 0.25]) if (was < k && u >= k) at[k] = +y.toFixed(3); was = u; }
+        }
+        out.push([A.S.shot, at[-0.12], at[0], at[0.1], at[0.25]]);
+      }
+      A.fp.set = set; A.cfg.eye = eye; W.render = render; A.setShot(0); return out;
+    });
+    for (const [shot, a, b, c, d] of r) assert.ok(shot === 'bajada' && a > b + 0.05 && b > c + 0.05 && c > d, JSON.stringify(r)); return JSON.stringify(r[0]);
+  });
+  await step('without pauses strikes the shot that the button shows off the glass', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, bad = [], seen = {}; let n = 0; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'slow'; A.setShot(2);
+      for (const [d, v] of [['over', 'mid'], ['over', 'deep'], ['pair', 'cross'], ['back', 'high'], ['double', 'sideBack']]) for (const seed of [97, 194, 291]) for (const lead of [0.01, 0.06, 0.12, 0.18]) {
+        A.cfg.drill = d; A.newRally(seed, v); const S = A.S, g = S.r.byPhase.glass2 || S.r.byPhase.glass1; if (!g) continue; A.start(); let at = null, live = [];
+        for (let i = 0; i < 4000 && S.st !== 'review'; i++) {
+          if (S.st === 'fly' && S.spot === null && S.t >= S.r.read) { S.spots[0] = { ...g.stand, good: true }; A.chooseSpot(0); }
+          if (S.st === 'fly' && S.t > S.first && !S.committed) { const x = document.querySelector('[data-shot="2"] span').textContent; if (live[live.length - 1] !== x) live.push(x); }
+          if (at === null && S.st === 'fly' && S.t >= g.t - lead && /glass/.test(Drills.phaseAt(S.r, S.t))) { at = document.querySelector('[data-shot="2"] span').textContent; A.swing(); if (!S.committed) at = ''; }
+          A.step(1 / 60);
+        }
+        if (live.length > 3) bad.push([d, v, seed, lead, ...live].join(' '));
+        if (at && S.by === 'me') { const name = $t(Drills.SHOTS[S.shot].name), aim = Drills.SHOTS[S.shot].aim; n++; seen[name] = (seen[name] || 0) + 1; if (at !== name || Math.abs(S.target.z - aim[1]) > 1e-9) bad.push([d, v, seed, lead, at, name, S.target.z].join(' ')); }
+      }
+      W.render = render; A.setShot(0); return { n, bad, seen };
+    });
+    assert.deepEqual(r.bad, []); assert.ok(r.n > 25 && r.seen.Bajada > 5 && r.seen.Drive > 5, JSON.stringify(r)); return JSON.stringify(r.seen);
+  });
   await step('has a level for each hint and tempo, and changes the hint in the middle of a rally', async () => {
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, was = [A.cfg.level, A.cfg.drill], o = {}; W.render = () => {}; A.cfg.drill = 'serve'; const set = k => document.querySelector(`#levels [data-level=${k}]`).click(), see = () => { A.draw(1 / 60); return [W.path1.visible, W.arrow.visible, W.curl.visible, !document.querySelector('#ball').hidden].map(Number).join(''); };
@@ -336,7 +388,7 @@ const err = [], steps = [];
       }
       return { lang: I18n.lang, missing: [...I18n.missing], topics: Topics.TOPICS.length, n };
     });
-    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 12 && r.n >= 56, JSON.stringify(r)); return `${r.n} answers`;
+    assert.equal(r.lang, lang); assert.deepEqual(r.missing, []); assert.ok(r.topics === 12 && r.n >= 58, JSON.stringify(r)); return `${r.n} answers`;
   });
   // This step is always the last one in its part, and it closes the first page. Two courts in one browser share the software renderer, and a slow computer then does not start the second court in time.
   // It does not wait for the load event: the app can start to build the court before that event, and the event then comes late.

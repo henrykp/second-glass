@@ -38,14 +38,21 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **Three tempos.** "With pauses" stops the ball two times. The second stop has two steps: the shot and the target. "Slow motion" uses 0.4 of the real speed. "Real time" uses the real speed.
 - **Physics gives the correct answer.** The score is the contact quality multiplied by the value of the position. If the difference between two options is 0.07 or less, the two options are correct.
 - **The user always selects from three shots.** The situation selects the set (`SITUATIONS` in `drills.js`). A fourth button is too much for a beginner and for a phone.
-- **A shot can have its own rules for the contact** (`fit` in `SHOTS`). A high ball after the glass is bad for a low ball, but good for an attack. Now no shot uses such a rule.
+- **A shot can have its own rules for the contact** (`fit` in `SHOTS`). A high ball after the glass is bad for a low ball, but good for a bajada. The lob, the low ball, the drive and the bajada use such rules.
 - **A test keeps the advice on one fixed ball of each type** (`tests/shots.test.js`). Thus a new shot cannot change the other situations by accident.
 - **Incorrect points** look possible, but they are a minimum of 20% worse than the best point. Their sequence is random.
 - **The body is an obstacle.** The player cannot hit a ball that goes through the body.
 - **In defense, it is better to let the ball touch the glass.** An early shot gets a factor of 0.82. The LTA calls an early shot a usual error.
 - **At the net, a deep ball has more value than a short ball.** The theory showed that the initial model was incorrect.
-- **"Back glass" has two balls, and the depth of the bounce makes the difference.** The physics gives this result: the best position for a ball at the foot of the glass is approximately 1.4 m nearer to the net. We found no measurements. The LTA only tells the player to stand nearer to the glass for a slower ball.
-- **"Back glass" uses only rallies that agree with its advice** (`best` and `stand` in `BACKS`). Without this rule, the review tip and the best position did not agree in some rallies.
+- **"Back glass" has three balls. For the normal ball and the close ball, the depth of the bounce makes the difference.** The physics gives this result: the best position for a ball at the foot of the glass is approximately 1.4 m nearer to the net. We found no measurements. The LTA only tells the player to stand nearer to the glass for a slower ball.
+- **The high ball of the drill comes from an overhead of the opponent.** We first tried a slow, high ball. It stayed near the glass, and a lob or a low ball was better than the bajada. A hard overhead comes off the glass at the height of the shoulder and approximately 5 to 7 m from the net. There the bajada is the best answer.
+- **Off the glass, the contact score has two good heights: the waist and the shoulder.** Before this change, it had only the waist, and the app told the player to hit a high ball before the glass. The second height is only for the bajada. The other shots keep their old rule (`GROUND`).
+- **The bajada replaces the drive in the set, and only for a high ball off the glass.** For a lower ball, the set does not change. In the drills with a lob, the bajada also appears if the ball comes off the glass high.
+- **Without pauses, the buttons show the shot that a press gives.** The buttons first show the shot for the best contact that is still ahead. From 0.2 seconds before that contact, the app calculates the contact of a press at this moment. A much earlier press can give a different shot. We accept this, because names that change four times in one second are worse. The first version used only the height of the ball. Then the button showed the bajada, but the player hit a drive after a lob.
+- **The speed, the error and the best height of the bajada are estimates.** [PadelBrowser](https://www.padelbrowser.com/blog/how-to-play-off-the-back-wall-in-padel) recommends a height from the waist to the shoulder, a contact in front of the player and a compact swing. It also recommends the middle or the feet as the target. We found no measurements.
+- **Before the bounce, the buttons do not show the bajada.** Without pauses, its name told the user too early that the ball comes off the glass high. The drill trains the user to read the ball.
+- **The target of the bajada is low, between the opponents.** The review does not compare targets near the side fence. With 100 hits for each target, the fence and the middle have almost the same value (0.66 and 0.63). The review uses only 24 hits, so luck frequently selected the fence, and the theory looked incorrect.
+- **"Back glass" uses only rallies that agree with its advice** (`best`, `stand` and `ball` in `BACKS`). Without this rule, the review tip and the best position did not agree in some rallies.
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
 - **The camera** points at the net. It turns only when the ball is near the edge of the frame. During a pause it points at the ball.
@@ -222,11 +229,11 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **A script closes the window.** In a sandbox without forms, `method=dialog` does not operate.
 
 ### Theory
-- **There are 12 topics and 56 questions.**
+- **There are 12 topics and 58 questions.**
 - **Position questions use new rallies.** Thus they are always different.
 - **Some questions have more than one correct answer.** The explanation gives the reason.
 - **An incorrect answer returns at the end of the quiz.** Two correct answers in sequence remove it from the error list.
-- **Sources.** We read the LTA Padel pages. We know PadelBrowser and The Padel School only from search results. The LTA does not tell who plays the middle ball or when to change sides.
+- **Sources.** We read the LTA Padel pages. We read the PadelBrowser page about the back wall. We know the other pages of PadelBrowser and The Padel School only from search results. The LTA does not tell who plays the middle ball or when to change sides.
 
 ### Repository and open source
 - **The repository is public.** The owner decided this on 27 December 2026. The history shows the name `henrykp` and the no-reply address of GitHub, because the owner did not want to show their name and email. Use this address for new commits.

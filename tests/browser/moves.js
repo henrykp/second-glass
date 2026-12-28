@@ -4,8 +4,8 @@
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const [dir = '-', only = '', who = 'pa'] = process.argv.slice(2), root = path.resolve(process.env.SITE || path.join(__dirname, '../..')), TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = http.createServer((q, a) => { const f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html')); if (!f.startsWith(root + path.sep) || !fs.existsSync(f)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(a); });
-// [side of the stroke (1 is a forehand), ball height, volley, where the player runs from x z]
-const MOVES = { forehand: [1, 0.85, false, 0.6, 0.2], backhand: [-1, 0.85, false, -0.6, 0.2], low: [1, 0.3, false, 0.5, 0.3], lowback: [-1, 0.3, false, -0.5, 0.3], volley: [1, 1.2, true, 0.3, 0.2], backvolley: [-1, 1.2, true, -0.3, 0.2], smash: [1, 2.5, true, 0.2, -1], run: [1, 0.8, false, 3.5, 1.5] };
+// [side of the stroke (1 is a forehand), ball height, volley, where the player runs from x z, the racket face]
+const MOVES = { forehand: [1, 0.85, false, 0.6, 0.2], backhand: [-1, 0.85, false, -0.6, 0.2], low: [1, 0.3, false, 0.5, 0.3], lowback: [-1, 0.3, false, -0.5, 0.3], volley: [1, 1.2, true, 0.3, 0.2], backvolley: [-1, 1.2, true, -0.3, 0.2], smash: [1, 2.5, true, 0.2, -1], run: [1, 0.8, false, 3.5, 1.5], bajada: [1, 1.55, false, 0.4, 1.6, { open: 0.04, cut: 0.45 }], backbajada: [-1, 1.55, false, -0.4, 1.6, { open: 0.04, cut: 0.45 }] };
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); if (dir !== '-') fs.mkdirSync(dir, { recursive: true });
   const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, env: { ...process.env, GALLIUM_DRIVER: 'd3d12', MESA_D3D12_DEFAULT_ADAPTER_NAME: 'NVIDIA', LD_LIBRARY_PATH: '/usr/lib/wsl/lib' }, args: process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu'] });
@@ -15,10 +15,10 @@ const MOVES = { forehand: [1, 0.85, false, 0.6, 0.2], backhand: [-1, 0.85, false
   for (const [name, m] of Object.entries(MOVES)) {
     if (only && !only.split(',').includes(name)) continue;
     for (const hs of [1, -1]) {
-      const r = await p.evaluate(([[s0, y, air, dx, dz], hs, shoot, who]) => {
+      const r = await p.evaluate(([[s0, y, air, dx, dz, face], hs, shoot, who]) => {
         const A = __padel, w = A.world, f = A.fig[who], hs0 = f.hs, s = s0 * hs, th = 1.6, X = -2, Z = 5, contact = { x: X + s * (y > 1.65 ? 0.2 : 0.72), y, z: Z - 0.45 }, aim = { x: 0.15, z: -1 }, V3 = () => new THREE.Vector3(); f.hs = hs;
         const pos = t => { const T0 = 0.2, u = Math.max(0, Math.min(1, (t - T0) / (th - 0.35 - T0))), k = u * u * (3 - 2 * u), v = u > 0 && u < 1 ? 6 * u * (1 - u) / (th - 0.35 - T0) : 0; return { x: X - dx * hs * (1 - k), z: Z - dz * (1 - k), v: Math.hypot(dx, dz) * v, run: Math.hypot(dx, dz) * k }; };
-        const tr = Motion.bake({ t0: -0.5, t1: th + 1.4, hs, pos, look: () => contact, base: { x: 0, z: -1 }, k: 0.55, splits: [0], hits: [{ t: th, s, aim, over: y > 1.65, air }] }), sw = { t: th, contact, aim, s, air, open: 0.18, shot: 'drive', start: th - 1 };
+        const tr = Motion.bake({ t0: -0.5, t1: th + 1.4, hs, pos, look: () => contact, base: { x: 0, z: -1 }, k: 0.55, splits: [0], hits: [{ t: th, s, aim, over: y > 1.65, air }] }), sw = { t: th, contact, aim, s, air, open: 0.18, shot: 'drive', start: th - 1, ...face };
         for (const k in A.fig) A.fig[k].show(k === who); for (const g of w.spots) g.visible = false; if (w.self) w.self = null;
         const H = f.h, D = H.d, B = b => H.bones[D.id[b]].matrixWorld, at = b => V3().copy(D.P[D.id[b]]).applyMatrix4(B(b)), Q = b => H.q[D.id[b]].clone(), own = hs < 0 ? 'L' : 'R', out = { grip: 0, stretch: 0, legs: 0, floor: 9, slide: 0, jump: 0, bend: 0, free: 0, own: 0 }, where = {}; let old = null;
         const worst = (k, v, t) => { if (v > out[k]) { out[k] = v; where[k] = +(t - th).toFixed(2); } };

@@ -11,28 +11,47 @@ test('each shot has a name, a picture, a usual target, targets for the review an
 });
 test('the situation selects the set, and each contact has one', () => {
   const at = (y, phase) => D.setFor({ ball: { x: 0, y, z: 5 }, phase });
-  assert.deepEqual([at(2.3, 'air'), at(2.3, 'glass1'), at(1.1, 'air'), at(0.9, 'floor'), at(0.9, 'glass1'), at(0.9, 'glass2')], ['over', 'over', 'net', 'ground', 'ground', 'ground']);
+  assert.deepEqual([at(1.55, 'glass1'), at(1.8, 'glass2'), at(1.55, 'floor'), at(2.3, 'air'), at(2.3, 'glass1'), at(1.1, 'air'), at(0.9, 'floor'), at(0.9, 'glass1'), at(0.9, 'glass2')], ['high', 'high', 'ground', 'over', 'over', 'net', 'ground', 'ground', 'ground']);
   assert.deepEqual(D.SITUATIONS.map(s => s[0]).sort(), Object.keys(D.SETS).sort());
   for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) { const r = rally(k, v); for (const c of Object.values(r.byPhase)) assert.deepEqual(D.shotOptions(r, c, 2).ids, D.shotsFor(c)); }
 });
 test('the set before the contact: from the drill until the bounce, then the shots after a bounce', () => {
   assert.deepEqual([['serve', 'wall'], ['double', 'sideBack'], ['net', 'body'], ['over', 'mid'], ['pair', 'centre'], ['pair', 'lobPa']].map(([k, v]) => D.setAhead(rally(k, v), false)), ['ground', 'ground', 'net', 'over', 'net', 'over']);
-  for (const k in D.DRILLS) assert.equal(D.setAhead(rally(k), true), 'ground');
+  for (const k in D.DRILLS) for (const v in D.DRILLS[k].variants) if (v !== 'high' && k !== 'over' && !/lobPa|cross/.test(v)) assert.equal(D.setAhead(rally(k, v), true), 'ground', k + v);
+});
+test('a ball that rises high off the glass shows the bajada until it drops to the waist', () => {
+  const r = rally('back', 'high'), end = r.phases.glass1[1]; assert.equal(D.setAhead(r, false, 0), 'ground'); assert.equal(D.setAhead(r, true, r.best.t), 'high'); assert.equal(D.setAhead(r, true, end), 'ground');
+  const d = rally('over', 'deep'); assert.equal(D.setAhead(d, false, 0), 'over'); assert.equal(D.setAhead(d, true, d.phases.floor[0]), 'high');
+});
+test('the bajada is the best answer to its own ball, and does not help a low ball', () => {
+  let n = 0, win = 0; for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 8; s++) {
+    const r = D.makeRally('back', { seed: s * 131, side, hand, variant: 'high' }), b = r.best, o = D.shotOptions(r, b, 24); n++; if (o.best.id === 'bajada') win++;
+    assert.ok(b.phase === 'glass1' && b.ball.y > 1.35 && b.ball.y < 1.85 && b.ball.z < 8.6, 'high and away from the glass'); assert.ok(o.bajada.inPlay > 0.75);
+  }
+  assert.ok(win / n > 0.9, `${win} of ${n}`);
+  const r = rally('back', 'close'), low = { ...r.best, ball: { ...r.best.ball, y: 0.9 } }; assert.ok(D.qualityFor('bajada', low) < 0.2 * D.qualityFor('low', low)); assert.ok(!D.shotsFor(r.best).includes('bajada'));
+});
+test('the theory and the drill give the same target for the bajada: low, between the opponents', () => {
+  let n = 0, ok = 0; for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 6; s++) { const r = D.makeRally('back', { seed: s * 97, side, hand, variant: 'high' }), o = D.shotOptions(r, r.best, 24); if (o.best.id !== 'bajada') continue; n++; if (D.expected(r, r.best, 'bajada', { x: 0, z: -4.6 }, 24).value >= o.best.value - 0.07) ok++; }
+  assert.ok(n > 20 && ok / n > 0.85, `${ok} of ${n}`);
+});
+test('before the bounce, the names of the shots do not tell which ball it is', () => {
+  for (const k of ['serve', 'back', 'double']) for (const v in D.DRILLS[k].variants) for (const t of [-3, -1.2, -0.5, 0, 0.3]) assert.equal(D.setAhead(rally(k, v), false, t), 'ground', k + v + t);
 });
 test('own rules of a shot replace only their part of the contact, and only for this shot', () => {
-  const r = rally('double', 'sideBack'), c = r.best, L = D.SHOTS.low, value = id => D.expected(r, c, id, D.AIMS.low[0], 40).value, was = [D.qualityFor('low', c), value('low'), value('lob')];
+  const r = rally('double', 'sideBack'), c = r.best, L = D.SHOTS.low, own = L.fit, value = id => D.expected(r, c, id, D.AIMS.low[0], 40).value, was = [D.qualityFor('low', c), value('low'), value('lob')];
   assert.equal(was[0], c.q);
   try {
     L.fit = { height: () => 0.01 }; assert.ok(Math.abs(D.qualityFor('low', c) - c.q * 0.01 / c.parts.height) < 1e-9); assert.equal(D.qualityFor('lob', c), c.q); assert.ok(value('low') < was[1]); assert.equal(value('lob'), was[2]);
     L.fit = { height: () => 1, front: () => 1 }; assert.ok(D.qualityFor('low', c) >= c.q && D.qualityFor('low', c) <= 1);
-  } finally { delete L.fit; }
+  } finally { L.fit = own; }
   assert.equal(value('low'), was[1]);
 });
 /* The advice of the trainer on fixed balls: the best shot and its score. A new shot must not change the balls that are not its own.
    If you change the scores on purpose, write the new values here and the reason in docs/decisions.md. */
 const ADVICE = {
   'back glass': ['lob', 0.63],
-  'back close': ['low', 0.95],
+  'back close': ['low', 0.95], 'back high': ['bajada', 0.63],
   'serve wall': ['lob', 0.59], 'serve body': ['lob', 0.58], 'serve centre': ['lob', 0.6], 'serve weak': ['low', 0.71],
   'double sideBack': ['lob', 0.65], 'double backSide': ['lob', 0.62], 'double sideOnly': ['lob', 0.66], 'net body': ['deep', 0.67],
   'net feet': ['low', 0.75], 'net wide': ['deep', 0.77], 'net first': ['deep', 0.71], 'over short': ['smash', 0.61],
