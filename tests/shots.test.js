@@ -63,6 +63,7 @@ test('the topspin smash is the best answer to a short lob, straight ahead, and w
   let n = 0, win = 0, straight = 0, cross = 0, home = 0; for (const side of ['right', 'left']) for (const hand of ['left', 'right']) for (let s = 1; s <= 5; s++) {
     const r = D.makeRally('over', { seed: s * 173, side, hand, variant: 'short' }), c = r.best; if (D.setFor(c) !== 'near') continue; const o = D.shotOptions(r, c, 24), at = x => D.expected(r, c, 'topspin', { x: x * r.sx, z: -5 }, 24).value; n++;
     if (o.best.id === 'topspin') win++; if (at(2) >= 0.87 * o.topspin.value) straight++; if (at(-3.8) >= o.topspin.value - 0.07) cross++;
+    assert.ok(o.topspin.target.x * r.sx >= 0, 'the review does not recommend the diagonal, because the theory calls it an error');
     const aim = { x: 2 * r.sx, z: -5 }, h = D.plainShot('topspin', c.ball, aim); if (D.comesBack(P.simulate(c.ball, h.v, h.spin, { maxFloor: 3 }))) home++; assert.ok(h.speed < D.plainShot('smash', c.ball, aim).speed, 'slower than a flat smash');
   }
   assert.ok(n >= 18 && win / n > 0.7, `best in ${win} of ${n}`); assert.ok(straight / n > 0.85, `straight ahead ${straight} of ${n}, the limit of the review`); assert.ok(cross / n < 0.2, `crosscourt ${cross}`); assert.ok(home / n > 0.7, `back over the net ${home} of ${n}`);

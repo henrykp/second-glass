@@ -131,6 +131,7 @@
 
   /* ---------- Shots of the player ---------- */
   /* aim: the usual target of a player on the right, until the user selects a different one.
+     straight: the review does not recommend a target across the court.
      glass: the hit goes into the own back glass and has no aim; the player turns around.
      fit: own rules of a shot for the contact, { part: contact => 0…1 }. They replace the same parts of contactQuality; without fit the shot uses the general ones. */
   const GROUND = { height: c => groundFit(c.ball.y), front: c => frontFit(frontOf(c)) };    // the best height of a bajada does not help the other shots after a bounce
@@ -146,7 +147,7 @@
     bandeja: { name: 'Бандеха', aim: [-2.4, -7.8], clear: 0.25, max: 17, spin: -16, err: 0.75 },
     vibora:  { name: 'Вибора', aim: [-3.6, -7.4], clear: 0.2, max: 22, spin: -10, side: 28, err: 1.1, base: 1.1 },
     smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 28, spin: 8, err: 1.5, base: 2.3 },
-    topspin: { name: 'Топспин-смэш', aim: [2, -5], clear: 0.15, max: 25, spin: 38, err: 1.8, base: 2.4 },
+    topspin: { name: 'Топспин-смэш', aim: [2, -5], clear: 0.15, max: 25, spin: 38, err: 1.8, base: 2.4, straight: true },
   };
   // In each set from left to right: safe, medium, risky.
   const SETS = { ground: ['lob', 'low', 'drive'], net: ['deep', 'short', 'punch'], over: ['bandeja', 'vibora', 'smash'], near: ['bandeja', 'smash', 'topspin'], high: ['lob', 'low', 'bajada'], late: ['lob', 'low', 'contra'] };
@@ -505,7 +506,7 @@
   function* shotSteps(ral, contact, n) {
     n = n || 24; const m = contact.opts = contact.opts || {}; if (m[n]) { yield m[n]; return; }
     const res = {}, ids = shotsFor(contact);
-    for (const id of ids) { const a = []; for (const t of AIMS[id]) { a.push(expected(ral, contact, id, t, n)); yield null; } res[id] = a.sort((x, y) => y.value - x.value)[0]; }
+    for (const id of ids) { const a = []; for (const t of AIMS[id]) { if (SHOTS[id].straight && t.x * ral.sx < 0) continue; a.push(expected(ral, contact, id, t, n)); yield null; } res[id] = a.sort((x, y) => y.value - x.value)[0]; }
     res.best = ids.map(k => res[k]).sort((a, b) => b.value - a.value)[0];
     res.ids = ids; yield m[n] = res;
   }
