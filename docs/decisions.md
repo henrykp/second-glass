@@ -12,7 +12,7 @@ Do not change these decisions without a reason. Add new decisions to this docume
 | Three points with keys | A free click was slow |
 | A separate drill for the back glass. On 28 December 2026 this replaced the opposite decision | The bajada and the contrapared start from the back glass |
 | Contrapared has no aim and no new controls. Its result is random | In a real game this shot is an emergency, and nobody can aim it well |
-| A wide view, but less wide than the first version (140° → 125°) | The user must see the body and the ball, without strongly bent lines |
+| A first-person view that looks natural. On 29 December 2026 this replaced the wide view (140°, then 125°) | The wide view looked like a camera lens, most of all on a phone |
 | The view switch is an icon and is not on the court | It covered the top of the screen in full screen |
 | A new design from a brief | Refer to [design.md](design.md) |
 | A light neutral base, graphite text, a blue accent and soft score colors | The material must get the attention, not the interface |
@@ -35,7 +35,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The app calculates the full rally before it starts.** The scene uses only the time. Thus the replay can move back, and the tests do not use a browser.
 - **Physics.** The step is 1/240 s. The model includes air drag, spin and friction. The floor bounce obeys the FIP standard. The glass value (0.78) is an estimate, because we did not find measurements.
 - **Court dimensions and serve rules** come from the 2017 regulations. We could not get the text of the 2026 edition.
-- **Panorama (Panini projection).** Two cameras record the scene, and a shader joins the pictures. A usual camera stretches the edges at more than 100°. The render target uses the `isXRRenderTarget` flag and the `RGBA8` format, so that three.js writes sRGB. Examine this code when you update three.js.
+- **Panorama** (`js/lens.js`). A usual camera stretches the edges at more than 100°. The vertex shader calculates a different projection, so one camera is sufficient. The view from behind uses the Panini projection, which corrects only the sides. The first-person view also corrects the top and the bottom, because a phone in portrait has a high picture. The formula is also in the shaders of `js/scene.js`, `js/gfx-ao.js` and `js/gfx-light.js`. Change them together.
+- **The render target** uses the `isXRRenderTarget` flag and the `RGBA8` format, so that three.js writes sRGB. Examine this code when you update three.js.
 - **The app decreases the sharpness** when the frames are slow (`World.adapt`).
 - **Full screen.** The app compares the window with the screen, because the browser does not report the F11 key.
 
@@ -100,6 +101,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
 - **The camera** points at the net. It turns only when the ball is near the edge of the frame. During a pause it points at the ball.
+- **The first-person view is 80° wide in portrait and 105° on a wide screen.** Before, it was 115–127° wide, and the owner said that it did not look natural. The wide view also did not help: 69% of the places to stand are beside the player or behind.
+- **The camera goes 1.8 m back while the user selects a place** (`BACK` in `js/lens.js`). It returns to the eyes before the hit, because from behind the arm becomes much too long. In slow motion it returns after the selection, or before the first moment when the user can hit the ball. In a long rally it does this again for each ball, if there is sufficient time. In real time it stays at the eyes: the flight takes approximately 1.4 s, and one more camera movement does not help.
 
 ### Interface
 - **A set has 10 rallies.** Thus the practice has a goal, a result and a comparison. A set of long rallies has 3, because ten long rallies can have 50 decisions.
@@ -107,7 +110,6 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The review opens only the weakest part.** It is easier to remember one correction than four.
 - **The menu is on the left.** The browser bar at the top does not cover it in full screen.
 - **The court diagram is opposite the player,** because the ball comes from the side of the player.
-- **The angle of view is 125–127°,** also on a wide screen.
 
 ### Color
 - **Each color has one meaning.** Before this change, yellow had four meanings.

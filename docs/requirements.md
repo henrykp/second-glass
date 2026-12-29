@@ -18,7 +18,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 6 | The user selects one of three points quickly | complete |
 | 7 | First drills: return of serve and two glass walls. No separate drill for the back glass | complete. Number 51 replaces the last sentence |
 | 8 | The menu must operate correctly in full screen | complete. The menu is now on the left. The owner did not confirm it |
-| 9 | A wider first-person view that shows the body, the ball and the court. Then a slightly smaller angle | complete, 125° |
+| 9 | A wider first-person view that shows the body, the ball and the court. Then a slightly smaller angle | complete. Number 55 replaces the angle |
 | 10 | The view switch must not cover the court. An icon is better | complete |
 | 11 | A new design with the quality of a commercial product, and a design review | complete, no feedback yet. Refer to [design.md](design.md) |
 | 12 | Documents that let a different session continue the work | this folder |
@@ -64,6 +64,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 52 | A ball with a more realistic size, without a change of the drills | complete, no feedback yet. Refer to [the issue](https://github.com/henrykp/second-glass/issues/60) |
 | 53 | A small tail behind the ball in the modes without a flight line | complete, no feedback yet |
 | 54 | A drill with longer play: 4–5 hits from each side | complete, no feedback yet. Refer to [the issue](https://github.com/henrykp/second-glass/issues/55) |
+| 55 | A natural first-person view, especially on phones, that still shows enough of the court | complete, no feedback yet. Refer to [the issue](https://github.com/henrykp/second-glass/issues/62) |
 
 ## How to work with the owner
 - First make a plan and discuss it. Then do the work.

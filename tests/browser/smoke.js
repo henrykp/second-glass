@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^plays long rallies/, 6], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
 const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
@@ -193,6 +193,95 @@ const err = [], steps = [];
     });
     for (const o of r.out) { assert.equal(o.first, 'Lob, Low ball, Drive', JSON.stringify(o)); assert.equal(o.shot, o.plan); if (o.step) { assert.equal(o.last, 'Lob, Chiquita, Drive', JSON.stringify(o)); assert.equal(o.shot, 'chiquita'); } if (o.go) assert.ok(o.go < 4 && o.pa < 4 && o.from > 5, JSON.stringify(o)); }
     const n = r.out.filter(o => o.go).length; assert.ok(n >= 3, JSON.stringify(r.out)); assert.match(r.pause, /Chiquita/); assert.deepEqual(r.row, ['chiquita', true]); return `${r.out.filter(o => o.step).length} of ${r.out.length} balls, the pair goes forward in ${n}`;
+  });
+  await step('steps back while you select a place, and hits from the eyes', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, old = { eye: A.cfg.eye, mode: A.cfg.mode, drill: A.cfg.drill }, out = {}; A.stop(); A.setView('play'); A.stop(); A.setEye('pano'); W.render = () => {}; A.cfg.drill = 'double';
+      // the distance between the camera and the player on the floor
+      const far = () => { const m = A.here('me', A.S.t), c = W.cam.position; return +Math.hypot(c.x - m.x, c.z - m.z).toFixed(2); };
+      for (const mode of ['pause', 'slow', 'real']) {
+        A.cfg.mode = mode; const o = out[mode] = { choose: 0, hit: null, ear: 0, pick: 0, lost: 0, n: 0 };
+        for (const seed of [917, 531, 562]) {
+          A.newRally(seed); A.start(); let said = 0;
+          for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) {
+            const S = A.S; if (S.st === 'freezeA') { for (let j = 0; j < 60; j++) A.draw(1 / 60); o.choose = Math.max(o.choose, far()); }
+            else if (mode !== 'pause' && S.st === 'fly' && S.spot === null) o.choose = Math.max(o.choose, far());
+            if (S.st === 'freezeA' || S.st === 'fly' && S.spot === null && mode !== 'pause') {
+              o.ear = Math.max(o.ear, Math.abs(A.listener(S.t).y - 1.64)); const q = W.project({ x: 1, y: 0, z: -4 }), g = q && W.pick(q.x, q.y); o.pick = Math.max(o.pick, g ? Math.hypot(g.x - 1, g.z + 4) : 9);
+              if (S.st === 'freezeA' || ++said > 40) { A.chooseSpot(S.spots.findIndex(s => s.good)); if (S.st === 'freezeA') A.choosePhase(S.r.best.phase); }
+            } else if (S.st === 'freezeB') { for (let j = 0; j < 40; j++) A.draw(1 / 60); A.confirmShot(); } else if (mode !== 'pause' && !S.committed && S.readyC && S.readyC.c && S.t >= S.readyC.c.t - 0.03) A.swing();
+            A.step(1 / 60); A.draw(1 / 60); if (A.S.st === 'fly') { const b = W.project(W.ball.position); o.n++; if (!b || Math.abs(b.x) > 1 || Math.abs(b.y) > 1) o.lost++; } if (S.st === 'out' && o.hit === null || S.st === 'fly' && S.committed) o.hit = Math.max(o.hit, far());
+          }
+        }
+      }
+      Object.assign(A.cfg, old); A.setEye(old.eye); W.render = render; return out;
+    });
+    for (const [mode, o] of Object.entries(r)) { const t = mode + JSON.stringify(o); assert.ok(mode === 'real' ? o.choose < 0.1 : o.choose > 1.6 && o.choose < 1.9, t); assert.ok(o.hit !== null && o.hit < 0.1, t); assert.ok(o.ear < 0.35 && o.pick < 0.01, t); assert.ok(o.lost < o.n * 0.05, t); }
+    return Object.entries(r).map(([k, o]) => `${k} ${o.choose} m`).join(', ');
+  });
+  await step('has the camera at the eyes also when you hit very early in slow motion', async () => {
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye, out = { hits: 0, early: 0, far: 0, back: 0, cost: 0 }; A.stop(); A.setView('play'); A.stop(); A.setEye('pano'); W.render = () => {}; A.cfg.mode = 'slow';
+      const far = () => { const m = A.here('me', A.S.t), c = W.cam.position; return Math.hypot(c.x - m.x, c.z - m.z); };
+      for (const [drill, variant, seeds] of [['back', 'glass', [131, 262, 393, 524]], ['serve', undefined, [131, 262, 393]], ['double', undefined, [131, 262, 393]], ['net', undefined, [131, 262, 393]], ['over', undefined, [131, 262, 393]]]) for (const seed of seeds) {
+        A.cfg.drill = drill; const t = performance.now(); A.newRally(seed, variant); out.cost = Math.max(out.cost, performance.now() - t); A.start();
+        // no place is selected, and the swing starts immediately before the first contact that is possible
+        let c = null; for (let i = 0; i < 1500 && A.S.st !== 'out' && A.S.st !== 'review'; i++) { A.step(1 / 60); A.draw(1 / 60); const S = A.S; if (S.st !== 'fly') continue; out.back = Math.max(out.back, far()); if (!c) c = Drills.bestContact(S.r.tr, S.t + 0.04, Math.min(S.miss, S.t + 0.2), { t0: S.r.read, end: 0, at: () => ({ ...S.r.home, v: 0 }) }, S.r.handSide); if (c && !S.committed && S.t > c.t - 0.05) { A.swing(); if (S.committed && S.r.best && S.plan.t < S.r.best.t - 0.3) out.early++; } }
+        if (A.S.st === 'out' && A.S.by === 'me') { out.hits++; const d = far(); if (d > out.far) { out.far = d; out.at = drill + seed; } }
+      }
+      W.render = render; Object.assign(A.cfg, old); A.setEye(eye); return out;
+    });
+    await p.emulateMedia({ reducedMotion: 'reduce' }); const t = JSON.stringify(r); assert.ok(r.hits > 8 && r.early > 0 && r.back > 1.6, t); assert.ok(r.far < 0.15, t); return `${r.hits} hits, ${r.early} of them early, the camera is ${(r.far * 100).toFixed(0)} cm from the player`;
+  });
+  await step('steps back for the balls of a long rally in slow motion, and hits each of them from the eyes', async () => {
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye, out = { hits: 0, far: 0, legs: 0, again: 0, short: 0 }; A.stop(); A.setView('play'); A.stop(); A.setEye('pano'); W.render = () => {}; A.cfg.mode = 'slow'; A.cfg.drill = 'long';
+      for (let seed = 1; seed <= 5; seed++) {
+        A.newRally(seed * 7919); A.start(); let was = null, wait = 0, top = 0, up = false;
+        for (let i = 0; i < 9000 && A.S.st !== 'review'; i++) {
+          A.step(1 / 60); A.draw(1 / 60); const S = A.S, b = S.r.best, k = A.cam.back;
+          if (S !== was) { was = S; wait = 0; out.legs++; up = false; top = 0; } if (S.st === 'out' && S.by === 'me' && !S.seenHit) { S.seenHit = true; const m = A.here('me', S.t), c = W.cam.position; out.hits++; out.far = Math.max(out.far, Math.hypot(c.x - m.x, c.z - m.z)); }
+          if (S.prev && S.st === 'fly') { if (k > top) { top = k; if (!up) { up = true; out.again++; } } else if (up && k < top && top < 1 && S.spot === null) { out.short++; up = false; } }
+          // the place is selected 1.2 s after the hit of the opponent
+          if (S.st === 'fly' && S.r.who !== 'pa' && b) { if (S.spot === null && ++wait > 72) A.chooseSpot(S.spots.reduce((m, q, i) => Math.hypot(q.x - b.stand.x, q.z - b.stand.z) < Math.hypot(S.spots[m].x - b.stand.x, S.spots[m].z - b.stand.z) ? i : m, 0)); if (!S.committed && !S.whiffT && S.t >= b.t - 0.1) A.swing(); }
+        }
+      }
+      W.render = render; Object.assign(A.cfg, old); A.setEye(eye); A.newRally(); return out;
+    });
+    await p.emulateMedia({ reducedMotion: 'reduce' }); const t = JSON.stringify(r); assert.ok(r.legs > 8 && r.hits > 5 && r.again > 2, t); assert.ok(r.far < 0.15, t); assert.equal(r.short, 0, t); return `${r.hits} hits, the camera steps back again for ${r.again} of ${r.legs - 5} balls`;
+  });
+  await step('moves the camera one time in each frame of a pause', async () => {
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    // The test gives the time to the frames of the app itself, so a slow computer gets the same result.
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, next = window.requestAnimationFrame, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye; A.stop(); W.render = () => {}; window.requestAnimationFrame = () => 0;
+      A.setEye('pano'); A.cfg.mode = 'pause'; A.cfg.drill = 'double'; A.setView('play'); A.newRally(917); A.start(); let now = performance.now() + 2000; const go = (on, max) => { let n = 0; while (on() && n++ < max) A.frame(now += 1000 / 60); return n / 60; };
+      go(() => A.S.st !== 'freezeA', 2000); const out = go(() => A.cam.back < 1, 200); go(() => true, 60); const still = A.frames; go(() => true, 60); const r = { out, idle: A.frames - still, st: A.S.st };
+      window.requestAnimationFrame = next; W.render = render; Object.assign(A.cfg, old); A.setEye(eye); return r;
+    });
+    await p.emulateMedia({ reducedMotion: 'reduce' }); assert.equal(r.st, 'freezeA'); assert.ok(r.out > 0.55 && r.out < 0.65, `the step back takes ${r.out} s`); assert.equal(r.idle, 0, 'the graphics card does not rest'); return `${r.out.toFixed(2)} s`;
+  });
+  await step('finds the glass on the screen with the same lens as the picture', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, R = W.gfx.reflect, render = W.render, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye, out = { n: 0, far: 0, cut: 0 }; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'real'; A.cfg.drill = 'double';
+      for (const e of ['pano', 'back']) for (const seed of [917, 531]) {
+        A.setEye(e); A.newRally(seed); A.start();
+        for (let i = 0; i < 160 && !/review/.test(A.S.st); i++) {
+          A.step(1 / 60); A.draw(1 / 60); if (i % 20) continue; W.cam.updateMatrixWorld(); W.pano.lens(W.cam);
+          for (const P of GfxReflect.PLANES) {
+            R.measure(P, W.cam); const b = P.box.slice(), live = P.score > 0;
+            for (const [u0, u1, v0, v1] of P.cells) for (const [u, v] of [[u0, v0], [u1, v1], [(u0 + u1) / 2, v0], [(u0 + u1) / 2, (v0 + v1) / 2]]) {
+              const g = W.project(P.axis === 0 ? { x: P.at, y: v, z: u } : { x: u, y: v, z: P.at }); if (!g || Math.abs(g.x) > 1 || Math.abs(g.y) > 1) continue;
+              out.n++; out.far = Math.max(out.far, R.toScreen(P, u, v, W.cam) ? Math.hypot(R.ndc[0] - g.x, R.ndc[1] - g.y) : 9); if (live) out.cut = Math.max(out.cut, b[0] - g.x, g.x - b[2], b[1] - g.y, g.y - b[3]);
+            }
+          }
+        }
+      }
+      W.render = render; Object.assign(A.cfg, old); A.setEye(eye); return out;
+    });
+    assert.ok(r.n > 200, JSON.stringify(r)); assert.ok(r.far < 1e-6, `a point of the glass is ${r.far} from its place in the picture`); assert.ok(r.cut < 0.01, `${r.cut} of a reflection is cut`); return `${r.n} points`;
   });
   await step('swings the bajada from high to low in first person', async () => {
     const r = await p.evaluate(() => {
