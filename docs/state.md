@@ -193,7 +193,8 @@ These methods make the app fast:
 - In a long rally, an opponent can hit immediately after they cross the court. Their run can be faster than in a real game (a maximum of 6 m/s).
 - In a long rally in real time, a swing at the last moment has almost no preparation. The racket then moves very suddenly. We found this in 1 of 20 rallies of the test.
 - At the net in the "Real time" tempo, there is almost no time to select a point.
-- On a phone, the panel hides many or all places to stand, also when the camera goes back. Refer to [#16](https://github.com/henrykp/second-glass/issues/16).
+- In the picture, you do not see all places to stand, because many of them are beside the player or behind. In our test, a phone in landscape showed 29–42 of 126 places, a computer 31 and a phone in portrait 77. The small map shows all of them.
+- On a phone in landscape, only the court has its own layout. The skill map and the theory need more work. Refer to [#16](https://github.com/henrykp/second-glass/issues/16).
 - On very low or distant balls, the racket of the opponent can miss the ball by 15–22 cm. This occurred in 6 of 278 replies.
 - The run speed, the smash power, the replies and the glass bounce are estimates.
 - The app loads its fonts from the network. Without a network, it uses system fonts.

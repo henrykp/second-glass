@@ -345,7 +345,7 @@
 
   /* ---------- Camera ---------- */
   const EYE = 1.64, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-  const over = () => S.st === 'review' || S.st === 'summary', small = () => innerWidth <= 860;
+  const over = () => S.st === 'review' || S.st === 'summary', LOW = matchMedia('(orientation: landscape) and (max-height: 500px)'), small = () => innerWidth <= 860 && !LOW.matches;      // LOW: a phone in landscape, as in app.css. small: the panels are at the bottom
   // The review sheet covers a part of the frame: move the court to the middle of the free space.
   function offset(c) { const [w, h] = world.box || [1, 1], b = $('sheet').getBoundingClientRect(), x = small() ? 0 : b.width / 2, y = small() ? b.height / 2 : 46; c.fov = small() ? 74 : Math.max(59, 59 * Math.min(1.25, 0.94 * h / Math.max(1, w - b.width))); c.setViewOffset(w, h, x, y, w, h); }
   // The first contact that is possible from the start place, also if it is a bad one: you can swing before the best moment.
@@ -438,8 +438,17 @@
       chipAt = now; chip.dataset.k = key; const h = `<b>${$t('{n} км/ч', { n: Math.round(q.kmh) })}</b><span>${$t(Flight.NAME[q.kind])}${q.kind === 'flat' ? '' : ', ' + $t('{n} об/с', { n: Math.round(q.rps) })}</span>`; if (chip.innerHTML !== h) { chip.innerHTML = h; chip.w = chip.offsetWidth; chip.h = chip.offsetHeight; }
     }
     // The label is on the outer side of the ball, inside the frame and above the decision.
-    const [w, h] = world.box, x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, right = x < w * 0.5 ? x + 34 + chip.w < w : x - 34 - chip.w < 12, low = S.dock || (S.dock = $('dock').childElementCount ? h - $('dock').offsetHeight - 36 : h - 12);
+    const [w, h] = world.box, x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, right = x < w * 0.5 ? x + 34 + chip.w < w : x - 34 - chip.w < 12, low = S.dock || (S.dock = $('dock').childElementCount && !LOW.matches ? h - $('dock').offsetHeight - 36 : h - 12);
+    if (LOW.matches) { const q = beside(x, y, w, h); chip.style.transform = `translate(${q[0]}px,${q[1]}px)`; return; }
     chip.style.transform = `translate(${Math.round(Drills.clamp(right ? x + 34 : x - 34 - chip.w, 12, w - chip.w - 12))}px,${Math.round(Drills.clamp(y - chip.h - 14, 12, low - chip.h))}px)`;
+  }
+  /* On a low screen the panels are at the sides of the court, so the label looks for a free place near the ball: above it, above it after the score, then below it, and at the end below the score.
+     It keeps its place while the place is free, because a label that jumps is difficult to read. */
+  function beside(x, y, w, h) {
+    const walls = S.walls || (S.walls = ['hud', 'mapbox', 'dock'].map($).filter(e => e.offsetWidth).map(e => [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight])), fit = (a, b) => [Math.round(Drills.clamp(a, 8, w - chip.w - 8)), Math.round(Drills.clamp(b, 8, h - chip.h - 8))];
+    const up = y - chip.h - 14, down = y + 18, right = x + 34, left = x - 34 - chip.w, edge = k => Math.max(...walls.filter(q => q[0] < w / 2).map(q => q[2] + 8), k), end = Math.min(...walls.filter(q => q[0] > w / 2).map(q => q[0] - 8 - chip.w), right);
+    const L = [[right, up], [left, up], [edge(right), up], [right, down], [left, down], [end, down], [end, $('hud').offsetTop + $('hud').offsetHeight + 8]].map(q => fit(...q)), free = q => walls.every(b => q[0] >= b[2] || q[0] + chip.w <= b[0] || q[1] >= b[3] || q[1] + chip.h <= b[1]);
+    if (!(S.beside >= 0 && free(L[S.beside]))) S.beside = Math.max(0, L.findIndex(free)); return L[S.beside];
   }
   // Contact points on the visible lines: yellow for the opponent's ball, white for our shot.
   function touches(rev, hint) {
@@ -541,7 +550,7 @@
     }).join(''));
   }
   function dock() {
-    S.dock = 0;     const st = S.st, live = S.mode !== 'pause', box = $('dock'), was = box.dataset.k; let h = '', cap = '', k = '';
+    S.dock = 0; S.walls = null; const st = S.st, live = S.mode !== 'pause', box = $('dock'), was = box.dataset.k; let h = '', cap = '', k = '';
     if (st === 'freezeA' && S.spot === null) { k = 'a'; h = `<div class="ask"><h2>${S.r.pair ? $t('Чей мяч и куда встанешь?') : $t('Куда встанешь?')}</h2>${pathBar(0)}</div>${aid() !== 'none' && S.r.spinKind ? `<p class="muted spin">${$t('Подача: {x}', { x: Coach.spinName(S.r) })}</p>` : ''}${spotBtns()}`; }
     else if (st === 'freezeA') { k = 'b'; h = `<div class="ask"><h2>${S.r.pair ? $t('Кто бьёт и когда?') : $t('Когда бьёшь?')}</h2>${pathBar(1)}</div>${phaseBtns()}`; }
     else if (st === 'freezeB') { autoAim(); k = S.aiming ? 'd' : 'c'; if (S.aiming) cap = $t('Или кликни в точку на корте'); h = `<div class="ask"><h2>${S.aiming ? $t('Куда бьёшь?') : $t('Каким ударом?')}</h2>${pathBar(S.aiming ? 3 : 2)}</div><div class="row2">${S.aiming ? partBtns() : shotBtns()}<button class="main" data-hit>${S.aiming || noAim() ? $t('Бить') : $t('Дальше')} <kbd>${$t('Пробел')}</kbd></button></div>`; }
@@ -675,7 +684,7 @@
   /* ---------- Sections ---------- */
   function setEye(v) { cfg.eye = v; save(); dirty = performance.now() + 900; const b = $('eye'), back = v === 'back'; b.dataset.now = v; b.querySelector('span').textContent = back ? $t('Со спины') : $t('Из глаз'); b.setAttribute('aria-label', $t('{x}: вид на корт, сменить клавишей V', { x: back ? $t('Со спины') : $t('Из глаз') })); b.title = $t('Сменить вид: V'); }
   function flipEye() { setEye(cfg.eye === 'back' ? 'pano' : 'back'); say(cfg.eye === 'back' ? $t('Вид со спины') : $t('Вид из глаз')); }
-  function fit() { const r = $('stage').getBoundingClientRect(), b = world && world.box; if (world && r.width && r.height && !(b && b[0] === r.width && b[1] === r.height)) { world.size(r.width, r.height); dirty = performance.now() + 400; } }
+  function fit() { if (S) { S.dock = 0; S.walls = null; } const r = $('stage').getBoundingClientRect(), b = world && world.box; if (world && r.width && r.height && !(b && b[0] === r.width && b[1] === r.height)) { world.size(r.width, r.height); dirty = performance.now() + 400; } }
   const titles = () => { document.title = { home: $t('Карта навыков'), theory: $t('Теория'), play: $t('Корт') }[tab] + ', ' + 'Second Glass'; };
   /* The language changes in place: the rally, the quiz and the set continue. */
   function setLang(l) {

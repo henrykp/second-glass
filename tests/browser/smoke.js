@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 8], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
 const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
@@ -92,6 +92,36 @@ const err = [], steps = [];
     }); await q.close();
     assert.ok(r.foe.n >= 2 && r.foe.more > 2 && r.foe.more < 6.5, `the court returns sound of a far hit: ${r.foe.n}, ${r.foe.more}`); assert.ok(r.own.more < 1.5, 'your own hit stays clear: ' + r.own.more); assert.ok(r.high.n < r.foe.n, 'no echo from the air above the glass'); assert.ok(r.foe.end < 0.7, 'the echo is short: ' + r.foe.end);
     return `far hit +${r.foe.more.toFixed(1)} dB, own hit +${r.own.more.toFixed(1)} dB`;
+  });
+  await step('shows the court beside the decision on a phone in landscape', async () => {
+    const old = p.viewportSize(), sum = { n: 0, spots: 0, seen: 0 }, bad = [];
+    await p.evaluate(() => { __padel.setView('play'); __padel.stop(); }); const fits = h => p.waitForFunction(h => __padel.world.box && __padel.world.box[1] === h, h);
+    for (const [width, height] of [[667, 331], [844, 390], [932, 430]]) {
+      await p.setViewportSize({ width, height }); await fits(height);
+      const r = await p.evaluate(() => {
+        const A = __padel, W = A.world, render = W.render, lang = I18n.lang, was = { mode: A.cfg.mode, drill: A.cfg.drill }, o = { n: 0, spots: 0, seen: 0, bad: [] }, $ = q => document.querySelector(q), box = e => e.getBoundingClientRect(); $('#dock').style.animation = 'none'; A.stop(); A.setView('play'); A.stop(); W.render = () => {};
+        const hit = (a, b) => a.width && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const look = name => {
+          for (let i = 0; i < 40; i++) A.draw(1 / 60); const dock = $('#dock'), d = box(dock), chip = $('#ball'), say = t => o.bad.push(`${innerWidth} ${I18n.lang} ${name}: ${t}`); o.n++;
+          if (!d.width) return say('no panel'); if (d.top < 0 || d.bottom > innerHeight || dock.scrollHeight > dock.clientHeight + 1) say(`the panel is too high, ${dock.scrollHeight}`); if (d.width > innerWidth * 0.37) say('the panel is too wide');
+          for (const q of ['#mapbox', '#hud', '#rail']) if (hit(d, box($(q)))) say('the panel covers ' + q); if (box($('#mapbox')).bottom > innerHeight) say('the map is cut'); if (!chip.hidden) for (const q of ['#dock', '#mapbox', '#hud']) if (hit(box(chip), box($(q)))) say('the speed covers ' + q);
+          for (const e of dock.querySelectorAll('button')) if (box(e).height < 40 || e.scrollWidth > e.clientWidth + 1) say(`button "${e.textContent.trim()}" ${Math.round(box(e).height)} px`);
+        };
+        const run = end => { for (let i = 0; i < 4000 && !end.test(A.S.st); i++) { A.step(1 / 60); A.draw(1 / 60); } };
+        for (const l of ['ru', 'en', 'es']) { document.querySelector(`#langs [lang=${l}]`).click();
+          for (const d of Object.keys(Drills.DRILLS)) {
+            A.cfg.drill = d; A.cfg.mode = 'pause'; A.newRally(7919); A.start(); run(/freeze|review/); if (A.S.st !== 'freezeA') { o.bad.push(d + ': no pause'); continue; } look(d + ' place');
+            if (l === 'en') for (const q of A.S.spots) { const v = W.project(new THREE.Vector3(q.x, 0.05, q.z)), x = v && box($('#stage')).left + (v.x + 1) / 2 * W.box[0], y = v && (1 - v.y) / 2 * W.box[1], e = v && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && document.elementFromPoint(x, y); o.spots++; if (e && e.id === 'view') o.seen++; }
+            A.chooseSpot(0); look(d + ' moment'); A.choosePhase(A.S.r.best ? A.S.r.best.phase : 'pa'); run(/freezeB|review/); if (A.S.st === 'freezeB') { look(d + ' shot'); A.toAim(); if (A.S.aiming) look(d + ' target'); }
+            A.cfg.mode = 'slow'; A.newRally(7919); A.start(); run(/fly|review/); look(d + ' live');
+          } }
+        document.querySelector(`#langs [lang=${lang}]`).click(); $('#dock').style.animation = ''; Object.assign(A.cfg, was); W.render = render; A.newRally(7); return o;
+      });
+      sum.n += r.n; sum.spots += r.spots; sum.seen += r.seen; bad.push(...r.bad);
+    }
+    await p.setViewportSize(old); await fits(old.height); assert.deepEqual(bad, []);
+    assert.ok(sum.seen > sum.spots * 0.25, `${sum.seen} of ${sum.spots} places are in the free part of the picture`);      // the other places are beside the player or behind, and the map shows them
+    return `${sum.n} panels, ${sum.seen} of ${sum.spots} places`;
   });
   await step('plays every drill', async () => {
     const r = await p.evaluate(() => {

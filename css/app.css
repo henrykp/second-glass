@@ -325,3 +325,23 @@ ul.yes>li,ul.no>li{color:var(--text)}.yes svg,svg.yes{color:var(--ok)}.no svg,sv
 @media(max-width:860px){#ears{display:block;overflow-y:auto}#e-pic{height:34vh;padding:12px}#ears .sheet{overflow:visible}}
 #ears .two .main{text-align:center;justify-content:center;line-height:1.2}
 @media(min-width:1101px){.log .big{font-size:clamp(28px,2.780vw,40px)}}
+/* A phone in landscape, also a wide one: a low screen has no space for a panel below the ball. The menu is a narrow column of icons, the decision is at the right near the thumb, and the map and the score are at the left.
+   main.js uses the same condition (LOW). */
+@media(orientation:landscape) and (max-height:500px){
+  :root{--rail:56px}body{grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  #rail{order:0;flex-direction:column;justify-content:space-between;padding:4px 2px;overflow-y:auto;scrollbar-width:none}#rail .brand,#place{display:none!important}#views,#tools{grid-auto-flow:row;gap:0!important}#tools{margin-top:auto}
+  #rail #views button,#rail #tools button{min-width:0;min-height:44px;padding:3px 0;gap:1px;align-content:center;font-size:12px}#rail button svg{width:22px;height:22px}#tools button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #langs,#levels{inset:auto auto 8px calc(var(--rail) + 8px);max-height:calc(100% - 16px);overflow-y:auto}
+  #stage #mapbox{left:8px;right:auto;top:8px;bottom:auto;width:96px;padding:5px}#mapcap{display:none}
+  #hud{left:112px;top:8px;max-width:calc(100% - 372px);padding:7px 10px 8px;gap:5px}#hud b{font-size:20px}#hud .set{height:14px;align-items:flex-end}#hud .set i{max-height:14px}.hits{padding-top:6px}#hud .hits span{display:none}.hits i{width:18px;height:18px;font-size:12px}
+  #dock{left:auto;right:8px;bottom:8px;transform:none;width:244px;max-width:none;max-height:calc(100% - 16px);overflow-y:auto;padding:10px!important}#dock.in{animation-name:rise}
+  #dock .ask{display:block;margin-bottom:8px!important}#dock h2{font-size:24px}.path{font-size:14px}.path li:not(:has(button)){position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.path li::before{display:none!important}.path button{min-height:40px}#dock .spin{font-size:14px;margin-bottom:6px}
+  #dock .pick,#dock .pick.tall,#dock .pick.tall.three{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);gap:6px}#dock .pick button{min-width:0;min-height:44px;padding:3px 8px;gap:9px;font-size:14px;line-height:1.2}#dock .pick .disc{width:28px;height:28px;font-size:20px}.pick .arrow{display:block;width:20px;height:20px}
+  #dock .pick.tall button{flex-direction:row-reverse;align-items:center;justify-content:space-between}#dock .pick.tall svg{width:56px;height:34px}#dock .pick.tall:has(>:nth-child(5)){gap:4px}#dock .pick.tall:has(>:nth-child(5)) button{min-height:40px;padding-block:2px}#dock .pick.tall:has(>:nth-child(5)) svg{width:42px;height:28px}#dock:has(.pick.tall>:nth-child(5)) .ask{margin-bottom:2px!important}#dock:has(.pick.tall>:nth-child(5)){bottom:4px;max-height:calc(100% - 8px)}#dock:has(.pick.tall>:nth-child(5)) h2{font-size:21px;line-height:1}
+  #dock .row2{grid-template-columns:minmax(0,1fr)}#dock .row2 .main{min-width:0;min-height:44px}#dock .parts:not(.live) button{min-height:52px;padding:3px;justify-content:center;text-align:center;font-size:13px;overflow-wrap:anywhere}.parts:not(.live) .disc{display:none}
+  /* without pauses all choices are visible at the same time, so the numbers replace the steps: the places are on the court and on the map */
+  #dock .row2:has(.live) .pick,#dock .row2:has(.live)+.row2 .pick{grid-template-columns:repeat(3,minmax(0,1fr))}#dock .row2:has(.live) .pick:has(.wait){grid-template-columns:minmax(0,1fr)}#dock .row2:has(.live) .pick button{justify-content:center}#dock .row2:has(.live) .pick .disc+*+span{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #dock .row2:has(.live)+.row2 .pick button{padding:3px 1px;font-size:13px;letter-spacing:-.01em;overflow-wrap:anywhere;justify-content:center;text-align:center}.parts.live{width:100%}.parts.live button{min-height:40px}#dock kbd{display:none}
+  #sheet{top:0;bottom:0;right:0;height:auto;width:min(340px,46%);border-radius:0}#time{left:12px;right:calc(min(340px,46%) + 12px);bottom:8px}.score b{font-size:64px}#sheet>div{padding:16px 18px 12px}#sheet>footer{padding:10px 18px}#sheet .meter{display:none}#sheet .rows summary{grid-template-columns:22px 1fr 34px 16px}#sheet .two .main,#sheet .two .line{padding:0 10px;font-size:15px;line-height:1.15}
+  #tour{width:250px;padding:10px 12px 8px;gap:4px}#tour h2{font-size:23px}#tour p{font-size:14px;line-height:1.3}#tour div{gap:6px;margin-top:2px}
+}
