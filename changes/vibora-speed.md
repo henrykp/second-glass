@@ -1,0 +1,1 @@
+- The vibora is slower and has fewer errors. For a medium lob in front of the service line, it is now as good an answer as the bandeja, as the lesson says.

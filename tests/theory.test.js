@@ -33,6 +33,25 @@ test('"where to hit": the correct point is also better in the calculation of the
     v.forEach((r, i) => { if (!q.a.includes(i)) assert.ok(r.value < v[q.a[0]].value - 0.03, `${q.id}: ${v.map(x => x.code + ' ' + x.value.toFixed(2)).join(' | ')}`); });
   }
 });
+// Some shots are seldom the best answer. These situations come from the sources in docs/decisions.md. 100 hits for each shot: with the 24 hits of the review, luck can change the result.
+test('a medium lob in front of the service line: the bandeja and the vibora are equal answers, as in the quiz, and behind the line the bandeja is better', () => {
+  let n = 0, same = 0, deep = 0, gap = 0; for (const variant of ['mid', 'deep']) for (const [side, hand] of [['right', 'right'], ['right', 'left'], ['left', 'right'], ['left', 'left']]) for (let s = 1; s <= 6; s++) {
+    const r = D.makeRally('over', { seed: s * 7919 + 77, side, hand, variant }); for (const c of Object.values(r.byPhase)) {
+      if (D.setFor(c) !== 'over') continue; const front = c.ball.z < 6.95; if (front && variant === 'deep') continue; const o = D.shotOptions(r, c, 100);
+      if (front) { n++; if (o.vibora.value >= o.best.value - 0.07) same++; } else { deep++; gap += o.bandeja.value - o.vibora.value; }
+    }
+  }
+  assert.ok(n > 15 && same / n > 0.85, `${same} of ${n}`); assert.ok(deep > 15 && gap / deep > 0.07, `${deep} balls behind the line, the difference is ${gap / deep}`); assert.ok(D.SHOTS.vibora.max > D.SHOTS.bandeja.max && D.SHOTS.vibora.max < D.SHOTS.punch.max, 'faster than a bandeja, but not a power shot');
+});
+test('a hard volley is an equal answer only for a slow ball at a comfortable height, and a fast or low ball goes deep', () => {
+  const r = D.makeRally('net', { seed: 3, side: 'right', hand: 'right', variant: 'body' }), p = { x: 1.48, z: 2.5 };
+  const at = (y, v, back) => { const ball = { x: 2.2, y, z: 2.2 }, q = D.contactQuality({ ...ball, vx: 0, vy: -0.1 * v, vz: v }, p, 1, 0, true, false, false); return D.shotOptions({ ...r, back, opps: back ? r.opps : [{ x: -2.3, z: -3 }, { x: 2.3, z: -3 }] }, { ...q, ball, player: p, t: r.best.t, phase: 'air', speed: v }, 100); };
+  for (const back of [true, false]) { const easy = at(1.2, 6, back); assert.ok(easy.punch.value >= easy.best.value - 0.07, `slow ball: ${easy.punch.value} and ${easy.best.value}`); const low = at(0.8, 13, back); assert.equal(low.best.id, 'deep'); assert.ok(low.punch.value < low.deep.value - 0.07, 'fast and low'); }
+});
+test('a drive never beats a pair at the net, and costs much less while the opponents are still on their way', () => {
+  const lost = (kind, variant) => { let n = 0, sum = 0, min = 9; for (const side of ['right', 'left']) for (let s = 1; s <= 8; s++) { const r = D.makeRally(kind, { seed: s * 7919 + 13, side, hand: 'right', variant }), o = D.shotOptions(r, r.best, 100); if (!o.drive) continue; const d = o.best.value - o.drive.value; n++; sum += d; min = Math.min(min, d); } assert.ok(n > 10); return { mean: sum / n, min }; };
+  const net = lost('serve'), way = lost('over', 'deep'); assert.ok(net.min > 0.07, `the smallest difference on the return is ${net.min}`); assert.ok(way.mean < 0.6 * net.mean, `${way.mean} on their way, ${net.mean} at the net`);
+});
 test('quiz: a question with an error comes back and leaves the revision after two correct answers', () => {
   const list = T.TOPICS[0].quiz.filter(q => q.opts), mem = {}, z = new Q.Quiz(list, mem, () => 0.3), miss = z.q;
   const ans = ok => z.answer([0, 1, 2].find(i => z.right(i) === ok));

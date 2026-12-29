@@ -152,7 +152,7 @@
     short:   { name: 'Короткий воллей', aim: [-3.6, -3.2], clear: 0.18, max: 10, spin: -10, err: 1.2, base: 1.5 },
     punch:   { name: 'Резкий воллей', aim: [-2, -7], clear: 0.15, max: 24, spin: 0, err: 1.3 },
     bandeja: { name: 'Бандеха', aim: [-2.4, -7.8], clear: 0.25, max: 17, spin: -16, err: 0.75, fit: EYE },
-    vibora:  { name: 'Вибора', aim: [-3.6, -7.4], clear: 0.2, max: 22, spin: -10, side: 28, err: 1.1, base: 1.1, fit: EYE },
+    vibora:  { name: 'Вибора', aim: [-3.6, -7.4], clear: 0.2, max: 19, spin: -10, side: 28, err: 1.1, base: 1.1, fit: EYE },
     smash:   { name: 'Смэш', aim: [0, -6], clear: 0.12, max: 31, spin: 8, err: 1.7, base: 2.3, fit: TOP },
     topspin: { name: 'Топспин-смэш', aim: [2, -5], clear: 0.15, max: 25, spin: 38, err: 1.8, base: 2.4, dir: 1, fit: TOP },
   };
