@@ -712,7 +712,7 @@
   langs.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setLang(b.lang); langs.hidePopover(); if (e.detail) I.blur($('lang')); });
   langs.addEventListener('toggle', e => { const on = e.newState === 'open'; $('lang').setAttribute('aria-expanded', on); if (on) langs.querySelector('[aria-checked=true]').focus(); });
   langs.addEventListener('keydown', e => { const a = [...langs.children], i = a.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d) { e.preventDefault(); a[(i + d + a.length) % a.length].focus(); } e.stopPropagation(); });
-  const home = () => Home.render($('home'), cfg, theory.state.mem);
+  const home = () => Home.render($('home'), cfg, theory.state.mem, !!tour.step);
   function setView(v) {
     tab = cfg.view = v; save(); around(); $('eye').hidden = $('level').hidden = $('place').hidden = v !== 'play'; $('home').hidden = v !== 'home'; $('theory').hidden = v !== 'theory'; $('ears').hidden = v !== 'ears'; $('app').hidden = v !== 'play';
     document.querySelectorAll('#views [data-view]').forEach(b => b.dataset.view === (v === 'ears' ? 'home' : v) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -721,7 +721,7 @@
     if (v !== 'play') $(v).scrollTop = 0; titles();
   }
   const theory = Theory({ cfg, play: (drill, variant) => { cfg.drill = drill; cfg.variant[drill] = variant; save(); newRally(); setView('play'); } });
-  const tour = Tour({ view: () => tab, S: () => S, label: () => !chip.hidden, go: setView, lang: setLang, say, done: () => { cfg.tour = 1; save(); } });
+  const tour = Tour({ view: () => tab, S: () => S, label: () => !chip.hidden, go: setView, lang: setLang, say, done: () => { cfg.tour = 1; save(); if (tab === 'home') home(); } });
   const ears = Ears({ cfg, save, sound: () => { cfg.sound = true; Sound.set(true); save(); Sound.boot(); } });
   function fail(h, p, again) { const l = $('load'); l.className = 'fail'; l.hidden = false; l.innerHTML = `<p>${h}</p><p>${p}</p>${again ? `<button class="main" onclick="location.reload()">${$t('Обновить страницу')}</button>` : ''}`; if (!l.isConnected) $('stage').append(l); }
 

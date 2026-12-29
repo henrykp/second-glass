@@ -96,6 +96,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The strength of the opponents changes their reaction, their speed, their reach, their faults and their choice of balls** (`FOES`). Medium opponents have the limits of the other drills. The other values are estimates.
 - **In a long rally, a fault gets a second attempt with a different scatter** (`hitBall`). With one attempt, a good shot was a fault in approximately 1 of 8 rallies of the test, and the rally ended early. The review shows the chance for one attempt, as in the other drills.
 - **The score of a long rally has two parts.** The mean of its hits is 90%. The other 10% is the part of the hits after which the pair had the net. Who wins the point does not change the score. A rally with one hit has no score for the net.
+- **The tour does not use the long rally.** The steps of the tour explain one ball and a set of ten. During the tour, the skill map recommends a different drill.
 - **"Double glass"** uses only rallies in which the best shot is after the second wall.
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
 - **The camera** points at the net. It turns only when the ball is near the edge of the frame. During a pause it points at the ball.
