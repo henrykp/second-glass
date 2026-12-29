@@ -41,14 +41,20 @@ function page(html, version) {
   if (!n || i < 0) throw new Error('index.html has no script'); return `${out.slice(0, i)}<script>(${guard})('${version}', self);</script>\n${out.slice(i)}`;
 }
 
+// Is there a 'use strict' before the first statement? Comments can come before it.
+const strict = s => /^(?:\s|\/\/[^\n]*(?:\n|$)|\/\*[^]*?\*\/)*['"]use strict/.test(s);
+
 function build(from, to) {
+  // The old folder goes away, so it must not contain the source files: "node tools/site.js ." would delete the repository.
+  const way = path.relative(path.resolve(to), path.resolve(from)); if (way !== '..' && !way.startsWith('..' + path.sep) && !path.isAbsolute(way)) throw new Error(`${to}: this folder contains the source files`);
+  if (FILES.some(f => { const w = path.relative(path.join(path.resolve(from), f), path.resolve(to)); return !w || w !== '..' && !w.startsWith('..' + path.sep) && !path.isAbsolute(w); })) throw new Error(`${to}: this folder is a part of the source files`);
   fs.rmSync(to, { recursive: true, force: true }); fs.mkdirSync(to, { recursive: true });
   for (const f of FILES) if (fs.existsSync(path.join(from, f))) fs.cpSync(path.join(from, f), path.join(to, f), { recursive: true });
   const version = versionOf(to);
   for (const f of list(to)) {
     const p = path.join(to, f), read = () => fs.readFileSync(p, 'utf8');
     // The mark is on the first line, so the numbers of the lines stay the same in an error message.
-    if (f.endsWith('.js')) { const s = read(); if (/^\s*['"]use strict/.test(s)) throw new Error(`${f}: put 'use strict' into a function, because the mark of the version comes first`); fs.writeFileSync(p, `self.STAMP && STAMP('${version}'); ${s}`); }
+    if (f.endsWith('.js')) { const s = read(); if (strict(s)) throw new Error(`${f}: put 'use strict' into a function, because the mark of the version comes first`); fs.writeFileSync(p, `self.STAMP && STAMP('${version}'); ${s}`); }
     else if (f.endsWith('.css')) fs.writeFileSync(p, `${read()}\n:root { --build: "${version}"; }\n`);
     else if (f === 'index.html') fs.writeFileSync(p, page(read(), version));
   }

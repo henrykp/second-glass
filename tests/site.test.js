@@ -16,7 +16,13 @@ test('the same files give the same version, and a change of any file gives a dif
   const make = () => build(d, path.join(d, 'out')), a = make(); assert.equal(make(), a); fs.writeFileSync(path.join(d, 'js/a.js'), '2'); const b = make(); assert.notEqual(b, a); fs.writeFileSync(path.join(d, 'js/a.js'), '1'); assert.equal(make(), a); assert.match(versionOf(path.join(d, 'js')), /^\w{12}$/);
 });
 test('a file that starts with "use strict" is an error, because the version comes first', t => {
-  const d = temp(t); fs.mkdirSync(path.join(d, 'js')); fs.writeFileSync(path.join(d, 'index.html'), '<script src="js/a.js"></script>'); fs.writeFileSync(path.join(d, 'js/a.js'), "'use strict'; 1"); assert.throws(() => build(d, path.join(d, 'out')), /use strict/);
+  const d = temp(t); fs.mkdirSync(path.join(d, 'js')); fs.writeFileSync(path.join(d, 'index.html'), '<script src="js/a.js"></script>'); for (const s of ["'use strict'; 1", "// header\n'use strict';", '/* a\n b */ // c\n\n"use strict"']) { fs.writeFileSync(path.join(d, 'js/a.js'), s); assert.throws(() => build(d, path.join(d, 'out')), /use strict/, s); }
+  for (const s of ["/* 'use strict' */ 1", "(() => { 'use strict'; })()"]) { fs.writeFileSync(path.join(d, 'js/a.js'), s); build(d, path.join(d, 'out')); }
+});
+test('the tool never deletes the source files', t => {
+  const d = temp(t), src = path.join(d, 'src'); fs.mkdirSync(path.join(src, 'js'), { recursive: true }); fs.writeFileSync(path.join(src, 'index.html'), '<script src="js/a.js"></script>'); fs.writeFileSync(path.join(src, 'js/a.js'), '1');
+  for (const to of [src, d, path.join(src, 'js'), path.join(src, 'js/x'), path.join(src, 'index.html')]) assert.throws(() => build(src, to), /source files/, to); assert.equal(read(src, 'js/a.js'), '1');
+  for (const to of [path.join(src, '_site'), path.join(d, 'other'), path.join(d, '..site' + path.basename(d))]) build(src, to);
 });
 test('the files that the app loads later also get the version', () => {
   const late = FILES.includes('js') && list(path.join(ROOT, 'js')).filter(f => !f.includes('/')).flatMap(f => [...read(ROOT, 'js', f).matchAll(/\.src = [^;]*js\/[^;]*;/g)].map(m => [f, m[0]]));

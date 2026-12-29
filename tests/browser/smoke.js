@@ -66,9 +66,9 @@ const err = [], steps = [];
     const Site = require('../../tools/site.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-')), make = v => {
       const d = path.join(dir, v), put = (f, s) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); };
       put('index.html', `<!DOCTYPE html><link rel="icon" href="data:,"><link rel="stylesheet" href="css/app.css"><script src="js/a.js"></script><script src="js/main.js"></script>`); put('css/app.css', `:root { --own: ${v}; }`); put('js/a.js', `self.A = '${v}';`);
-      put('js/main.js', `self.ran = [getComputedStyle(document.documentElement).getPropertyValue('--own').trim(), self.A, '${v}'].join(); sessionStorage.runs = (sessionStorage.runs || '') + self.ran + ' ';`); Site.build(d, path.join(dir, v + '-site')); return path.join(dir, v + '-site');
+      put('js/main.js', `self.ran = [getComputedStyle(document.documentElement).getPropertyValue('--own').trim(), self.A, '${v}'].join(); sessionStorage.runs = (sessionStorage.runs || '') + self.ran + ' ';`); Site.build(d, d + '-site'); return new Map(Site.list(d + '-site').map(f => ['/' + f, fs.readFileSync(path.join(d + '-site', f))]));
     }, old = make('old'), now = make('new'); let from = () => old, loads = 0;
-    const s = http.createServer((q, a) => { const f = q.url.split('?')[0].replace(/^\/$/, '/index.html'), p = path.join(from(f), f); if (f === '/index.html') loads++; if (!fs.existsSync(p)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': TYPE[path.extname(p)], 'cache-control': 'max-age=600' }); fs.createReadStream(p).pipe(a); });
+    const s = http.createServer((q, a) => { const f = q.url.split('?')[0].replace(/^\/$/, '/index.html'), text = from(f).get(f); if (f === '/index.html') loads++; a.writeHead(text ? 200 : 404, text ? { 'content-type': TYPE[path.extname(f)], 'cache-control': 'max-age=600' } : {}); a.end(text); });
     await new Promise(r => s.listen(0, '127.0.0.1', r)); const at = `http://127.0.0.1:${s.address().port}/`, out = [];
     // The context has no route, because a route stops the cache of the browser.
     const visit = async (files, first) => {
@@ -81,6 +81,7 @@ const err = [], steps = [];
       const kept = await visit(() => now, true); assert.match(kept.ran, /^(old,old,old|new,new,new)$/, 'an old page in the cache: ' + kept.ran); out.push('a page in the cache');
       for (const file of ['/js/a.js', '/js/main.js', '/css/app.css']) { let n = 0; const r = await visit(f => f === file && !n++ ? old : now); assert.ok(r.ran === 'new,new,new' && r.loads > 1 && r.loads <= 3, `one old ${file}: ${JSON.stringify(r)}`); out.push(file); }
       { let n = 0; const r = await visit(f => f === '/index.html' && !n++ ? old : now); assert.ok(r.ran === 'new,new,new' && r.loads > 1 && r.loads <= 3, `an old page with new files: ${JSON.stringify(r)}`); out.push('an old page with new files'); }
+      { let n = 0; const r = await visit(f => f === '/js/a.js' && !n++ ? new Map() : now); assert.ok(r.ran === 'new,new,new' && r.loads > 1 && r.loads <= 3, `a script that does not load: ${JSON.stringify(r)}`); out.push('a lost script'); }
       // The mix does not go away: the page loads again one time only, and then it starts.
       const r = await visit(f => f === '/js/a.js' ? old : now); assert.equal(r.ran, 'new,old,new'); assert.ok(r.loads <= 3, `${r.loads} loads`);
     } finally { s.close(); s.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); }
