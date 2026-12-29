@@ -34,3 +34,11 @@ test('a foot on the court does not slide, the feet alternate, the body does not 
     assert.ok(both < tr.n * 0.12, 'both feet are in the air too long');
   }
 });
+test('a track that continues another one keeps the body and the feet in their places', () => {
+  const go = D.makePath({ x: 2.4, z: 7.6 }, { x: 1.2, z: 3.2 }, 0.3), pos = t => { const p = go.at(t); return { x: p.x, z: p.z }; }, look = () => ({ x: 0, z: -5 }), base = { x: 0, z: -1 }, o = { hs: 1, look, base, k: 0.55, hits: [] };
+  for (const cut of [0.2, 0.55, 0.8, 1.1, 1.6]) {
+    const a = M.bake({ ...o, t0: -0.5, t1: 3, pos, splits: [cut] }), p = M.sample(a, cut).slice(), stop = pos(cut), b = M.bake({ ...o, t0: 0, t1: 2, pos: t => t < 0 ? pos(t + cut) : stop, splits: [], init: { p, hop: a.hop - cut } }), q = M.sample(b, 0).slice();
+    for (const i of [0, 1]) assert.ok(Math.abs(q[i] - p[i]) < 0.02, `body ${cut}: ${q[i] - p[i]}`); for (const i of [10, 11, 15, 16]) assert.ok(Math.abs(q[i] - p[i]) < 0.04, `foot ${cut}: ${q[i] - p[i]}`);
+    let far = 0; for (let t = 1 / 60; t < 1.5; t += 1 / 60) { const u = M.sample(b, t - 1 / 60).slice(), w = M.sample(b, t); far = Math.max(far, Math.hypot(w[0] - u[0], w[1] - u[1])); } assert.ok(far < 0.085, 'largest step of the body ' + far); assert.ok(Math.hypot(M.sample(b, 1)[0] - stop.x, M.sample(b, 1)[1] - stop.z) < 0.01);
+  }
+});

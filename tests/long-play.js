@@ -8,8 +8,8 @@ module.exports = function play(opt, shot) {
     legs.push(leg); if (!h) return { legs, end: our.result.value > 0 ? 'won' : 'lost', code: our.result.code };
     if (legs.length === L.MAX) return { legs, end: 'full' };
     const go = L.after(ral, c, s.id, our), run = (from, to) => { const p = D.makePath(from, to, 0.3).at(h.t); return { x: p.x, z: p.z }; };
-    const other = by === 'pa' ? D.cover(ral, c.player, ral.sx) : ral.kind === 'serve' ? ral.partner : D.cover(ral, c.player, -ral.sx), me = run(by === 'pa' ? other : c.player, go.me), pa = run(by === 'pa' ? c.player : other, go.pa);
-    const opps = our.opps.map((p, i) => { if (i === h.i) { const q = D.replyFrom(p, h, ral.foes[i]); return { x: q.x, z: q.z }; } return { x: p.x, z: p.z }; });
+    const other = by === 'pa' ? D.cover(ral, c.player, ral.sx) : ral.serve ? ral.partner : D.cover(ral, c.player, -ral.sx), me = run(by === 'pa' ? other : c.player, go.me), pa = run(by === 'pa' ? c.player : other, go.pa);
+    const spot = D.replyFrom(our.opps[h.i], h, ral.foes[h.i]), opps = our.opps.map((p, i) => { if (i === h.i) return { x: spot.x, z: spot.z }; const q = D.makePath(p, { x: L.aside(p, spot), z: p.z }, 0.35, 0, { v: 3, a: 7 }).at(h.t); return { x: q.x, z: q.z }; });
     const t0 = performance.now(), g = L.next({ ral, contact: c, shot: s.id, our, me, pa, opps }); let q, n = 0, max = 0, t = t0; do { q = g.next(); n++; const u = performance.now(); max = Math.max(max, u - t); t = u; } while (!q.done);
     Object.assign(leg, { ms: t - t0, steps: n, step: max, gap: h.t, go, me, pa }); if (q.value.miss) return { legs, end: 'won', code: 'miss', miss: q.value.miss }; ral = q.value.ral;
   }

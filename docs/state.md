@@ -9,6 +9,7 @@ Date of last change: 29 December 2026.
 - The owner did not give feedback on most of the later changes. Refer to [requirements.md](requirements.md).
 - **Earlier versions** are in `drafts/` on the computer of the owner. They are not in git. The owner must agree before you delete them. New changes do not need such copies.
 - **Back glass drill** (`BACKS` in `drills.js`). It has a normal ball and a ball that bounces close to the glass. It also has a high ball for the bajada and a fast ball for the contrapared. The contrapared has no target step. Refer to [the issue](https://github.com/henrykp/second-glass/issues/27).
+- **Long rally** (`js/long.js`). It starts with a serve. Then the opponents answer each hit of the user's pair, up to five hits. The strength of the opponents is `cfg.foe`. A set has three rallies (`set` in `DRILLS`). Refer to "Long rally" below and to [the issue](https://github.com/henrykp/second-glass/issues/55).
 - **Serve spin** (`SPINS` in `drills.js`): almost none, slice, heavy slice, heavy sidespin and topspin. The drill screen has the selection (`cfg.spin`). The swing of the server shows the spin (`cut` and `wipe` in `figures.js`). The review explains it (`spinNote` in `coach.js`).
 - **Markers.** The numbers are on their points. The "me" marker is a transparent circle. If a number covers the letter, the letter moves (`letter` in `js/map.js`). In the view from behind, your player is translucent during the position decision (`Rig.ghost`).
 - **Locations:** club, beach, rooftop and mountains, by day and by night. Use the `#place` button, the settings or the N key. On phones there is no button. The fields are `cfg.place` and `cfg.night`.
@@ -101,11 +102,17 @@ Date of last change: 29 December 2026.
 
 **Coordinates.** The x axis goes across the court (−5…5). The z axis goes along the court (−10…10), and y goes up. Your half is z > 0, and the net is z = 0. The code describes scenes for a player on the right. For the left side, `sx` mirrors the x axis.
 
-**Rally states** (`S.st`): `ready` → `pre` → `fly` → `freezeA` (position and timing) → `fly` → `freezeB` (shot, then target: `S.aiming`) → `out` → `review`. After rally 10, the state is `summary`. Without pauses there is no `freezeA` or `freezeB`.
+**Rally states** (`S.st`): `ready` → `pre` → `fly` → `freezeA` (position and timing) → `fly` → `freezeB` (shot, then target: `S.aiming`) → `out` → `review`. After the last rally of a set, the state is `summary`. Without pauses there is no `freezeA` or `freezeB`.
+
+**Long rally.** A rally has one or more exchanges. An exchange starts at the hit of an opponent and ends at their next hit. `S` is the exchange that you see, with its own time. `S.run.legs` has all exchanges, `S.base` is the start of the exchange in the time of the rally, and `S.cut` is the end. The other drills have one exchange.
+- `strike` starts the calculation of the next ball (`growth`). `step` does one part of it in each frame while the ball flies to the opponents.
+- `advance` starts the next exchange. The bodies, the hands and the camera continue from their last position (`carry`, `earlier` and `recall`).
+- `within` does a function for a different exchange. `seek` finds the exchange for a moment of the replay.
+- The sound gets the time of the full rally (`joined`).
 
 **Tempo of a rally.** `cfg.mode` is the tempo of the next rally. The rally in progress keeps its tempo in `S.mode`.
 
-**Set** (`set` in `main.js`): 10 rallies of one drill. A new page load deletes it. A repeated ball (`S.again`) does not count.
+**Set** (`set` in `main.js`): 10 rallies of one drill, or 3 long rallies. A new page load deletes the set. A repeated ball (`S.run.again`) does not count. The history of the long rally is separate for each strength of the opponents.
 
 **Browser storage.** `padel.v1` contains the settings, the scores and the sets. `padel.theory` contains the quiz answers. Users already have data in this format, so do not break it.
 
@@ -124,7 +131,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 274 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | 284 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name. `JOBS=2` divides the steps between two browsers. Without it, a computer with many processors uses a maximum of four. `PART=2/4` does the second of four parts |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |
@@ -184,6 +191,8 @@ These methods make the app fast:
 - The app makes the next rally during the review (`prepare`).
 
 ## Known limits
+- In a long rally, an opponent can hit immediately after they cross the court. Their run can be faster than in a real game (a maximum of 6 m/s).
+- In a long rally in real time, a swing at the last moment has almost no preparation. The racket then moves very suddenly. We found this in 1 of 20 rallies of the test.
 - At the net in the "Real time" tempo, there is almost no time to select a point.
 - On very low or distant balls, the racket of the opponent can miss the ball by 15–22 cm. This occurred in 6 of 278 replies.
 - The run speed, the smash power, the replies and the glass bounce are estimates.

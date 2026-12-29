@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^plays long rallies/, 6], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
 const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
@@ -108,12 +108,63 @@ const err = [], steps = [];
       }
       return o;
     });
-    assert.equal(r.length, 12); for (const [d, m, st, total] of r) assert.ok(st === 'review' && total >= 0 && total <= 100, `${d} ${m}: ${st}, ${total}`); return `${r.length} rallies`;
+    assert.equal(r.length, 14); for (const [d, m, st, total] of r) assert.ok(st === 'review' && total >= 0 && total <= 100, `${d} ${m}: ${st}, ${total}`); return `${r.length} rallies`;
+  });
+  await step('plays long rallies without a jump between two exchanges, live and in the replay, and each hit sounds one time', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, sync = Sound.sync, was = [A.cfg.drill, A.cfg.mode, A.cfg.foe], o = { legs: 0, jump: 0, usual: 0, sound: [], hits: 0, sets: 0, seek: [] }; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'serve'; A.newRally(); A.cfg.drill = 'long';      // a different drill first: this step needs a new set
+      let log = [], clock = 0, T = null, from = null, leg = null; Sound.sync = q => T.sync({ ...q, now: clock, base: clock });
+      const here = () => ['me', 'pa', 'o1', 'o2'].map(k => A.here(k, A.S.t)).concat(A.ballAt(A.S.t)).map(q => [q.x, q.y || 0, q.z]), tick = () => {
+        clock += 1 / 60; A.step(1 / 60, performance.now()); A.draw(1 / 60); const q = here(); if (from && !(A.S.st === 'review' && leg.st0 !== 'review')) { const d = Math.max(...q.map((v, i) => Math.hypot(...v.map((c, j) => c - from[i][j])) / (i === 4 ? 5 : 1))); if (A.S !== leg) o.jump = Math.max(o.jump, d); else o.usual = Math.max(o.usual, d); } from = q; leg = A.S; leg.st0 = A.S.st;
+      };
+      for (const mode of ['pause', 'real']) { A.cfg.mode = mode; for (let seed = 1; seed <= 3; seed++) {
+        A.newRally(seed * 7919); log = []; T = new SoundEvents.Timeline({ play: e => { if (e.kind === 'hit' && e.t >= 0) log.push(e); return e; }, cancel: e => { log = log.filter(x => x !== e); } }); from = null; A.start();
+        for (let n = 0; n < 9000 && A.S.st !== 'review'; n++) {
+          tick(); const S = A.S, b = S.r.best, pa = S.r.who === 'pa', at = () => S.spots.reduce((m, q, i) => Math.hypot(q.x - b.stand.x, q.z - b.stand.z) < Math.hypot(S.spots[m].x - b.stand.x, S.spots[m].z - b.stand.z) ? i : m, 0);
+          if (S.st === 'freezeA') { A.chooseSpot(pa ? S.spots.findIndex(q => q.good) : at()); A.choosePhase(pa ? 'pa' : b.phase); } else if (S.st === 'freezeB') { const x = Drills.shotOptions(S.r, S.plan, 14).best; A.setShot(Drills.shotsFor(S.plan).indexOf(x.id)); A.pick(x.target); A.confirmShot(); }
+          else if (mode === 'real' && S.st === 'fly' && !pa && S.t >= S.r.read) { if (S.spot === null) A.chooseSpot(at()); if (!S.committed && !S.whiffT && S.t >= b.t - 0.1) A.swing(); }
+        }
+        const R = A.S.run, want = 1 + R.legs.reduce((s, l) => s + (l.contact ? 1 : 0) + (l.contact && l.our.result.hit ? 1 : 0), 0); o.legs = Math.max(o.legs, R.legs.length); o.hits += want; o.sound.push(log.length - want);
+        if (R.legs.length > Long.MAX || !R.rev || R.rev.hits.length !== R.legs.length) throw new Error('the review does not have each hit'); if (document.querySelectorAll('[data-leg="0"] [data-spin]').length !== 1 || document.querySelectorAll('[data-spin]').length !== 1) throw new Error('the review does not explain the spin of the serve'); log = []; from = null; for (let n = 0; n < 4000 && A.S.playing; n++) tick(); o.sound.push(log.length - want); if (A.S !== R.legs[R.legs.length - 1]) throw new Error('the replay did not play to the end');
+        if (R.legs.length > 1) { document.querySelector('[data-seek="1"]').click(); o.seek.push(A.S === R.legs[1]); }
+      } if (A.set.list.length === 3) o.sets++; }
+      Sound.sync = sync; [A.cfg.drill, A.cfg.mode, A.cfg.foe] = was; A.newRally(); W.render = render; return o;
+    });
+    assert.ok(r.legs >= 4, 'longest rally ' + r.legs); assert.ok(r.jump <= r.usual * 1.05, `${r.jump} at a border, ${r.usual} in a rally`); assert.deepEqual(r.sound.filter(Boolean), []); assert.equal(r.sets, 2); assert.ok(r.seek.length && r.seek.every(Boolean)); return `${r.hits} hits, at most ${r.legs} for our side, border ${(r.jump * 100).toFixed(1)} cm, usual ${(r.usual * 100).toFixed(1)} cm`;
+  });
+  await step('keeps the tempo of a long rally if the level changes in it', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, was = [A.cfg.drill, A.cfg.level, A.cfg.mode], set = k => document.querySelector(`#levels [data-level=${k}]`).click(), o = {}; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; set('easy'); A.cfg.mode = 'pause'; A.cfg.drill = 'long'; A.newRally(7919 * 3); A.start();
+      for (let n = 0; n < 9000 && A.S.st !== 'review' && A.S.i < 2; n++) {
+        const S = A.S; if (S.i === 0 && S.st === 'fly' && !o.set) { set('real'); o.set = A.cfg.mode; }
+        if (S.st === 'freezeA') { A.chooseSpot(S.spots.findIndex(q => q.good)); A.choosePhase(S.r.who === 'pa' ? 'pa' : S.r.best.phase); } else if (S.st === 'freezeB') { const b = Drills.shotOptions(S.r, S.plan, 14).best; A.setShot(Drills.shotsFor(S.plan).indexOf(b.id)); if (!Drills.SHOTS[b.id].glass) A.pick(b.target); A.confirmShot(); }
+        A.step(1 / 60, performance.now());
+      }
+      o.modes = A.S.run.legs.map(l => l.mode).join(); A.newRally(); A.start(); o.next = A.S.mode; A.stop(); set(was[1]); A.cfg.mode = was[2]; A.cfg.drill = was[0]; A.newRally(); W.render = render; return o;
+    });
+    assert.deepEqual(r, { set: 'real', modes: 'pause,pause,pause', next: 'real' }); return r.modes;
+  });
+  await step('gives a shared ball of a long rally to the partner if the user covers, and keeps the sets of each strength', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, was = [A.cfg.drill, A.cfg.mode, A.cfg.foe], sets = A.cfg.sets, o = { shared: 0, pa: 0, jump: 0 }; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'serve'; A.newRally(); A.cfg.drill = 'long'; A.cfg.foe = 'strong'; A.cfg.mode = 'real'; A.cfg.sets = {};
+      for (let seed = 1; seed <= 12; seed++) {
+        A.newRally(seed * 7919); A.start(); let covers = null, last = null;
+        for (let n = 0; n < 9000 && A.S.st !== 'review'; n++) {
+          A.step(1 / 60, performance.now()); const S = A.S, b = S.r.best, c = S.spots.findIndex(q => q.cover), any = S.r.who === 'any' && c >= 0;
+          if (S.st === 'fly' && S.t >= S.r.read && S.r.who !== 'pa') { if (S.spot === null) { A.chooseSpot(any ? c : S.spots.findIndex(q => q.good)); if (any) { covers = S; o.shared++; } } if (!any && !S.committed && !S.whiffT && S.t >= b.t - 0.1) A.swing(); }
+          if (covers && covers.by) { if (covers.by === 'pa') o.pa++; covers = null; }
+          const q = A.here('pa', S.t); if (last && last.S === S) o.jump = Math.max(o.jump, Math.hypot(q.x - last.x, q.z - last.z)); last = { S, x: q.x, z: q.z };
+        }
+        if (seed === 3) o.keys = Object.keys(A.cfg.sets).join();
+      }
+      [A.cfg.drill, A.cfg.mode, A.cfg.foe] = was; A.cfg.sets = sets; A.newRally(); W.render = render; return o;
+    });
+    assert.ok(r.shared >= 2, 'shared balls ' + r.shared); assert.equal(r.pa, r.shared, 'the partner hits a shared ball'); assert.ok(r.jump < 0.12, 'the partner jumps ' + r.jump); assert.match(r.keys, /^long-strong/); return `${r.shared} shared balls`;
   });
   await step('repeats the same ball in every drill, also before the user selects a ball in the list', async () => {
     const bad = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, out = [], was = JSON.stringify(A.cfg.variant), ball = r => [r.seed, r.variant, r.from.x, r.v.x, r.v.y, r.v.z, r.home.x].join(); A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'pause';
-      for (const d in Drills.DRILLS) for (const pick of [undefined, Object.keys(Drills.DRILLS[d].variants)[1]]) for (const seed of [11, 12, 13]) { A.cfg.drill = d; if (pick) A.cfg.variant[d] = pick; else delete A.cfg.variant[d]; A.newRally(seed); const a = ball(A.S.r); A.S.st = 'review'; document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', bubbles: true })); A.stop(); if (!A.S.again || ball(A.S.r) !== a) out.push(d + ' ' + (pick || 'no selection') + ' ' + seed); }
+      for (const d in Drills.DRILLS) for (const pick of [undefined, Object.keys(Drills.DRILLS[d].variants)[1]]) for (const seed of [11, 12, 13]) { A.cfg.drill = d; if (pick) A.cfg.variant[d] = pick; else delete A.cfg.variant[d]; A.newRally(seed); const a = ball(A.S.r); A.S.st = 'review'; document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', bubbles: true })); A.stop(); if (!A.S.run.again || ball(A.S.r) !== a) out.push(d + ' ' + (pick || 'no selection') + ' ' + seed); }
       W.render = render; A.cfg.variant = JSON.parse(was); return out;
     });
     assert.deepEqual(bad, []);

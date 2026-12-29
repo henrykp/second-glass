@@ -1,7 +1,7 @@
 /* Skill map: the court in perspective; the drills stand where the game needs them. */
 (function (root) {
   'use strict';
-  const W = 1000, H = 760, ZONE = { serve: [-2.95, 8.2], back: [0.5, 8.2], double: [3.7, 8.2], net: [2.6, 1.3], over: [2.6, 4.75], pair: [-2.6, 3.1] }, R = 0.95, ORDER = ['serve', 'back', 'double', 'net', 'over', 'pair'];
+  const W = 1000, H = 760, ZONE = { serve: [-2.95, 8.2], back: [0.5, 8.2], double: [3.7, 8.2], net: [2.6, 1.3], over: [2.6, 4.75], pair: [-2.6, 1.3], long: [-2.6, 4.75] }, R = 0.95, ORDER = ['serve', 'back', 'double', 'net', 'over', 'pair', 'long'];
   // A camera behind the back glass, slightly above its edge.
   const EYE = { y: 19, z: 20, c: Math.cos(0.92), s: Math.sin(0.92) };
   function raw(x, y, z) { const dy = y - EYE.y, dz = EYE.z - z, d = dz * EYE.c - dy * EYE.s; return [x / d, -(dy * EYE.c + dz * EYE.s) / d]; }
@@ -13,16 +13,16 @@
   function avg(k) { return k && k.last && k.last.length ? Math.round(k.last.reduce((a, b) => a + b, 0) / k.last.length) : null; }
   const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  // What to do next: first what the user has not tried, then the weakest.
-  function advise(cfg) {
-    const fresh = ORDER.find(d => !cfg.stats[d]); if (fresh) return { d: fresh, first: !Object.keys(cfg.stats).length, fresh: true };
-    const d = ORDER.slice().sort((a, b) => avg(cfg.stats[a]) - avg(cfg.stats[b]))[0]; return { d, v: avg(cfg.stats[d]) };
+  // What to do next: first what the user has not tried, then the weakest. tour: only a drill with one hit, because the steps of the tour explain one ball.
+  function advise(cfg, tour) {
+    const L = ORDER.filter(d => !(tour && root.Drills.DRILLS[d].long)), fresh = L.find(d => !cfg.stats[d]); if (fresh) return { d: fresh, first: !Object.keys(cfg.stats).length, fresh: true };
+    const d = L.sort((a, b) => avg(cfg.stats[a]) - avg(cfg.stats[b]))[0]; return { d, v: avg(cfg.stats[d]) };
   }
-  const WHY = { serve: 'С приёма начинается каждый второй розыгрыш. Научись видеть, дойдёт ли подача до стекла.', back: 'Стекло даёт тебе время. Научись пропускать мяч и встречать его впереди себя.', double: 'Мяч из угла пугает, пока не знаешь, куда он выйдет. Здесь это видно заранее.', net: 'У сетки выигрывают терпением: глубокий мяч, ещё один, и только потом атака.', over: 'На свечу есть три ответа. Выбирай по глубине, а не по настроению.', pair: 'Чей мяч, кто страхует, когда меняться сторонами: решения на двоих.' };
-  const TOPIC = { serve: 'return', back: 'back', double: 'double', net: 'volley', over: 'over', pair: 'line' };
+  const WHY = { serve: 'С приёма начинается каждый второй розыгрыш. Научись видеть, дойдёт ли подача до стекла.', back: 'Стекло даёт тебе время. Научись пропускать мяч и встречать его впереди себя.', double: 'Мяч из угла пугает, пока не знаешь, куда он выйдет. Здесь это видно заранее.', net: 'У сетки выигрывают терпением: глубокий мяч, ещё один, и только потом атака.', over: 'На свечу есть три ответа. Выбирай по глубине, а не по настроению.', pair: 'Чей мяч, кто страхует, когда меняться сторонами: решения на двоих.', long: 'Всё вместе: приём, выход к сетке и терпеливая игра у сетки. Каждый твой удар меняет следующий мяч.' };
+  const TOPIC = { serve: 'return', back: 'back', double: 'double', net: 'volley', over: 'over', pair: 'line', long: 'attack' };
 
-  function render(box, cfg, mem) {
-    const sx = cfg.side === 'left' ? -1 : 1, a = advise(cfg), N = root.Drills.DRILLS, all = root.Topics.TOPICS.flatMap(t => t.quiz), due = root.QuizCore.due(all, mem.q).length, heard = root.EarsCore.ORDER.filter(k => (cfg.ears || {})[k] !== undefined).length, begun = root.Topics.TOPICS.filter(t => mem.best[t.id] !== undefined).length;
+  function render(box, cfg, mem, tour) {
+    const sx = cfg.side === 'left' ? -1 : 1, a = advise(cfg, tour), N = root.Drills.DRILLS, all = root.Topics.TOPICS.flatMap(t => t.quiz), due = root.QuizCore.due(all, mem.q).length, heard = root.EarsCore.ORDER.filter(k => (cfg.ears || {})[k] !== undefined).length, begun = root.Topics.TOPICS.filter(t => mem.best[t.id] !== undefined).length;
     const wall = [[[-5, 0, 10], [5, 0, 10], [5, 3, 10], [-5, 3, 10]], [[-5, 0, 10], [-5, 0, 6], [-5, 3, 6], [-5, 3, 10]], [[5, 0, 10], [5, 0, 6], [5, 3, 6], [5, 3, 10]]], line = p => `<path d="${path(p)}"/>`;
     const ring = d => { const [x, z] = ZONE[d], v = avg(cfg.stats[d]), c = circle(x * sx, z, R); return `<g class="ring"><path d="${c}" fill="${d === a.d && v === null ? '#fff' : 'var(--ink)'}" fill-opacity="${d === a.d && v === null ? 1 : v === null ? 0.12 : 0.45}" stroke="#fff" stroke-opacity="${v === null ? 0.75 : 0.4}" stroke-width="3"${v === null ? ' stroke-dasharray="7 9"' : ''}/>${v ? `<path class="arc" pathLength="1" style="--v:${v / 100}" d="${c}" stroke="#fff" stroke-width="9" stroke-linecap="butt"/>` : ''}${d === a.d ? `<path class="pulse" d="${c}" stroke="#fff" stroke-width="4"/>` : ''}</g>`; };
     const mesh = Array.from({ length: 21 }, (_, i) => [[-5 + i / 2, 0, 0], [-5 + i / 2, 0.900, 0]]).concat([0.300, 0.600].map(y => [[-5, y, 0], [5, y, 0]])).map(p => path(p)).join('');
@@ -41,4 +41,4 @@
   // The switch changes in place: the screen does not blink and the focus stays.
   function level(box, cfg) { const L = root.Levels, w = box.querySelector('.level .what'), p = L.of(cfg.level, cfg.own); if (!w) return; box.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', b.dataset.level === cfg.level)); w.textContent = `${$t(L.AIDS[p.aid].text)} ${$t(L.MODES[p.mode].text)}`; }
   root.Home = { render, level, avg, advise, key, TOPIC };
-})(self);
+})(typeof self !== 'undefined' ? self : globalThis);

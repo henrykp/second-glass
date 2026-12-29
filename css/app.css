@@ -85,6 +85,9 @@ kbd{font:600 13px/1 var(--body);display:inline-block;padding:4px 6px;border-radi
 /* score of the set */
 #hud{position:absolute;left:24px;top:22px;background:var(--surface);padding:12px 16px 13px;border-radius:var(--r);display:grid;gap:9px;pointer-events:none}
 #hud:empty{display:none}#hud b{font:800 26px/1 var(--head)}#hud span{font-size:14px;color:var(--soft);margin-left:10px;font-weight:400;font-family:var(--body)}
+.hits{display:flex;gap:10px;align-items:center;border-top:2px solid var(--line);padding-top:9px}.hits div{display:flex;gap:4px}.hits i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 13px/1 var(--body);background:var(--hover);color:var(--soft)}
+.hits i.good,.hits i.fair,.hits i.weak{background:var(--c);color:var(--on,var(--surface))}.hits i.now{background:var(--accent);color:var(--on-accent)}#hud .hits span{margin:0}
+.rows.long ul{list-style:none;padding:0 26px 8px 32px;margin:0;display:grid;gap:9px}.rows.long li{display:grid;grid-template-columns:22px 1fr;gap:10px;color:var(--text)}.rows.long li b{margin-right:4px}.rows.long p.muted{padding-bottom:9px;color:var(--soft)}
 .set{display:flex;gap:4px;align-items:flex-end;height:26px}
 .set i{width:15px;height:4px;background:var(--hover);position:relative}
 .set i[style]{background:var(--c)}.set i.now{background:var(--accent);animation:beat 1.600s infinite}
@@ -167,7 +170,7 @@ select{min-height:48px;width:100%;background:var(--surface);color:var(--text);bo
 .keep{margin-top:20px;font-size:17px;line-height:1.450}.keep b{display:block;font:800 25px/1 var(--head);margin-bottom:6px}
 .below{display:flex;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
 /* result of the set */
-.bars{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;align-items:end;height:150px;margin:24px 0 8px;border-bottom:2px solid var(--edge)}
+.bars{display:grid;grid-template-columns:repeat(var(--k,10),1fr);gap:6px;align-items:end;height:150px;margin:24px 0 8px;border-bottom:2px solid var(--edge)}
 .bars i{background:var(--c);height:var(--h);min-height:3px;transform-origin:bottom;animation:grow .6s var(--ease) both;animation-delay:calc(var(--n)*45ms);position:relative}
 @keyframes grow{from{transform:scaleY(0)}}
 .bars i span{position:absolute;bottom:100%;left:0;right:0;text-align:center;font:800 18px/1.200 var(--head);font-style:normal}
@@ -277,7 +280,7 @@ dialog summary{justify-content:space-between;list-style:none}dialog summary::-we
   #rail{order:2;flex-direction:row;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));justify-content:space-between}.brand{display:none}#views,#tools{grid-auto-flow:column;margin:0}#rail button{min-width:58px;padding:7px 4px 5px}#rail button svg{width:23px;height:23px}
   #langs,#places,#levels{inset:auto 8px calc(68px + env(safe-area-inset-bottom,0px)) auto}
   kbd{display:none}#start{width:100%;padding:18px 18px 16px}.drill>button{font-size:26px;padding:9px 0}.drill>button[aria-expanded=true]{font-size:38px;padding:12px 0 4px}
-  #hud{left:12px;top:12px}#mapbox{right:12px;top:12px;bottom:auto;width:104px}#mapcap{display:none}
+  #hud{left:12px;top:12px}#hud .hits span{display:none}#mapbox{right:12px;top:12px;bottom:auto;width:104px}#mapcap{display:none}
   #dock{bottom:12px;width:calc(100% - 24px);max-width:none;padding:12px}#dock .ask{flex-wrap:wrap;gap:4px 12px;margin-bottom:9px}#dock h2{font-size:29px}.pick{grid-auto-columns:minmax(0,1fr)}.pick button{padding:9px 8px;gap:7px;font-size:14px}.pick .disc{width:30px;height:30px;font-size:21px}.pick .arrow{display:none}.pick.tall{grid-auto-flow:row;grid-template-columns:1fr 1fr}.pick.tall.three{grid-template-columns:repeat(3,minmax(0,1fr))}.pick.tall button{min-width:0}.pick.tall svg{height:34px}
   #sheet{top:auto;height:58%;width:100%;border-radius:1px}   /* 1px: an opaque rectangle at the bottom makes Chromium remove the full canvas layer */
   #time{right:12px;left:12px;bottom:calc(58% + 10px)}.score b{font-size:84px}

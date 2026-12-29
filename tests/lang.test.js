@@ -1,7 +1,7 @@
 // Languages: each Russian text has a translation, the topics have the same structure, and no Russian words stay in the review.
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
 const I = require('../js/i18n.js'); require('../js/lang/en.js'); require('../js/lang/es.js');
-const D = require('../js/drills.js'), P = require('../js/physics.js'), C = require('../js/coach.js'), T = require('../js/topics.js'), RU = /[А-Яа-яЁё]/, L = ['en', 'es'], src = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const D = require('../js/drills.js'), P = require('../js/physics.js'), C = require('../js/coach.js'), N = require('../js/long.js'), T = require('../js/topics.js'), RU = /[А-Яа-яЁё]/, L = ['en', 'es'], src = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const vars = s => (s.match(/\{\w+\}/g) || []).sort().join();
 test('the dictionaries have the same keys and placeholders and no Cyrillic', () => {
   const K = Object.keys(I.DICT.en.ui); assert.deepEqual(K.slice().sort(), Object.keys(I.DICT.es.ui).sort());
@@ -11,6 +11,7 @@ test('each text of the code and the page is in the dictionary', () => {
   const need = new Set(), ui = I.DICT.en.ui; for (const f of ['main', 'home', 'theory', 'map', 'coach']) { const s = src(`js/${f}.js`); for (const m of s.matchAll(/\$[tn]\((?:[^'()]*,\s*)?'([^']+)'/g)) if (RU.test(m[1])) need.add(m[1]); }
   for (const f of ['main', 'home', 'coach', 'levels', 'flight', 'tour']) for (const m of src(`js/${f}.js`).replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(x => x.replace(/\s\/\/.*$/, '')).join('\n').matchAll(/'([^'\n]*)'/g)) if (RU.test(m[1]) && !/[`$<]/.test(m[1])) need.add(m[1]);
   for (const g of Object.values(D.DRILLS)) { need.add(g.name); for (const v of Object.values(g.variants)) need.add(v.name); } for (const s of [...Object.values(D.SPINS), ...Object.values(D.SHOTS)]) need.add(s.name);
+  for (const b of [...Object.values(N.FOES), ...N.BALLS, ...Object.values(N.ANY)]) need.add(b.name);
   for (const t of T.TOPICS) for (const s of t.src) need.add(s[0]); for (const g of Object.values(T.GROUPS)) need.add(g);
   const body = src('index.html').split('<body>')[1]; for (const m of body.matchAll(/>([^<>]+)</g)) if (RU.test(m[1]) && m[1].trim() !== 'Русский') need.add(m[1].trim()); for (const m of body.matchAll(/(?:aria-label|title)="([^"]+)"/g)) if (RU.test(m[1])) need.add(m[1]);
   assert.ok(need.size > 330, 'texts found: ' + need.size); assert.deepEqual([...need].filter(k => !(k in ui)), []);
@@ -25,6 +26,13 @@ test('the review is complete in each language: no Russian words and no empty pla
     const r = D.makeRally(k, { seed: s * 61, side: 'right', hand, spin: 'mix' }), out = [C.tip(r)]; if (r.spinKind) out.push(C.spinNote(r), C.spinName(r));
     for (const p of D.spots(r)) { out.push(C.steps(r.home, p), C.shift(r.home, p)); const path = { t0: r.read, end: 9, at: () => ({ x: p.x, z: p.z, v: 0 }) }, base = { ral: r, stand: p, path, spots: D.spots(r), meAt: p, contact: null }; for (const ph of ['air', 'floor', 'glass1', 'glass2']) { const v = C.review({ ...base, phase: ph, by: 'me' }); out.push(v.head, v.tip, ...v.rows.map(x => x.text)); } if (r.pair) { const v = C.review({ ...base, by: 'pa', paHit: r.paBest ? { player: r.paBest.stand } : null }); out.push(v.head, ...v.rows.map(x => x.text)); } }
     for (const id of Object.keys(D.SHOTS)) for (const t of [{ x: 2, z: -8 }, { x: 0, z: -5 }, { x: -2, z: -3 }]) out.push(C.aimText(id, t, r)); for (const x of out) assert.ok(!RU.test(x) && !/undefined|NaN|\{\w+\}/.test(x), l + ': ' + x);
+  } assert.deepEqual([...I.missing], []); } I.use('ru');
+});
+test('the review of a long rally is complete in each language', () => {
+  const play = require('./long-play.js'), games = [1, 2, 3, 4, 5, 6].map(s => play({ seed: s * 997, side: 'right', hand: 'right', foe: 'medium' }, s > 4 ? (r, c, o) => o[o.ids[2]] : null));
+  for (const l of L) { I.use(l); I.missing.clear(); for (const g of games) {
+    const legs = g.legs.map((q, i) => { const { ral: r, contact: c } = q, path = { t0: r.read, end: 9, at: () => ({ ...c.player, v: 0 }) }, fault = !!g.miss && i === g.legs.length - 1; c.phase = c.phase || 'floor'; return { r, by: q.by, contact: c, shot: q.shot, target: q.target, our: q.our, net: N.after(r, c, q.shot, q.our).net, fault, rev: C.review({ ral: r, stand: c.player, path, spots: D.spots(r), meAt: c.player, contact: c, phase: c.phase, by: q.by, paHit: q.by === 'pa' ? c : null, shotId: q.shot, target: q.target, our: q.our, fault }) }; });
+    const v = C.long(legs), out = [v.head, v.end, v.turn, v.tip, v.net ? v.net.text : '', ...v.hits.flatMap(h => [h.name, h.ball, ...h.rows.map(x => x.text)])]; assert.equal(v.hits.length, legs.length); assert.ok(v.total >= 0 && v.total <= 100); for (const x of out) assert.ok(typeof x === 'string' && !RU.test(x) && !/undefined|NaN|\{\w+\}/.test(x), l + ': ' + x);
   } assert.deepEqual([...I.missing], []); } I.use('ru');
 });
 test('numbers and the words after them', () => {
