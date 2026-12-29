@@ -61,4 +61,9 @@ test('the score of a long rally is about the decisions, not about who won the po
   const C = require('../js/coach.js'), r = L.start({ seed: 53, side: 'right', hand: 'right', foe: 'medium' }), leg = (total, value, net, hit) => ({ r, by: 'me', shot: 'lob', target: { x: -2, z: -8.4 }, contact: r.best, net, our: { result: { code: value ? hit ? 'comfort' : 'winner' : 'long', value, hit: hit ? { y: 1 } : undefined } }, rev: { total, tip: '', rows: [{ name: 'Позиция', v: total / 100 }] } });
   const won = C.long([leg(90, 0.6, true, true), leg(80, 1, true)]), lost = C.long([leg(90, 0.6, true, true), leg(80, 0, true)]), back = C.long([leg(90, 0.6, false, true), leg(80, 1, false)]);
   assert.equal(won.total, lost.total); assert.ok(won.total > back.total && won.total - back.total <= 10); assert.equal(won.low, 1); assert.notEqual(won.end, lost.end); assert.equal(C.long([leg(77, 1, false)]).total, 77, 'one hit has no part for the net');
+  assert.equal(C.long([leg(90, 0.6, false, true), leg(80, 1, true)]).net.v, 0.5, 'the net after 1 of 2 hits');
+});
+test('the map can recommend the long rally, but the tour explains one ball, so it gets a different drill', () => {
+  globalThis.Drills = D; require('../js/home.js'); const H = globalThis.Home, k = { n: 1, sum: 90, last: [90] }, stats = {}; for (const d in D.DRILLS) if (d !== 'long') stats[d] = k;
+  assert.equal(H.advise({ stats }).d, 'long'); assert.notEqual(H.advise({ stats }, true).d, 'long'); assert.notEqual(H.advise({ stats: { ...stats, long: { n: 1, sum: 10, last: [10] } } }, true).d, 'long');
 });
