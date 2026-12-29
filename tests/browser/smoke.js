@@ -14,6 +14,8 @@ const server = http.createServer((q, a) => {
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
 const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^keeps the card of the tour/, 3], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
+// A step that never ends must show its name, not use the full time of the job (10 minutes). The slowest computers need three times the time in COST, so the limit has a margin.
+const limit = name => 120 + 4 * cost(name);
 // The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
 const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
 
@@ -32,7 +34,16 @@ const err = [], steps = [];
   p.setDefaultTimeout(30000); p.on('pageerror', e => err.push(e.message)); p.on('console', m => m.type() === 'error' && err.push(m.text())); p.on('response', r => r.status() >= 400 && err.push(`${r.status()} ${r.url()}`));
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ contentType: 'text/css', body: '' }));
   const only = new RegExp(process.env.ONLY || ''), step = (name, f) => { assert.ok(!steps.some(s => s.name === name), 'two steps have the name: ' + name); steps.push({ name, f }); };
-  const go = async ({ name, f }) => { const t = Date.now(), r = await f().catch(e => { e.message = `${name}: ${e.message}`; throw e; }); assert.deepEqual(err, [], name); console.log(`✔ ${br}: ${name}${r ? ', ' + r : ''} (${Date.now() - t} ms)`); };
+  const go = async ({ name, f }) => { const t = Date.now(), max = limit(name); let clock; const late = new Promise((_, no) => { clock = setTimeout(() => no(new Error(`the step did not end in ${max} s`)), max * 1000); }), r = await Promise.race([f(), late]).catch(e => { e.message = `${name}: ${e.message}`; throw e; }).finally(() => clearTimeout(clock)); assert.deepEqual(err, [], name); console.log(`✔ ${br}: ${name}${r ? ', ' + r : ''} (${Date.now() - t} ms)`); };
+
+  // WebKit changes a media query that already exists only when it draws the next frame. The app has such a query, so wait for one that is equally old.
+  const motion = async v => { await p.evaluate(() => { window.__calm = window.__calm || matchMedia('(prefers-reduced-motion: reduce)'); }); await p.emulateMedia({ reducedMotion: v }); await p.waitForFunction(on => window.__calm.matches === on, v === 'reduce'); };
+  /* A page for the calculation of sound. Chromium sometimes never completes startRendering(), if it starts before the HRTF tables are loaded (docs/audio.md, "Calibration that stops").
+     So __sound waits first, as the app does, and calculates again if there is no result. make: builds the sound in a new context and returns the context. */
+  const quiet = async () => {
+    const q = await p.context().newPage(); q.on('pageerror', e => err.push(e.message)); await q.goto(url); await q.waitForFunction(() => window.__padel && __padel.world && __padel.S);
+    await q.evaluate(() => { const wait = ms => new Promise(f => setTimeout(f, ms)); window.__sound = async make => { for (let i = 0; i < 3; i++) { const c = await make(); await wait(120); const a = await Promise.race([c.startRendering(), wait(10000)]); if (a) return a; } throw new Error('the browser did not complete the calculation of the sound three times'); }; }); return q;
+  };
 
   await step('opens in English in a Russian browser', async () => { await p.goto(url); await p.waitForFunction(() => window.__padel && __padel.S && __padel.world && !(__padel.world.warm && __padel.world.warm.busy)); assert.equal(await p.evaluate(() => I18n.lang), 'en'); });
   await step('one click changes a setting', async () => {
@@ -51,12 +62,14 @@ const err = [], steps = [];
     return p.evaluate(() => 'audio ' + Sound.stats().state);
   });
   await step('shapes the rendered sound from the physics', async () => {
-    const q = await p.context().newPage(); q.on('pageerror', e => err.push(e.message)); await q.goto(url); await q.waitForFunction(() => window.__padel);
+    const q = await quiet();
     const r = await q.evaluate(async () => {
       // the same recording under different contact conditions: level, dB, below 700 Hz and above 2.5 kHz
       const render = async e => {
-        const c = new OfflineAudioContext(2, 22050, 44100); Sound.boot(c); Sound.volumes({ room: 0 }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10));
-        Sound.play(e.kind, { event: { seed: 5, nth: 1, id: 'x', slip: 0, ...e }, take: 0, dist: 1, turn: 0, at: 0.02 }); const a = (await c.startRendering()).getChannelData(0);
+        const a = (await window.__sound(async () => {
+          const c = new OfflineAudioContext(2, 22050, 44100); Sound.boot(c); Sound.volumes({ room: 0 }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10));
+          Sound.play(e.kind, { event: { seed: 5, nth: 1, id: 'x', slip: 0, ...e }, take: 0, dist: 1, turn: 0, at: 0.02 }); return c;
+        })).getChannelData(0);
         const band = F => 10 * Math.log10(F.reduce((s, f) => { let A = 0, B = 0; const w = 2 * Math.PI * f / 44100; for (let i = 800; i < 6000; i++) { A += a[i] * Math.cos(w * i); B += a[i] * Math.sin(w * i); } return s + A * A + B * B; }, 1e-9)); return { low: band([160, 220, 300, 400, 520, 640]), high: band([2600, 3000, 3500, 4000, 4600, 5200]) };
       };
       const hit = (vn, q) => render({ kind: 'hit', vn, q }), mesh = z => render({ kind: 'mesh', vn: 12, vt: 0, x: 5, y: 1.5, z }), glass = x => render({ kind: 'glass', vn: 6, vt: 0, x, y: 1.3, z: 10 });
@@ -66,11 +79,13 @@ const err = [], steps = [];
     return `hard/soft ${(r.hard.low - r.soft.low).toFixed(0)} dB`;
   });
   await step('puts the sound where the ball is', async () => {
-    const q = await p.context().newPage(); q.on('pageerror', e => err.push(e.message)); await q.goto(url); await q.waitForFunction(() => window.__padel && __padel.world && __padel.S);
+    const q = await quiet();
     const r = await q.evaluate(async () => {
       const A = __padel, go = async (out, pos, head) => {
-        const c = new OfflineAudioContext(2, 22050, 44100); Sound.out(out); Sound.boot(c); Sound.volumes({ room: 0 }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10)); if (head) Sound.listen(head);
-        Sound.play('hit', { pos, take: 3, power: 0.7, at: 0.05 }); const a = await c.startRendering(), e = k => 10 * Math.log10(a.getChannelData(k).reduce((s, v) => s + v * v, 1e-12)), x = a.getChannelData(0); let hi = 0, lo = 0; for (let i = 1; i < x.length; i++) { hi += (x[i] - x[i - 1]) ** 2; lo += x[i] ** 2; }
+        const a = await window.__sound(async () => {
+          const c = new OfflineAudioContext(2, 22050, 44100); Sound.out(out); Sound.boot(c); Sound.volumes({ room: 0 }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10)); if (head) Sound.listen(head);
+          Sound.play('hit', { pos, take: 3, power: 0.7, at: 0.05 }); return c;
+        }), e = k => 10 * Math.log10(a.getChannelData(k).reduce((s, v) => s + v * v, 1e-12)), x = a.getChannelData(0); let hi = 0, lo = 0; for (let i = 1; i < x.length; i++) { hi += (x[i] - x[i - 1]) ** 2; lo += x[i] ** 2; }
         const m = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0); return { l: e(0), r: e(1), tilt: 10 * Math.log10(hi / lo), at: x.findIndex(v => Math.abs(v) > m * 0.2) / 44.1 };
       }, o = {};
       for (const m of ['phones', 'speakers']) o[m] = { left: await go(m, { x: -3, y: 0, z: 0 }), right: await go(m, { x: 3, y: 0, z: 0 }), front: await go(m, { x: 0, y: 0, z: -3 }), back: await go(m, { x: 0, y: 0, z: 3 }), far: await go(m, { x: 0, y: 0, z: -14 }) };
@@ -82,10 +97,12 @@ const err = [], steps = [];
     return `left/right ${(r.phones.left.l - r.phones.left.r).toFixed(0)} dB, far ${(r.phones.far.l - r.phones.front.l).toFixed(0)} dB`;
   });
   await step('adds the echo of the glass walls', async () => {
-    const q = await p.context().newPage(); q.on('pageerror', e => err.push(e.message)); await q.goto(url); await q.waitForFunction(() => window.__padel);
+    const q = await quiet();
     const r = await q.evaluate(async () => {
       const head = SoundSpace.head([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], { x: -2, y: 1.64, z: 7 }), go = async (pos, room) => {
-        const c = new OfflineAudioContext(2, 44100, 44100); Sound.out('phones'); Sound.boot(c); Sound.volumes({ room }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10)); Sound.listen(head); Sound.log.length = 0; Sound.play('hit', { pos, walls: true, take: 3, power: 0.7, at: 0.05 }); const a = await c.startRendering();
+        const a = await window.__sound(async () => {
+          const c = new OfflineAudioContext(2, 44100, 44100); Sound.out('phones'); Sound.boot(c); Sound.volumes({ room }); while (Sound.ready().length < 5 || !Sound.tuned()) await new Promise(f => setTimeout(f, 10)); Sound.listen(head); Sound.log.length = 0; Sound.play('hit', { pos, walls: true, take: 3, power: 0.7, at: 0.05 }); return c;
+        });
         return { x: [a.getChannelData(0), a.getChannelData(1)], n: Sound.log.filter(e => e.echo).length };
       }, sum = x => x.reduce((s, c) => s + c.reduce((t, v) => t + v * v, 0), 0), o = {};
       for (const [k, pos] of [['own', { x: -1.5, y: 1, z: 6.4 }], ['foe', { x: 2, y: 1, z: -7 }], ['high', { x: 2, y: 6, z: -7 }]]) { const dry = await go(pos, 0), wet = await go(pos, 100); let end = 0; wet.x[0].forEach((v, i) => { if (Math.abs(v) > 1e-4) end = i; }); o[k] = { more: 10 * Math.log10(sum(wet.x) / sum(dry.x)), n: wet.n, end: end / 44100 }; } return o;
@@ -286,7 +303,7 @@ const err = [], steps = [];
     return Object.entries(r).map(([k, o]) => `${k} ${o.choose} m`).join(', ');
   });
   await step('has the camera at the eyes also when you hit very early in slow motion', async () => {
-    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await motion('no-preference');
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye, out = { hits: 0, early: 0, far: 0, back: 0, cost: 0 }; A.stop(); A.setView('play'); A.stop(); A.setEye('pano'); W.render = () => {}; A.cfg.mode = 'slow';
       const far = () => { const m = A.here('me', A.S.t), c = W.cam.position; return Math.hypot(c.x - m.x, c.z - m.z); };
@@ -298,10 +315,10 @@ const err = [], steps = [];
       }
       W.render = render; Object.assign(A.cfg, old); A.setEye(eye); return out;
     });
-    await p.emulateMedia({ reducedMotion: 'reduce' }); const t = JSON.stringify(r); assert.ok(r.hits > 8 && r.early > 0 && r.back > 1.6, t); assert.ok(r.far < 0.15, t); return `${r.hits} hits, ${r.early} of them early, the camera is ${(r.far * 100).toFixed(0)} cm from the player`;
+    await motion('reduce'); const t = JSON.stringify(r); assert.ok(r.hits > 8 && r.early > 0 && r.back > 1.6, t); assert.ok(r.far < 0.15, t); return `${r.hits} hits, ${r.early} of them early, the camera is ${(r.far * 100).toFixed(0)} cm from the player`;
   });
   await step('steps back for the balls of a long rally in slow motion, and hits each of them from the eyes', async () => {
-    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await motion('no-preference');
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye, out = { hits: 0, far: 0, legs: 0, again: 0, short: 0 }; A.stop(); A.setView('play'); A.stop(); A.setEye('pano'); W.render = () => {}; A.cfg.mode = 'slow'; A.cfg.drill = 'long';
       for (let seed = 1; seed <= 5; seed++) {
@@ -316,10 +333,10 @@ const err = [], steps = [];
       }
       W.render = render; Object.assign(A.cfg, old); A.setEye(eye); A.newRally(); return out;
     });
-    await p.emulateMedia({ reducedMotion: 'reduce' }); const t = JSON.stringify(r); assert.ok(r.legs > 8 && r.hits > 5 && r.again > 2, t); assert.ok(r.far < 0.15, t); assert.equal(r.short, 0, t); return `${r.hits} hits, the camera steps back again for ${r.again} of ${r.legs - 5} balls`;
+    await motion('reduce'); const t = JSON.stringify(r); assert.ok(r.legs > 8 && r.hits > 5 && r.again > 2, t); assert.ok(r.far < 0.15, t); assert.equal(r.short, 0, t); return `${r.hits} hits, the camera steps back again for ${r.again} of ${r.legs - 5} balls`;
   });
   await step('moves the camera one time in each frame of a pause', async () => {
-    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await motion('no-preference');
     // The test gives the time to the frames of the app itself, so a slow computer gets the same result.
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, next = window.requestAnimationFrame, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye; A.stop(); W.render = () => {}; window.requestAnimationFrame = () => 0;
@@ -327,7 +344,7 @@ const err = [], steps = [];
       go(() => A.S.st !== 'freezeA', 2000); const out = go(() => A.cam.back < 1, 200); go(() => true, 60); const still = A.frames; go(() => true, 60); const r = { out, idle: A.frames - still, st: A.S.st };
       window.requestAnimationFrame = next; W.render = render; Object.assign(A.cfg, old); A.setEye(eye); return r;
     });
-    await p.emulateMedia({ reducedMotion: 'reduce' }); assert.equal(r.st, 'freezeA'); assert.ok(r.out > 0.55 && r.out < 0.65, `the step back takes ${r.out} s`); assert.equal(r.idle, 0, 'the graphics card does not rest'); return `${r.out.toFixed(2)} s`;
+    await motion('reduce'); assert.equal(r.st, 'freezeA'); assert.ok(r.out > 0.55 && r.out < 0.65, `the step back takes ${r.out} s`); assert.equal(r.idle, 0, 'the graphics card does not rest'); return `${r.out.toFixed(2)} s`;
   });
   await step('finds the glass on the screen with the same lens as the picture', async () => {
     const r = await p.evaluate(() => {
