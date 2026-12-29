@@ -47,7 +47,7 @@ Read these documents when your task is about their subject:
 
 ## Pull requests
 - Use the skill `pull-request` ([.claude/skills/pull-request/SKILL.md](.claude/skills/pull-request/SKILL.md)) to open a pull request, and to handle its checks, comments and conflicts. `node tools/pr.js` shows the state and the next step.
-- **You can commit and push to the branch of an open pull request without a new request from the owner.** Use this for corrections, comments, failed checks and conflicts. Then tell the owner what changed. If the branch belongs to a different session, ask first.
+- **You can commit and push to the branch of an open pull request without a new request from the owner.** Use this for corrections, comments, failed checks and conflicts. Then tell the owner what changed. If the branch belongs to a different session, ask first. If the owner asked only to examine the pull request, do not push.
 - This permission does not include a merge, a push to `main`, a push with `--force`, a release or a new pull request. If a correction changes the purpose, a decision or the plan, ask first.
 - The title has the format of Conventional Commits, such as `fix: Correct the glass bounce`. Its type changes the version, so select it from the table in [docs/ci.md](docs/ci.md). Write it for a user, because the release notes show it.
 - If the notes need more than one line, add a file to `changes/`. Obey [changes/README.md](changes/README.md).

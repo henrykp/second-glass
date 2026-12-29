@@ -18,7 +18,7 @@ In each command, replace `<number>` with the number of your pull request. Withou
 
 ## Permissions
 - **The owner asked for this cycle:** you can commit, push to the branch of this pull request, and open the pull request. This permission is for one pull request and ends with its merge.
-- **The pull request is open:** you can commit and push corrections to its branch without a new request. The number of pushes has no limit. After each push, tell the owner what changed. The limits below apply.
+- **The pull request is open:** you can commit and push corrections to its branch without a new request. The number of pushes has no limit. After each push, tell the owner what changed. The next rule has priority, and the limits below apply, also the limit for a branch of a different session.
 - **The owner asked only to examine the pull request or its comments:** do not change, push or write a comment. Report the result, and ask one time for all corrections.
 - **You started this skill without a request from the owner:** ask before the first commit.
 
@@ -128,7 +128,11 @@ gh api -X PATCH repos/henrykp/second-glass/pulls/<number> -f base=main
 3. Make sure that the pull request shows only its own change and has no conflict. If it has a conflict, obey "Conflicts". Without a conflict, do not push.
 4. Tell the owner that it can be merged after its checks.
 
-If the commit on `main` has only one parent, the owner used a squash merge. Then do `git merge -s ours <commit>` in the next branch, but only if `git diff <last commit of the merged branch> <commit>` shows no difference. If it shows a difference, do `git merge <commit>` and obey "Conflicts".
+If the commit on `main` has only one parent, the owner used a squash merge. Then do these steps in the next branch, in this sequence:
+
+1. Do `git fetch origin main refs/pull/<merged number>/head:refs/pr/merged`. Then do `git merge refs/pr/merged`. This adds the commits that the next branch does not have. Without this step, step 2 can delete a correction from `main`.
+2. Compare the squash commit with the merged branch: `git diff refs/pr/merged <commit>`. If there is no difference, do `git merge -s ours <commit>`. If there is a difference, do `git merge <commit>` and obey "Conflicts".
+3. Do `git merge origin/main`. This adds the changes that came to `main` after the squash commit. Then push.
 
 ### Conflicts
 1. Do `git fetch origin` and `git merge origin/main`. In a chain, merge `origin/<previous branch>`, not `origin/main`. Do not use a rebase, because it changes commits that are on GitHub.
