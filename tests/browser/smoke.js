@@ -179,6 +179,26 @@ const err = [], steps = [];
     });
     await p.emulateMedia({ reducedMotion: 'reduce' }); assert.equal(r.st, 'freezeA'); assert.ok(r.out > 0.55 && r.out < 0.65, `the step back takes ${r.out} s`); assert.equal(r.idle, 0, 'the graphics card does not rest'); return `${r.out.toFixed(2)} s`;
   });
+  await step('finds the glass on the screen with the same lens as the picture', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, R = W.gfx.reflect, render = W.render, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye, out = { n: 0, far: 0, cut: 0 }; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.mode = 'real'; A.cfg.drill = 'double';
+      for (const e of ['pano', 'back']) for (const seed of [917, 531]) {
+        A.setEye(e); A.newRally(seed); A.start();
+        for (let i = 0; i < 160 && !/review/.test(A.S.st); i++) {
+          A.step(1 / 60); A.draw(1 / 60); if (i % 20) continue; W.cam.updateMatrixWorld(); W.pano.lens(W.cam);
+          for (const P of GfxReflect.PLANES) {
+            R.measure(P, W.cam); const b = P.box.slice(), live = P.score > 0;
+            for (const [u0, u1, v0, v1] of P.cells) for (const [u, v] of [[u0, v0], [u1, v1], [(u0 + u1) / 2, v0], [(u0 + u1) / 2, (v0 + v1) / 2]]) {
+              const g = W.project(P.axis === 0 ? { x: P.at, y: v, z: u } : { x: u, y: v, z: P.at }); if (!g || Math.abs(g.x) > 1 || Math.abs(g.y) > 1) continue;
+              out.n++; out.far = Math.max(out.far, R.toScreen(P, u, v, W.cam) ? Math.hypot(R.ndc[0] - g.x, R.ndc[1] - g.y) : 9); if (live) out.cut = Math.max(out.cut, b[0] - g.x, g.x - b[2], b[1] - g.y, g.y - b[3]);
+            }
+          }
+        }
+      }
+      W.render = render; Object.assign(A.cfg, old); A.setEye(eye); return out;
+    });
+    assert.ok(r.n > 200, JSON.stringify(r)); assert.ok(r.far < 1e-6, `a point of the glass is ${r.far} from its place in the picture`); assert.ok(r.cut < 0.01, `${r.cut} of a reflection is cut`); return `${r.n} points`;
+  });
   await step('swings the bajada from high to low in first person', async () => {
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, set = A.fp.set, eye = A.cfg.eye, out = []; let y = 0; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'back'; A.cfg.mode = 'pause'; A.cfg.eye = 'eyes'; A.fp.set = function (q, ...a) { y = q.hand.y; return set.call(this, q, ...a); };

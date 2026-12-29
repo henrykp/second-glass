@@ -130,10 +130,10 @@
       try { clip(true); await job(L, rt); } finally { if (this.rts) clip(false); }
     }
 
-    // A point on the plane → the screen. 0 is behind the camera.
+    // A point on the plane → the screen. 0 is behind the camera. In the panorama the edges of a cell bend a little between its corners: the margin in render covers this.
     toScreen(p, u, v, cam) {
       const q = this.v, e = cam.projectionMatrix.elements, o = this.ndc; p.axis === 0 ? q.set(p.at, v, u) : q.set(u, v, p.at); q.applyMatrix4(cam.matrixWorldInverse);
-      if (e[12] > 0.5) { const k = root.Lens.depth(q.x, q.y, q.z, [e[1], e[4]]), d = 2 * k + q.z; o[0] = q.x * e[0] / k; o[1] = q.y * e[5] / k; return q.z > d * 0.3 ? 0 : 1; }
+      if (e[3] > 0.5) { const k = root.Lens.depth(q.x, q.y, q.z, [e[1], e[4]]), d = 2 * k + q.z; o[0] = q.x * e[0] / k; o[1] = q.y * e[5] / k; return q.z > d * 0.3 ? 0 : 1; }
       const k = -q.z; if (k < 0.05) return 0; o[0] = (q.x * e[0] + q.z * e[8]) / k; o[1] = (q.y * e[5] + q.z * e[9]) / k; return 1;
     }
     // The score of a plane: the sum of the visible solid angles of its cells multiplied by the share of reflected light. It also gives the rectangle on the screen.
@@ -170,7 +170,7 @@
           R.state.setFlipSided(false); face.call(gl, gl.CW); gl.frontFace = m => face.call(gl, m === gl.CW ? gl.CCW : gl.CW);
           cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); cam.near = camera.near; cam.far = camera.far;
           for (let i = 0; i < n; i++) {
-            const p = rank[i], rt = rts[i]; if (!(p.w > 0)) continue; const W = Math.max(4, Math.round(q.x * this.scale)), H = Math.max(4, Math.round(q.y * this.scale)), b = p.box, m = 3; if (rt.width !== W || rt.height !== H) { rt.setSize(W, H); rt.scissorTest = true; }
+            const p = rank[i], rt = rts[i]; if (!(p.w > 0)) continue; const W = Math.max(4, Math.round(q.x * this.scale)), H = Math.max(4, Math.round(q.y * this.scale)), b = p.box, m = 3 + Math.ceil(H * 0.005); if (rt.width !== W || rt.height !== H) { rt.setSize(W, H); rt.scissorTest = true; }
             const x0 = Math.max(0, Math.floor((b[0] + 1) / 2 * W) - m), y0 = Math.max(0, Math.floor((b[1] + 1) / 2 * H) - m), x1 = Math.min(W, Math.ceil((b[2] + 1) / 2 * W) + m), y1 = Math.min(H, Math.ceil((b[3] + 1) / 2 * H) + m); if (x1 <= x0 || y1 <= y0) { p.w = 0; continue; } rt.scissor.set(x0, y0, x1 - x0, y1 - y0);
             cam.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, p.m); cam.matrixWorld.multiplyMatrices(p.m, camera.matrixWorld); this.clips[0] = p.clip;
             R.setRenderTarget(rt); R.render(scene, cam);
