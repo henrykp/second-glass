@@ -102,7 +102,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The camera** points at the net. It turns only when the ball is near the edge of the frame. During a pause it points at the ball.
 
 ### Interface
-- **A set has 10 rallies.** Thus the practice has a goal, a result and a comparison.
+- **A set has 10 rallies.** Thus the practice has a goal, a result and a comparison. A set of long rallies has 3, because ten long rallies can have 50 decisions.
 - **A repeated ball does not change the score.** If it did, users could learn the ball and get a high score.
 - **The review opens only the weakest part.** It is easier to remember one correction than four.
 - **The menu is on the left.** The browser bar at the top does not cover it in full screen.
