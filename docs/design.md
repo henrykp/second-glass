@@ -41,7 +41,7 @@ The owner asked for a modern, attractive and clear interface with the quality of
 - **Skill map (home screen).** The map shows half of a court. Each drill is in its own zone, and a ring shows the average score. The screen also shows the next recommended drill, the week, the theory and the errors.
 - **Start.** A large list shows all drills. Only the selected drill shows its details.
 - **Decision.** The bottom panel shows "Spot → Timing → Shot". Each position has a direction arrow. Each timing and shot has a small flight diagram.
-- **Set.** A set has 10 rallies. The summary shows the average score, the weak skill and the next step. A repeated ball does not change the score.
+- **Set.** A set has 10 rallies, or 3 long rallies. The summary shows the average score, the weak skill and the next step. A repeated ball does not change the score.
 - **Review.** The review shows a large score and opens the weakest part. One click opens each other part. The replay timeline shows each contact of the ball.
 - **Theory.** The step text is below the diagram. The white sheet shows only the primary points and the usual errors.
 

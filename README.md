@@ -25,14 +25,15 @@ The pictures show the High graphics level.
 
 ## Functions
 ### Practice
-- **Six drills on a 3D court:** return of serve, back glass, two glass walls, net play, overhead shots and play with a partner.
+- **Seven drills on a 3D court:** return of serve, back glass, two glass walls, net play, overhead shots, play with a partner and a long rally.
+- **Long rallies** of up to five hits for your pair, against weak, medium or strong opponents who answer each of your shots.
 - **Five levels and a custom level.** The easy level shows the path of the ball and waits for you. The realistic level gives no hints and uses the real speed.
 - **Serves with five types of spin,** from almost no spin to a heavy slice.
 - **A review after each rally.** Physics calculates the correct answer.
 - **Settings for left-handed and right-handed players,** and for each opponent.
 
 ### Theory and progress
-- **Theory:** 14 topics with animated diagrams and 68 quiz questions. The quiz repeats the questions that you did not answer correctly.
+- **Theory:** 15 topics with animated diagrams and 72 quiz questions. The quiz repeats the questions that you did not answer correctly.
 - **A skill map** with your result in each drill and the next recommended step.
 - **A tour for new users.** You play one real rally. The screen is dark except for the control that the tour describes, and you can stop the tour at any time.
 

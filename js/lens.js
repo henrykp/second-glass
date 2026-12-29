@@ -20,9 +20,9 @@
 
   /* The step back. Most places to stand are beside the player or behind, and no lens shows them. So the camera goes back while you select a place, and returns to the eyes before the swing:
      from there the arm would be too short for the ball. In real time there is no step back, because the ball arrives too soon. */
-  const BACK = { d: 1.8, up: 0.4, glide: 0.6, swing: 0.65, soon: 0.3 };      // swing and soon: seconds of the rally before the best contact and before the first possible one
-  // mode: tempo, st: state of the rally, chosen: you selected a place, swung: you started a swing, left: seconds of the rally before the camera must start to return.
-  const wants = ({ mode, st, chosen, swung, left }) => mode === 'pause' ? st === 'freezeA' : mode === 'slow' && (st === 'ready' || st === 'pre' || st === 'fly') && !chosen && !swung && left > 0;
+  const BACK = { d: 1.8, up: 0.4, glide: 0.6, swing: 0.65, soon: 0.3, worth: 0.44 };      // in seconds of the rally. swing and soon: before the best contact and before the first possible one; worth: a shorter step back is only a disturbance
+  // mode: tempo, st: state of the rally, chosen: you selected a place, swung: you started a swing, left: seconds of the rally before the camera must start to return, k: the state of the glide.
+  const wants = ({ mode, st, chosen, swung, left, k }) => mode === 'pause' ? st === 'freezeA' : mode === 'slow' && (st === 'ready' || st === 'pre' || st === 'fly') && !chosen && !swung && left > (k ? 0 : BACK.worth);
   // k: the state of the glide from 0 (eyes) to 1 (back). With reduced motion the camera changes its place without a glide.
   const glide = (k, on, dt, calm) => calm ? +on : Math.max(0, Math.min(1, k + (on ? dt : -dt) / BACK.glide));
   const soft = k => k * k * (3 - 2 * k);

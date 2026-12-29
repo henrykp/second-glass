@@ -9,6 +9,7 @@
   const H = 1 / 60, CH = 20, PI = Math.PI;
   const cl = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), soft = u => { u = cl(u, 0, 1); return u * u * (3 - 2 * u); };
   /* o: { t0, t1, hs: the hand, pos(t) → {x, z}, look(t) → the point where the player looks, base: where they face, k: the share of base,
+     init: { p: a sample of an earlier track, hop: the last split step }: this track continues it, so the body and the feet stay where they are,
      splits: [t]: split step at the hit of the opponent, hits: [{ t, s: side of the ball, aim: {x, z}, over: overhead, air: a volley }] } */
   function bake(o) {
     const n = Math.max(4, Math.ceil((o.t1 - o.t0) / H) + 1), pad = 30, N = n + pad * 2, X = new Float64Array(N), Z = new Float64Array(N), sx = new Float64Array(N), sz = new Float64Array(N), d = new Float32Array(n * CH);
@@ -17,6 +18,7 @@
     const A0 = 12, A1 = 6, W = []; for (let q = -A0; q <= A1; q++) W.push(Math.min(1, (q + A0 + 1) / 5, (A1 + 1 - q) / 5));
     for (let i = 0; i < N; i++) { let a = 0, b = 0, w = 0; for (let j = 0; j < W.length; j++) { const k = cl(i + j - A0, 0, N - 1); a += X[k] * W[j]; b += Z[k] * W[j]; w += W[j]; } sx[i] = a / w; sz[i] = b / w; }
     for (const h of o.hits) { const c = cl(Math.round((h.t - o.t0) / H) + pad, 0, N - 1), ex = X[c] - sx[c], ez = Z[c] - sz[c]; if (Math.hypot(ex, ez) > 1e-4) for (let i = Math.max(0, c - 24); i < Math.min(N, c + 25); i++) { const w = soft(1 - Math.abs(i - c) / 24); sx[i] += ex * w; sz[i] += ez * w; } }
+    if (o.init) { const ex = o.init.p[0] - sx[pad], ez = o.init.p[1] - sz[pad]; for (let i = 0; i < N; i++) { const w = i <= pad ? 1 : 1 - soft((i - pad) / 15); sx[i] += ex * w; sz[i] += ez * w; } }
     const at = i => cl(i + pad, 1, N - 2), vx = i => (sx[at(i) + 1] - sx[at(i) - 1]) / (2 * H), vz = i => (sz[at(i) + 1] - sz[at(i) - 1]) / (2 * H);
     const face = i => {                       // the point of view with the swing included: at the hit the torso turns towards the target
       const t = o.t0 + i * H, p = o.look(t), dx = p.x - sx[at(i)], dz = p.z - sz[at(i)], l = Math.hypot(dx, dz) || 1, k = o.k; let fx = o.base.x * k + dx / l * (1 - k), fz = o.base.z * k + dz / l * (1 - k);
@@ -37,6 +39,11 @@
     const wide = (i, h) => { const v = Math.hypot(vx(i), vz(i)), m = Math.atan2(vx(i), vz(i)); return 0.22 - 0.12 * soft((v - 0.8) / 2.4) * Math.abs(Math.cos(m - h)); };
     const home = (i, j, h, w) => ({ x: sx[at(i)] - Math.cos(h) * j * w, z: sz[at(i)] + Math.sin(h) * j * w });
     for (const f of feet) { const q = home(0, f.j, hip, 0.22); f.x = q.x; f.z = q.z; f.yaw = hip + f.j * -0.18; }
+    if (o.init) {
+      const p = o.init.p; yaw = p[6]; hip = p[7]; pump = p[9]; hop = o.init.hop;
+      // a foot in the air is in the middle of its step, so it still has to land
+      feet.forEach((f, k) => { const q = 10 + k * 5; f.x = p[q]; f.z = p[q + 1]; f.p = p[q + 3]; f.yaw = p[q + 4]; if (p[q + 2] > 0.01) { const g = home(8, f.j, hip, 0.22); f.sw = { x0: 2 * f.x - g.x, z0: 2 * f.z - g.z, y0: f.yaw, x1: g.x, z1: g.z, y1: f.yaw, t: o.t0 - 0.12, dur: 0.24, h: p[q + 2], k: 0, as: 'step' }; last = f.j; } });
+    }
     const go = (f, x, z, y, t, dur, h, k) => { f.sw = { x0: f.x, z0: f.z, y0: f.yaw, x1: x, z1: z, y1: f.yaw + wrap(y - f.yaw), t, dur, h, k: k || 0, as: 'step' }; last = f.j; };
     // the foot landed: the step sound reads this event
     const down = (f, s, i, t) => { const v = Math.hypot(vx(i), vz(i)), w = Math.hypot(vx(i + 5), vz(i + 5)), u = Math.hypot(vx(i - 5), vz(i - 5)); steps.push({ t, j: f.j, x: s.x1, z: s.z1, up: PI * s.h / s.dur, v, brake: Math.max(0, (u - w) / (10 * H)), turn: Math.abs(s.y1 - s.y0), as: s.as }); };
@@ -92,9 +99,11 @@
       const ax = (vx(i + 4) - vx(i - 4)) / (8 * H), az = (vz(i + 4) - vz(i - 4)) / (8 * H);
       d[b] = sx[at(i)]; d[b + 1] = sz[at(i)]; d[b + 2] = ux; d[b + 3] = uz; d[b + 4] = ax; d[b + 5] = az; d[b + 6] = yaw; d[b + 7] = hip; d[b + 8] = bob + jump - crouch; d[b + 9] = pump;
     }
+    // the speed, the acceleration and the height of the body also start from the earlier track: the lean depends on them
+    if (o.init) for (const c of [2, 3, 4, 5, 8, 9]) { const e = o.init.p[c] - d[c]; for (let i = 0; i < Math.min(n, 15); i++) d[i * CH + c] += e * (1 - soft(i / 15)); }
     // after the hit the heel of the back foot rises, the toe turns in place
     for (const h of o.hits) { const i = Math.round((h.t + 0.05 - o.t0) / H); if (h.over || i < 0 || i >= n) continue; const q = i * CH + 10 + (h.s > 0 ? 5 : 0); steps.push({ t: h.t + 0.05, j: h.s > 0 ? 1 : -1, x: d[q], z: d[q + 1], up: 0, v: 0, brake: 0, turn: 0, as: 'pivot' }); }
-    steps.sort((a, b) => a.t - b.t); return { t0: o.t0, n, d, steps, buf: new Float32Array(CH) };
+    steps.sort((a, b) => a.t - b.t); return { t0: o.t0, n, d, steps, hop, buf: new Float32Array(CH) };
   }
   // Values at the moment t: 0 x, 1 z, 2–3 velocity, 4–5 acceleration, 6 torso, 7 pelvis, 8 up and down, 9 run, then 5 per foot: x, z, height, tilt, turn.
   function sample(tr, t) { const f = cl((t - tr.t0) / H, 0, tr.n - 1.001), i = Math.floor(f), k = f - i, a = i * CH, o = tr.buf; for (let j = 0; j < CH; j++) o[j] = tr.d[a + j] + (tr.d[a + CH + j] - tr.d[a + j]) * k; return o; }

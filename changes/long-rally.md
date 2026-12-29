@@ -1,0 +1,5 @@
+- A new drill: the long rally. It starts with the return of a serve, and your pair hits the ball up to five times. The opponents answer each of your hits.
+- You select the strength of the opponents: weak, medium or strong.
+- Your partner takes the clear balls on their side. You then select the place to cover.
+- After a lob, the opponents wait deeper and expect the next one.
+- The review shows a score for each hit and for the net, and the replay shows the full rally.

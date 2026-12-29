@@ -3,10 +3,10 @@
   const { V, Figure, Hand, swingAt, phaseOf, orient, ease, cl } = Figures;
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'padel.v1', G = 9.81;
-  const cfg = { hand: 'left', side: 'right', foeL: 'right', foeR: 'right', spin: 'mix', level: 'easy', place: 'club', night: false, courts: true, hear: 'court', ears: {}, sound: true, mode: 'pause', drill: 'serve', variant: { serve: 'mix', double: 'mix' }, stats: {}, slot: 0, days: {}, sets: {}, view: 'home' };
+  const cfg = { hand: 'left', side: 'right', foeL: 'right', foeR: 'right', spin: 'mix', level: 'easy', place: 'club', night: false, courts: true, hear: 'court', ears: {}, sound: true, mode: 'pause', drill: 'serve', variant: { serve: 'mix', double: 'mix' }, foe: 'medium', stats: {}, slot: 0, days: {}, sets: {}, view: 'home' };
   // tour: 0 the user did not complete the tour, 1 they completed or stopped it. Users from before the tour do not see it.
   cfg.tour = 0; try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) { cfg.tour = 1; Object.assign(cfg, o); if (o.ui !== 2) cfg.view = 'home'; } } catch (e) { /* storage can be blocked */ }
-  cfg.gfx = Gfx.read(cfg.gfx); cfg.ui = 2; delete cfg.hint; const SET = 10;
+  cfg.gfx = Gfx.read(cfg.gfx); cfg.ui = 2; delete cfg.hint; if (!Long.FOES[cfg.foe]) cfg.foe = 'medium'; const size = () => Drills.DRILLS[cfg.drill].set || 10;      // rallies in one set
   // The level gives the hint about the ball and the tempo, see levels.js. cfg.mode is the tempo of the next rally; the rally in progress keeps its own in S.mode, because its pauses are already planned.
   { const v = Levels.read(cfg); cfg.level = v.level; cfg.own = v.own; cfg.mode = Levels.of(cfg.level, cfg.own).mode; }
   const aid = () => Levels.of(cfg.level, cfg.own).aid, played = () => ({ aid: aid(), mode: S.mode });
@@ -21,6 +21,7 @@
     net: 'Соперники бьют от стекла: в корпус, в ноги или мимо. Брать с лёта или дать отскочить?',
     over: 'Над тобой свеча. По её глубине реши: атаковать, удержать сетку бандехой или отойти.',
     pair: 'Сначала пойми, чей это мяч. Если партнёра, закрой пустое место.',
+    long: 'Целый розыгрыш: приём подачи, выход к сетке и игра у сетки, до пяти ударов вашей пары. После каждого удара соперники отвечают на то, что сделал ты.',
   };
 
   let world = null, dirty = 0;             // dirty: until what time the frame must be redrawn even if the rally stands still
@@ -54,25 +55,35 @@
   const P0 = Physics.BALL.r;
 
   /* ---------- New rally ---------- */
-  let set = { d: null, list: [] };       // set: 10 rallies of one drill
-  const wish = v => ({ side: cfg.side, hand: cfg.hand, foes: [cfg.foeL, cfg.foeR], spin: cfg.spin, variant: v || cfg.variant[cfg.drill] }), named = o => [cfg.drill, o.side, o.hand, o.foes, o.spin, o.variant].join();
-  function build(seed, o) { const r = Drills.makeRally(cfg.drill, { seed: seed === undefined ? (Math.random() * 2 ** 31) | 0 : seed, ...o }); return { r, spots: Drills.spots(r), long: Physics.simulate(r.from, r.v, r.spin, { maxFloor: 5, maxT: 6 }), pre: preBall(r) }; }
+  let set = { d: null, list: [] };       // set: 10 rallies of one drill, or 3 long rallies
+  const wish = v => ({ side: cfg.side, hand: cfg.hand, foes: [cfg.foeL, cfg.foeR], spin: cfg.spin, variant: v || cfg.variant[cfg.drill], foe: cfg.foe }), named = o => [cfg.drill, o.side, o.hand, o.foes, o.spin, o.variant, o.foe].join();
+  function build(seed, o) { const q = { seed: seed === undefined ? (Math.random() * 2 ** 31) | 0 : seed, ...o }, r = Drills.DRILLS[cfg.drill].long ? Long.start(q) : Drills.makeRally(cfg.drill, q); return { r, spots: Drills.spots(r), long: flight(r), pre: preBall(r) }; }
+  const flight = r => Physics.simulate(r.from, r.v, r.spin, { maxFloor: 5, maxT: 6 });
   // The next rally is built while you read the review, so "Next" responds at once.
   let ahead = null; const later = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 1200 }) : f => setTimeout(f, 300);
   function prepare() { later(() => { const o = wish(), k = named(o); if (!S || ahead && ahead.k === k || !over() && S.st !== 'ready') return; ahead = { k, b: build(undefined, o) }; }); }
   function newRally(seed, variant) {
-    if (!world) return; if (set.d !== cfg.drill || set.list.length >= SET) set = { d: cfg.drill, list: [] };
-    const o = wish(variant), got = seed === undefined && ahead && ahead.k === named(o) ? ahead.b : build(seed, o), { r, long, pre } = got; if (got === (ahead && ahead.b)) ahead = null;
-    S = { r, long, pre, mode: cfg.mode, st: 'ready', t: -pre.T - pre.lead, segs: [{ from: r.home, to: r.home, t0: -9, end: -9, at: () => ({ x: r.home.x, z: r.home.z, v: 0, dx: 0, dz: 0 }) }], stand: { ...r.home }, spots: got.spots, tracks: {}, spot: null, target: { x: -2.4 * r.sx, z: -8.3 }, slot: cfg.slot || 0, part: null, aiming: false, by: null, paSegs: [], phase: null, contact: null, our: null, sounded: -9, swings: [], hits: [] };
-    fig.o1.hs = r.foes[0]; fig.o2.hs = r.foes[1];
-    S.first = r.tr.events[0].t; S.top = 0; while (S.top < S.first && Physics.at(r.tr, S.top).vy > 0) S.top += 1 / 60; S.miss = r.tr.dur; prepare();
-    cam.yaw = Math.PI; cam.pitch = -0.27; $('stage').dataset.side = cfg.side; cam.ox = cam.oy = 0; cam.back = +stepBack(); head.reset();
+    if (!world) return; if (set.d !== cfg.drill || set.list.length >= size()) set = { d: cfg.drill, list: [] };
+    const o = wish(variant), got = seed === undefined && ahead && ahead.k === named(o) ? ahead.b : build(seed, o), r = got.r; if (got === (ahead && ahead.b)) ahead = null;
+    S = leg(got); S.run = { legs: [S] };
+    fig.o1.hs = r.foes[0]; fig.o2.hs = r.foes[1]; prepare();
+    cam.yaw = Math.PI; cam.pitch = -0.27; $('stage').dataset.side = cfg.side; cam.ox = cam.oy = 0; cam.back = 1; cam.back = +stepBack(); head.reset();
     panel();
   }
-  const meAt = t => { let s = S.segs[0]; for (const q of S.segs) if (q.t0 <= t) s = q; const p = s.at(t); p.run = Math.hypot(p.x - s.from.x, p.z - s.from.z); return p; };
+  /* The state of one exchange: from the hit of the opponent (t = 0) to their next hit. A drill has one exchange in a rally, a long rally has up to five.
+     S is the exchange that you see, and S.run.legs has all of them. base: the time of the rally at its t = 0; cut: its own time when the next one starts. */
+  function leg({ r, long, pre, spots }) {
+    const q = { r, long, pre, mode: cfg.mode, st: 'ready', t: -pre.T - pre.lead, segs: [{ from: r.home, to: r.home, t0: -9, end: -9, at: () => ({ x: r.home.x, z: r.home.z, v: 0, dx: 0, dz: 0 }) }], stand: { ...r.home }, spots, base: 0, i: 0, cut: null, prev: null, tracks: {}, spot: null, target: { x: -2.4 * r.sx, z: -8.3 }, slot: cfg.slot || 0, part: null, aiming: false, by: null, paSegs: [], phase: null, contact: null, our: null, sounded: -9, swings: [], hits: [] };
+    q.first = r.tr.events[0].t; q.top = 0; while (q.top < q.first && Physics.at(r.tr, q.top).vy > 0) q.top += 1 / 60; q.miss = r.tr.dur; return q;
+  }
+  // Do f for a different exchange of the same rally.
+  const within = (q, f) => { const was = S; S = q; try { return f(); } finally { S = was; } };
+  // The time before this exchange belongs to the previous one.
+  const before = (f, t) => { const p = S.prev; return within(p, () => f(t + p.cut)); };
+  const meAt = t => { if (t < 0 && S.prev) return before(meAt, t); let s = S.segs[0]; for (const q of S.segs) if (q.t0 <= t) s = q; const p = s.at(t); p.run = Math.hypot(p.x - s.from.x, p.z - s.from.z); return p; };
   const livePath = () => ({ t0: S.r.read, end: S.segs[S.segs.length - 1].end, at: meAt });
   function moveTo(p, t0) {
-    const now = meAt(t0); S.segs = S.segs.filter(s => s.t0 < t0); S.segs.push(Drills.makePath({ x: now.x, z: now.z }, p, t0, now.v * 0.4)); S.stand = p; if (S.r.back && !S.paBusy) sendPartner(Drills.cover(S.r, p, -S.r.sx), t0 + 0.15);
+    const now = meAt(t0); S.segs = S.segs.filter(s => s.t0 < t0); S.segs.push(Drills.makePath({ x: now.x, z: now.z }, p, t0, now.v * 0.4)); S.stand = p; if ((S.r.back || S.r.long && !S.r.serve) && !S.paBusy) sendPartner(Drills.cover(S.r, p, -S.r.sx), t0 + 0.15);
   }
 
   function sendPartner(to, t0) { const n = partnerAt(t0); S.paSegs = S.paSegs.filter(s => s.t0 < t0); S.paSegs.push(Drills.makePath({ x: n.x, z: n.z }, to, t0, (n.v || 0) * 0.4)); }
@@ -110,7 +121,7 @@
     return Physics.at(S.our.tr, u);
   }
   function oppAt(i, t) {
-    const r = S.r;
+    if (t < 0 && S.prev) return before(q => oppAt(i, q), t); const r = S.r;
     if (!S.our || t <= S.contact.t) { const o = r.opps[i], p = Drills.oppsAt(r, Math.max(0, t))[i]; p.run = o.to ? Math.hypot(p.x - o.x, p.z - o.z) : 0; return p; }
     if (!S.oppPath[i]) return { ...Drills.oppsAt(r, t)[i], run: 0 };
     const q = S.oppPath[i].at(t); q.run = Math.hypot(q.x - S.oppPath[i].from.x, q.z - S.oppPath[i].from.z); return q;
@@ -124,26 +135,30 @@
   // Swings of a player: the opponent's hit at the start, the partner's hit before it, our hit and the reply.
   function swingsOf(k) {
     const r = S.r, L = [], mk = (t, contact, aim, o) => ({ t, contact, aim, ...o });
-    if (k === 'o1') L.push(mk(0, r.from, r.v, { cut: r.spinKind ? Drills.clamp(-r.top / 34, -1, 1) : 0, wipe: r.spinKind ? Drills.clamp(Math.abs(r.side) / 32, 0, 1) : 0, open: r.serve ? r.spinKind ? Drills.clamp(0.22 - r.top / 70, 0.05, 0.7) : 0.3 : r.lob ? 0.95 : 0.12, air: !r.back && !r.serve }));
-    if (k === 'pa' && S.pre.hit) L.push(mk(-S.pre.T, S.pre.hit, S.pre.v, { air: r.back }));
+    if (S.prev) L.push(...earlier(k)); else if (k === 'o1') L.push(mk(0, r.from, r.v, { cut: r.spinKind ? Drills.clamp(-r.top / 34, -1, 1) : 0, wipe: r.spinKind ? Drills.clamp(Math.abs(r.side) / 32, 0, 1) : 0, open: r.serve ? r.spinKind ? Drills.clamp(0.22 - r.top / 70, 0.05, 0.7) : 0.3 : r.lob ? 0.95 : 0.12, air: !r.back && !r.serve }));
+    if (k === 'pa' && !S.prev && S.pre.hit) L.push(mk(-S.pre.T, S.pre.hit, S.pre.v, { air: r.back }));
     if (k === 'pa' && S.by === 'pa') L.push(mk(S.contact.t, S.contact.ball, null, { air: S.phase === 'air', ...stroke(S.contact, S.shot) }));
     if (k === 'pa' && !S.by && S.paPlan) { const o = S.paPlan.opts[14].best; L.push(mk(S.paPlan.t, S.paPlan.ball, null, { air: S.paPlan.phase === 'air', ...stroke(S.paPlan, o.id, o.target) })); }
     if (k === 'me') { const c = S.by === 'me' ? S.contact : S.by ? null : S.plan, shot = c && (S.by ? S.shot : shotAt(c)); if (c) L.push(mk(c.t, c.ball, null, { air: S.phase === 'air', ...stroke(c, shot), ...(over() ? null : S.go) })); else if (!S.by && S.guess && S.guess.glass && S.guess.back === undefined) L.push(S.guess); }
-    const h = S.our && S.our.result.hit; if (h && k === (h.i ? 'o2' : 'o1')) L.push(mk(S.contact.t + h.t, h, S.reply ? dirTo(h, S.replyTo) : DOWNF, { air: /olley|smash|bandeja|Over/.test(h.code), fh: h.fh, start: S.contact.t }));
+    const h = S.our && S.our.result.hit; if (h && k === (h.i ? 'o2' : 'o1')) L.push(mk(S.contact.t + h.t, h, S.reply ? dirTo(h, S.replyTo) : DOWNF, { air: /olley|smash|bandeja|Over/.test(h.code), fh: h.fh, start: S.contact.t, ...(S.replyLob ? { open: 0.95 } : null) }));
     // adjacent swings do not overlap: the first has time to end, the second starts from the same stance
     for (let i = 1; i < L.length; i++) { const d = L[i].t - L[i - 1].t, m = L[i - 1].t + d * 0.45; if (d < 1.95) L[i - 1].to = m; L[i].start = Math.max(d < 1.95 ? m : L[i].t - 1, L[i].start === undefined ? -99 : L[i].start); }
     return L;
   }
+  // Swings of the previous exchange that can still be visible: the last hit of our pair and the hit of the opponent that starts this exchange.
+  const earlier = k => { const p = S.prev, c = p.cut, back = v => v === undefined ? v : v - c; return within(p, () => track(k)).swings.filter(w => w.t > c - 1.5).map(w => ({ ...w, t: w.t - c, start: back(w.start), to: back(w.to) })); };
   const dirTo = (a, b) => ({ x: b.x - a.x, z: b.z - a.z });
   // The step track is rebuilt only when the player's plan changes.
   function track(k) {
-    const T = S.tracks, c = S.contact, L = k === 'me' ? S.segs : k === 'pa' ? S.paSegs : null, end = L && L.length ? L[L.length - 1] : null, aim = k === 'me' && (S.plan || c), key = [L ? L.length : 0, end ? end.t0 : 0, end && end.to ? end.to.x : 0, c ? c.t : 0, k === 'me' && S.plan ? S.plan.t : 0, aim ? S.target.x : 0, aim ? S.target.z : 0, S.by, S.slot, over(), k === 'me' && !!S.guess && !!S.guess.glass && S.guess.back === undefined].join();
+    const T = S.tracks, c = S.contact, L = k === 'me' ? S.segs : k === 'pa' ? S.paSegs : null, end = L && L.length ? L[L.length - 1] : null, aim = k === 'me' && (S.plan || c), key = [L ? L.length : 0, end ? end.t0 : 0, end && end.to ? end.to.x : 0, c ? c.t : 0, k === 'me' && S.plan ? S.plan.t : 0, aim ? S.target.x : 0, aim ? S.target.z : 0, S.by, S.slot, over(), k === 'me' && !!S.guess && !!S.guess.glass && S.guess.back === undefined, S.replyTo ? S.replyTo.x : 0, !!S.replyLob].join();
     const old = T[k]; if (old && old.key === key) return old;
     const r = S.r, mine = k === 'me' || k === 'pa', i = k === 'o2' ? 1 : 0, sw = swingsOf(k), pos = k === 'me' ? meAt : k === 'pa' ? partnerAt : t => oppAt(i, t), hs = k === 'me' ? r.handSide : k === 'pa' ? 1 : r.foes[i];
     const hits = sw.map(w => { const lat = (w.contact.x - pos(w.t).x) * (mine ? 1 : -1), over = w.over === undefined ? w.contact.y > Drills.OVER : w.over; w.s = over || w.fh || w.fh === undefined && Math.abs(lat) < 0.1 ? hs : w.fh === false ? -hs : Math.sign(lat); return { t: w.t, s: w.s, aim: w.aim, over, air: !!w.air }; });
-    const h = S.our && S.our.result.hit, splits = mine ? [0].concat(h ? [c.t + h.t] : []) : c ? [c.t] : [];
-    const tr = Motion.bake({ t0: -S.pre.T - S.pre.lead - 0.1, t1: Math.max(S.miss + 1, S.end || 0) + 0.2, hs, pos, look: t => ballAt(t) || r.from, base: mine ? UPF : DOWNF, k: mine ? 0.55 : 0.62, splits, hits }); tr.key = key; tr.swings = sw; if (old && !over() && S.st !== 'ready') { tr.old = old; tr.at = S.t; } return T[k] = tr;
+    const h = S.our && S.our.result.hit, splits = mine ? (S.prev ? [] : [0]).concat(h ? [c.t + h.t] : []) : c ? [c.t] : [];
+    const tr = Motion.bake({ t0: S.prev ? 0 : -S.pre.T - S.pre.lead - 0.1, init: S.prev && carry(k), t1: Math.max(S.miss + 1, S.end || 0) + 0.2, hs, pos, look: t => ballAt(t) || r.from, base: mine ? UPF : DOWNF, k: mine ? 0.55 : 0.62, splits, hits }); tr.key = key; tr.swings = sw; if (old && !over() && S.st !== 'ready') { tr.old = old; tr.at = S.t; } return T[k] = tr;
   }
+  // The body at the end of the previous exchange.
+  const carry = k => { const c = S.prev.cut; return within(S.prev, () => ({ p: pose(k, c).slice(), hop: track(k).hop - c })); };
   // The plan changed on the move (new position, swing on Space): the steps blend from the old track into the new one in 0.2 s.
   function flow(tr, t) {
     const p = Motion.sample(tr, t).slice(), u = tr.old && !over() ? (t - tr.at) / 0.2 : 1; if (u >= 1) { tr.old = null; return p; } const o = flow(tr.old, t), w = 1 - ease(cl(u));
@@ -154,31 +169,56 @@
   function people(t, review) {
     const b = ballAt(t) || S.r.from, serving = S.r.serve && t < -S.pre.T + 0.35;
     for (const k of ['o1', 'o2', 'pa', 'me']) {
-      const on = k !== 'me' || review || cfg.eye === 'back', mir = !on && !!world.gfx && world.gfx.set.reflect; fig[k].show(on); if (k === 'me') world.self = mir ? fig.me.bodies : null; if (!on && !mir) continue; if (k === 'me' && on) fig.me.ghost(!review && spotsOn()); const tr = track(k); let sw = null; for (const w of tr.swings) if (!sw || t >= w.start) sw = w; if (k === 'me' && !sw && !over()) sw = S.guess;
+      const on = k !== 'me' || review || cfg.eye === 'back', mir = !on && !!world.gfx && world.gfx.set.reflect; fig[k].show(on); if (k === 'me') world.self = mir ? fig.me.bodies : null; if (!on && !mir) continue; if (k === 'me' && on) fig.me.ghost(!review && spotsOn()); const tr = track(k); let sw = null; for (const w of tr.swings) if (!sw || t >= w.start) sw = w; if (k === 'me' && S.guess && !over() && (!sw || sw.t < 0 && t >= S.guess.start)) sw = S.guess;
       let hold = null; if (k === 'o1' && serving) { const q = S.pre.at(Math.min(t, -S.pre.T)); hold = q && { p: V(q.x, q.y - 0.03, q.z), k: 1 - ease(cl((t + S.pre.T) / 0.3)) }; }
       const p = pose(k, t); if (k === 'me' && S.whiffT && !S.committed && !over()) { const hs = S.r.handSide * S.whiff.s; sw = { t: S.whiffT + 0.12, start: S.whiffT, u0: S.whiff.u0, contact: { x: p[0] + hs * 0.6, y: 0.95, z: p[1] - 0.45 }, aim: UPF, s: hs }; }
       fig[k].update(p, t, sw, b, hold);
     }
   }
-  function partnerAt(t) { const r = S.r; let s = null; for (const q of S.paSegs) if (q.t0 <= t) s = q; if (!s) return { ...r.partner, v: 0, run: 0 }; const q = s.at(t); q.run = Math.hypot(q.x - s.from.x, q.z - s.from.z); return q; }
+  function partnerAt(t) { if (t < 0 && S.prev) return before(partnerAt, t); const r = S.r; let s = null; for (const q of S.paSegs) if (q.t0 <= t) s = q; if (!s) return { ...r.partner, v: 0, run: 0 }; const q = s.at(t); q.run = Math.hypot(q.x - s.from.x, q.z - s.from.z); return q; }
 
   /* ---------- The hit ---------- */
   function strike(c, phase, by) {
     S.by = by || 'me'; S.contact = c; S.phase = c.phase = phase;
     if (S.by === 'pa') { const o = Drills.shotOptions(S.r, c, 14).best; S.shot = o.id; S.target = o.target; } else S.shot = shotAt(c); S.illegal = S.r.serve && c.t < S.first;
     const high = S.shot === 'lob' || Drills.SHOTS[S.shot].glass;
-    S.our = struck(c, S.shot, S.target); const h = S.our.result.hit, base = S.our.opps, t = c.t, deep = Drills.foesBack(S.r, c);
+    S.our = struck(c, S.shot, S.target); const h = S.our.result.hit, base = S.our.opps, t = c.t, deep = Drills.foesBack(S.r, c, base);
     S.oppPath = base.map((o, i) => {
       if (h && h.i === i) { const p = Drills.replyFrom(o, h, S.r.foes[i]); h.fh = p.fh; return Drills.makePath(o, p, t + p.wait, 0, { v: p.v, a: 24 }); }
-      const back = high && S.our.result.value > 0; return Drills.makePath(o, { x: o.x, z: deep ? o.z : back ? Math.max(-7, o.z - 2.4) : Math.min(o.z + 0.4, -2.8) }, t + 0.35, 0, { v: 3, a: 7 });
+      const back = high && S.our.result.value > 0; return Drills.makePath(o, { x: S.r.long && h ? Long.aside(o, Drills.replyFrom(base[h.i], h, S.r.foes[h.i])) : o.x, z: deep ? o.z : back ? Math.max(-7, o.z - 2.4) : Math.min(o.z + 0.4, -2.8) }, t + 0.35, 0, { v: 3, a: 7 });
     });
+    if (S.r.long) onward(h); else {
     if (h) { S.replyTo = { x: S.r.sx * (h.i ? 2.4 : -2.4), z: 7.2 }; const fast = h.y > 1.5 && !deep; S.reply = Physics.simulate(h, Physics.aimClear(h, S.replyTo, fast ? 0.1 : 0.35, fast ? 25 : 14, { x: 0, y: 0, z: 0 }).v, null, { maxFloor: 5 }); }
     // after a lob or a chiquita the pair goes to the net, otherwise it returns to base. After a contrapared it stays back, because a hard overhead can follow
     const go = (Drills.SHOTS[S.shot].go || deep) && !Drills.SHOTS[S.shot].glass && S.our.result.value > 0.4, z = go ? 3.2 : 7.6;
     S.segs = S.segs.filter(s => s.t0 <= t); const p = meAt(t); if (S.by === 'me' || S.r.back && go) S.segs.push(Drills.makePath({ x: p.x, z: p.z }, { x: S.r.back ? Drills.clamp(p.x, -3.2, 3.2) : S.r.sx * 2.4, z }, t + 0.3, 0)); if (go) { const q = partnerAt(t); sendPartner({ x: S.r.back ? q.x : S.r.partner.x, z }, t + 0.3); }
+    }
     S.think = S.by === 'me' && !S.illegal ? Drills.shotSteps(S.r, c, 24) : null; const res = S.our.result, land = S.our.tr.events[0], back = h ? null : Drills.comesBack(S.our.tr); S.end = t + (S.illegal ? 0.9 : h ? h.t + 0.55 : back ? Math.min(3.4, back.t + 0.3) : Math.min(2.6, (S.our.tr.events[1] || land || { t: 1 }).t + 0.35)); S.st = 'out';
     S.dist = res; panel();
   }
+  /* A long rally: both players of our pair move together, and the opponent answers this hit. The next ball is made in small steps while this ball flies.
+     After the fifth hit of our pair the reply only shows the end of the rally. */
+  function onward(h) {
+    const r = S.r, c = S.contact, t = c.t, to = Long.after(r, c, S.shot, S.our), p = meAt(t), last = S.i + 1 >= Long.MAX || S.illegal; S.net = to.net;
+    S.segs = S.segs.filter(s => s.t0 <= t); S.segs.push(Drills.makePath({ x: p.x, z: p.z }, to.me, t + 0.3, 0)); sendPartner(to.pa, t + 0.3); if (!h) return;
+    S.replyTo = { x: r.sx * 2.4, z: 7.2 }; if (last) { S.reply = Physics.simulate(h, Physics.aimClear(h, S.replyTo, 0.35, 14, { x: 0, y: 0, z: 0 }).v, null, { maxFloor: 5 }); return; }
+    S.cut = t + h.t; const at = f => { const q = f(S.cut); return { x: q.x, z: q.z }; }; S.grow = growth({ ral: r, contact: c, shot: S.shot, our: S.our, me: at(meAt), pa: at(partnerAt), opps: [0, 1].map(i => at(q => oppAt(i, q))) });
+  }
+  function* growth(o) { const g = Long.next(o); let q = g.next(); while (!q.done) { yield null; q = g.next(); } const v = q.value; if (v.miss) return v; yield null; const spots = Drills.spots(v.ral); yield null; return { r: v.ral, spots, long: flight(v.ral) }; }
+  // One step of the next ball. all: finish it now, because the opponent hits.
+  function grow(all) {
+    if (!S.grow) return; let q; do q = S.grow.next(); while (all && !q.done); if (!q.done) return; const v = q.value; S.grow = null; S.evs = null;
+    if (v.miss) { S.fault = true; S.reply = v.miss; S.end = S.cut + Math.min(1.1, (v.miss.events[1] || { t: 1 }).t + 0.2); S.cut = null; } else { S.born = v; S.reply = v.long; S.replyTo = v.r.target; S.replyLob = v.r.lob; }
+  }
+  // The opponent hits: the next exchange starts from the places where everybody is now.
+  function advance() {
+    grow(true); if (S.cut === null) return; const p = S, q = leg({ ...p.born, pre: { T: p.cut - p.contact.t, lead: 0.5, events: [], at: t => within(p, () => ballAt(t + p.cut)) } });
+    q.mode = p.mode; q.prev = p; p.after = q; q.run = p.run; q.i = p.i + 1; q.base = p.base + p.cut; q.t = p.t - p.cut; q.st = 'fly'; q.run.legs.push(q); p.end = p.cut; tell(); recall(-p.cut); S = q; cam.ox = cam.oy = 0; panel();
+  }
+  // The figures limit the speed of the hands between two frames, so their memory needs the time of the new exchange.
+  function recall(d) { for (const k in fig) { const f = fig[k]; f.mem.t += d; if (f.h) { f.h.t += d; f.h.apT += d; } } if (fp.mem) fp.mem.t += d; if (fp.h) fp.h.t += d; }
+  // The exchange at the moment t of the full rally, for the replay.
+  function seek(t) { const L = S.run.legs; let q = L[0]; for (const l of L) if (l.base <= t + 1e-9) q = l; q.t = t - q.base; if (q !== S) { q.playing = S.playing; recall(S.base - q.base); S = q; S.pathKey = S.zoneKey = null; } }
   // The result of the hit is known slightly before the contact: the sound is queued in advance and is not late. The hit itself uses the same answer.
   function struck(c, shot, target) { const k = [c.t, shot, target.x, target.z].join(), q = S.early; if (q && q.k === k) return q.our; const our = Drills.hitBall(S.r, c, shot, target, S.r.seed ^ Math.round(c.t * 1000)); S.early = { k, our }; return our; }
   function foresee() {
@@ -186,7 +226,7 @@
     if (S.committed) return { contact: c, by: 'me', shot: shotAt(c), our: struck(c, shotAt(c), S.target) };
     const o = Drills.shotOptions(S.r, c, 14).best; return { contact: c, by: 'pa', shot: o.id, our: struck(c, o.id, o.target) };
   }
-  function partnerTakes() { S.paBusy = true; S.paPlan = S.r.paBest; S.guess = null; if (S.paPlan) { Drills.shotOptions(S.r, S.paPlan, 14); sendPartner(S.paPlan.stand, S.r.read); } }
+  function partnerTakes(t0 = S.r.read) { S.paBusy = true; S.paPlan = S.r.paBest; S.guess = null; if (S.paPlan) { Drills.shotOptions(S.r, S.paPlan, 14); sendPartner(S.paPlan.stand, t0); } }
   function planned() {                       // tempo with pauses: the decision is made, compute the meeting with the ball
     const pa = S.phase === 'pa'; if (pa) partnerTakes(); moveTo(S.stand, S.r.read);
     if (pa) { S.plan = null; S.st = 'fly'; S.freezeAt = 1e9; cam.ox = cam.oy = 0; panel(); return; }
@@ -216,21 +256,22 @@
   function think() { if (!S.think) return; const t = performance.now(); while (performance.now() - t < 2) { const n = S.think.next(); if (n.done || n.value) { S.think = null; return; } } }
   // now: the time of the frame start; S.t belongs to it, and the sound counts from it
   function step(dt, now) {
-    if (!S) return; if (S.st === 'out') think(); const pause = S.mode === 'pause';
+    if (!S) return; if (S.st === 'out') { think(); grow(); } if (S.i) marks(); const pause = S.mode === 'pause';
     if (S.st === 'fly' || S.st === 'pre' || S.st === 'out') {
       S.t += dt * rate();
       if (S.st === 'pre' && S.t >= 0) { S.st = 'fly'; panel(); }
       if (pause && S.st === 'fly' && !S.asked && S.t >= S.r.read) { S.t = S.r.read; S.asked = true; S.st = 'freezeA'; panel(); }
-      if (!pause && S.r.pair && !S.paBusy && S.r.who !== 'me' && S.t >= S.r.read) partnerTakes();
+      if (!pause && S.r.pair && !S.paBusy && (S.r.long ? S.r.who === 'pa' : S.r.who !== 'me') && S.t >= S.r.read) partnerTakes();
+      if (!pause && S.r.long && S.r.who === 'any' && S.st === 'fly' && !S.paBusy && !S.committed && !S.whiff && S.spot !== null && S.spots[S.spot].cover && S.t >= S.r.read && S.r.paBest.t > S.t + 0.3) partnerTakes(S.t);      // a shared ball: the user went to cover, so the partner hits
       if (S.st === 'fly' && S.paPlan && !S.committed && S.t >= S.paPlan.t) strike({ ...S.paPlan, player: partnerAt(S.paPlan.t) }, S.paPlan.phase, 'pa');
       if (!pause && S.st === 'fly' && S.t >= S.r.read) getReady();
       if ((S.st === 'fly' || S.st === 'pre') && !pause && S.setShown !== setNow()) panel();
       if (S.st === 'fly' && S.plan && !S.committed && S.t >= S.freezeAt) { S.t = S.freezeAt; S.st = 'freezeB'; panel(); }
       if (S.st === 'fly' && S.plan && S.committed && S.t >= S.plan.t) strike(S.plan, S.phase);
       if (S.st === 'fly' && S.t > S.miss + 0.35) finish();
-      if (S.st === 'out' && S.t >= S.end) finish();
+      if (S.st === 'out' && S.cut !== null && S.t >= S.cut) advance(); else if (S.st === 'out' && S.t >= S.end) finish();
     } else if (S.st === 'review' && S.playing) {
-      S.t += dt * rate(); if (S.t >= S.end) { S.t = S.end; S.playing = false; syncPlay(); } scrub();
+      S.t += dt * rate(); if (S.t >= S.end) { if (S.after) seek(S.base + S.t); else { S.t = S.end; S.playing = false; syncPlay(); } } scrub();
     }
     hear(now);
   }
@@ -249,38 +290,55 @@
     const pos = { x: e.x, y: e.y, z: e.z }, who = ['o1', 'o2', 'pa'].filter(k => k !== e.who).map(k => here(k, e.t)); return { pos, head, shade: SoundSpace.shade(pos, head, who) };
   }
   // Until what time the future is decided: sounds are not prepared beyond a pause or beyond the user's own hit.
+  const finale = () => { const q = S.run.legs[S.run.legs.length - 1]; return q.base + q.end; };
   function known() {
-    if (over() || S.st === 'out') return S.end; let u = S.miss + 0.35; if (S.mode === 'pause' && !S.asked) u = Math.min(u, S.r.read);
+    if (over()) return S.end; if (S.st === 'out') return S.cut === null ? S.end : S.cut; let u = S.miss + 0.35; if (S.mode === 'pause' && !S.asked) u = Math.min(u, S.r.read);
     if (S.plan && !S.committed) u = Math.min(u, S.freezeAt); const c = S.committed ? S.plan : S.paPlan; return c ? Math.min(u, c.t) : u;
   }
   /* Movement sounds of all four players: steps from the tracks that move the figures, breaths on hits, the ball near the head, breathing. Computed again only when somebody's plan changes. */
   const ALL = ['me', 'pa', 'o1', 'o2'];
   function moves(ball) {
-    const T = ALL.map(track), key = T.map(q => q.key).join('|') + [ball.length, over()]; if (S.mv && S.mv.key === key) return S.mv.L; const seed = S.r.seed, L = [], end = Math.max(S.miss + 1, S.end || 0), t0 = -S.pre.T - S.pre.lead;
+    const T = ALL.map(track), key = T.map(q => q.key).join('|') + [ball.length, over()]; if (S.mv && S.mv.key === key) return S.mv.L; const seed = S.r.seed, L = [], end = S.after ? S.cut : Math.max(S.miss + 1, S.end || 0), t0 = S.prev ? 0 : -S.pre.T - S.pre.lead;
     ALL.forEach((k, i) => L.push(...SoundMove.feet(T[i].steps, k, seed))); L.push(...SoundMove.strokes(ball));
     const hits = ball.filter(e => e.kind === 'hit'), mine = hits.filter(e => e.who === 'me').map(e => e.t); if (!mine.length && S.plan) mine.push(S.plan.t); if (S.tired === undefined) S.tired = Math.min(0.36, 0.12 + 0.03 * set.list.length);
     L.push(...SoundMove.passes(ballAt, t => { const p = meAt(t); return { x: p.x, y: EYE, z: p.z }; }, 0, end, hits.map(e => e.t), seed), ...SoundMove.breath(t => { const p = Motion.sample(T[0], t); return Math.hypot(p[2], p[3]); }, t0, end, mine, S.tired, seed)); S.mv = { key, L }; return L;
   }
+  /* The sound gets the time of the full rally, so its schedule does not see a border between two exchanges. The hit of the opponent is the end of an exchange and the start of the next one: it sounds one time.
+     own: the sounds of S. get(q): the sounds of the next exchange, which a replay has already. */
+  function joined(own, get) {
+    const q = S.after, more = q && over() ? within(q, get) : null; if (!S.r.long) return own; const c = S.join = S.join || new Map(), old = c.get(get); if (old && old.own === own && old.more === more && old.cut === S.cut) return old.L;
+    const put = (q, L) => L.filter(e => (!q.prev || e.t > 1e-6 && e.id !== 'foe:hit') && (q.cut === null || e.t <= q.cut + 1e-6)).map(e => ({ ...e, id: q.i + '/' + e.id, t: e.t + q.base, leg: q })), L = put(S, own).concat(more ? put(q, more) : []);
+    c.set(get, { own, more, cut: S.cut, L }); return L;
+  }
+  const steps = () => moves(allEvents());
   function hear(now) {
     const run = S.st === 'pre' || S.st === 'fly' || S.st === 'out' || S.st === 'review' && S.playing, f = run && !S.our && foresee(); let L = allEvents();
-    if (f) { if (!S.soon || S.soon.our !== f.our) { S.soon = events(f); S.soon.our = f.our; } L = S.soon; } Sound.sync({ rally: S, events: L, moves: cfg.sound && run ? moves(L) : S.mv && S.mv.L, t: S.t, rate: rate(), run, until: known(), frame: now, ear, head: listener(S.t) });
+    if (f) { if (!S.soon || S.soon.our !== f.our) { S.soon = events(f); S.soon.our = f.our; } L = S.soon; } const b = S.base, M = cfg.sound && run ? moves(L) : S.mv && S.mv.L; Sound.sync({ rally: S.run, events: joined(L, allEvents), moves: M && joined(M, steps), t: S.t + b, rate: rate(), run, until: over() ? finale() : known() + b, frame: now, ear: e => e.leg ? within(e.leg, () => ear({ ...e, t: e.t - e.leg.base })) : ear(e), head: listener(S.t) });
   }
 
-  function finish() {
-    const r = S.r; if (!S.contact) S.end = S.miss + 0.35;
+  // The review of this exchange. It is calculated later, and again in a different language.
+  function tell() {
+    const r = S.r, q = S; if (!S.contact) S.end = S.miss + 0.35;
     const path = S.contact ? { t0: r.read, end: endBefore(S.contact.t), at: meAt } : livePath();
     if (S.contact) { const segs = S.segs; path.at = t => { const c = S.contact.t; if (t <= c) return meAt(t); let q = segs[0]; for (const s of segs) if (s.t0 <= c) q = s; return q.at(t); }; }
-    S.told = () => Coach.review({ ral: r, stand: S.stand, contact: S.contact, phase: S.contact ? S.phase : S.mode === 'pause' ? S.phase : null, path, by: S.by === 'pa' || S.phase === 'pa' && !S.contact ? 'pa' : 'me', paHit: S.by === 'pa' ? S.contact : null, spots: S.spots, meAt: meAt(S.contact ? S.contact.t : S.miss), shotId: S.shot, target: S.target, our: S.our, illegal: S.illegal, whiff: S.whiff }); S.rev = S.told();
-    if (!S.again) count(S.rev);
-    if (S.rev.total >= 80) Sound.play('good');
-    S.st = 'review'; S.t = -0.35; S.playing = true; cam.orbit = 0; cam.lift = 0; panel(); prepare();
+    S.told = () => within(q, () => Coach.review({ ral: r, stand: S.stand, contact: S.contact, phase: S.contact ? S.phase : S.mode === 'pause' ? S.phase : null, path, by: S.by === 'pa' || S.phase === 'pa' && !S.contact ? 'pa' : 'me', paHit: S.by === 'pa' ? S.contact : null, spots: S.spots, meAt: meAt(S.contact ? S.contact.t : S.miss), shotId: S.shot, target: S.target, our: S.our, illegal: S.illegal, whiff: S.whiff, fault: S.fault }));
+  }
+  // A long rally shows a short mark after each hit. The review needs some milliseconds, so it waits until the search for the best shot is ready, and in the tempo with pauses until the ball stops.
+  function marks() {
+    const q = S.run.legs.find(l => l.told && !l.rev); if (!q || over()) return; if (q.think) return within(q, think); if (S.mode === 'pause' && !S.asked) return; q.rev = q.told(); hud(); say(`${$t('Удар {n}', { n: q.i + 1 })}: ${q.rev.head}`);
+  }
+  function finish() {
+    const R = S.run, L = R.legs; tell(); for (const q of L) q.rev = q.rev || q.told(); if (S.r.long) { R.told = () => Coach.long(L); R.rev = R.told(); } const rev = R.rev || S.rev;
+    if (!R.again) count(rev);
+    if (rev.total >= 80) Sound.play('good');
+    for (const q of L) q.st = 'review'; if (L.length > 1) { recall(S.base); S = L[0]; } S.pathKey = null; S.t = A0; S.playing = true; cam.orbit = 0; cam.lift = 0; panel(); prepare();
   }
   function count(v) {
     const k = cfg.stats[cfg.drill] = cfg.stats[cfg.drill] || { n: 0, sum: 0, last: [] }, d = Home.key(new Date()); k.n++; k.sum += v.total; k.last = k.last.concat(v.total).slice(-10);
     cfg.days[d] = (cfg.days[d] || 0) + 1; for (const x of Object.keys(cfg.days).sort().slice(0, -60)) delete cfg.days[x];
-    set.list.push({ v: v.total, rows: v.rows.map(r => [r.name, r.v]), best: S.r.best && S.r.best.phase, phase: S.contact ? S.phase : null });
-    if (S.had) set.had = set.had ? Levels.easier(set.had, S.had) : S.had;
-    if (set.list.length === SET) { const q = cfg.drill + Levels.tag(set.had || played()), a = cfg.sets[q] = cfg.sets[q] || []; set.prev = a[a.length - 1]; set.avg = Math.round(set.list.reduce((s, x) => s + x.v, 0) / SET); a.push(set.avg); cfg.sets[q] = a.slice(-20); }
+    set.list.push({ v: v.total, rows: v.rows.map(r => [r.name, r.v]), when: S.run.legs.flatMap((l, i) => (v.hits ? v.hits[i].rows : v.rows).filter(r => r.name === 'Момент').map(r => ({ v: r.v, best: l.r.best && l.r.best.phase, phase: l.contact ? l.phase : null }))) });
+    for (const q of S.run.legs) if (q.had) set.had = set.had ? Levels.easier(set.had, q.had) : q.had;
+    if (set.list.length === size()) { const q = cfg.drill + (cfg.drill === 'long' && cfg.foe !== 'medium' ? '-' + cfg.foe : '') + Levels.tag(set.had || played()), a = cfg.sets[q] = cfg.sets[q] || []; set.prev = a[a.length - 1]; set.avg = Math.round(set.list.reduce((s, x) => s + x.v, 0) / size()); a.push(set.avg); cfg.sets[q] = a.slice(-20); }
     save();
   }
   const endBefore = t => { let e = 0; for (const s of S.segs) if (s.t0 <= t) e = s.end; return e; };
@@ -293,7 +351,7 @@
   // The first contact that is possible from the start place, also if it is a bad one: you can swing before the best moment.
   const soonest = () => { if (S.soonest === undefined) { let c = null; for (let t = 0.04; !c && t < S.miss; t += 0.05) c = Drills.bestContact(S.r.tr, t, t + 0.05, livePath(), S.r.handSide); S.soonest = c ? c.t : S.miss; } return S.soonest; };
   // Must the camera stand behind the player?
-  const stepBack = () => Lens.wants({ mode: S.mode, st: S.st, chosen: S.spot !== null, swung: !!(S.committed || S.whiffT), left: S.mode !== 'slow' || S.spot !== null ? 0 : Math.min(soonest() - Lens.BACK.soon, (S.r.best ? S.r.best.t : S.miss) - Lens.BACK.swing) - S.t });
+  const stepBack = () => Lens.wants({ mode: S.mode, st: S.st, chosen: S.spot !== null, swung: !!(S.committed || S.whiffT), left: S.mode !== 'slow' || S.spot !== null ? 0 : Math.min(soonest() - Lens.BACK.soon, (S.r.best ? S.r.best.t : S.miss) - Lens.BACK.swing) - S.t, k: cam.back });
   function camera(dt) {
     const c = world.cam;
     if (over()) {
@@ -319,7 +377,12 @@
     world.wide = true; back ? world.pano.set(c.aspect, Math.max(1, Math.min(1.4, 0.74 * c.aspect)), Lens.PANINI) : world.pano.set(c.aspect, Lens.half(c.aspect), Lens.EYES);
   }
   const FPT = [[-2.8, 1.6], [-1.7, -0.2], [-2, -2.9]];       // the average residual turn of the racket: forehand, backhand, overhead
+  // After the hit of the opponent the arm still ends the last stroke, which belongs to the previous exchange.
   function firstPerson() {
+    const p = S.prev; if (!p || over() || p.by !== 'me' || S.plan || S.guess || S.whiffT || S.t + p.cut - p.contact.t > 0.8) return arm();
+    const t = p.t; p.t = S.t + p.cut; recall(p.cut); within(p, arm); recall(-p.cut); p.t = t;
+  }
+  function arm() {
     const on = !over() && cfg.eye !== 'back'; fp.show(on); if (!on) return;
     const c = world.cam; c.updateMatrixWorld(); const e = c.matrixWorld.elements, R = V(e[0], e[1], e[2]), U = V(e[4], e[5], e[6]), F = V(-e[8], -e[9], -e[10]), hs = fp.hs, at = (r, u, f) => c.position.clone().addScaledVector(R, r).addScaledVector(U, u).addScaledVector(F, f), d = (r, u, f) => V(0, 0, 0).addScaledVector(R, r).addScaledVector(U, u).addScaledVector(F, f);
     const bob = Math.sin(S.t * 2.4) * 0.006 + Math.abs(head.step) * 0.5 + head.ly, sway = head.lx + head.step, wide = Math.tan(c.fov * Math.PI / 360) / 0.754, ready = { hand: at(hs * 0.72 * Math.min(1.1, c.aspect / 1.25) + sway, -0.64 + bob, 0.84 / wide), dir: d(-hs * 0.5, 0.72, 0.42), normal: d(hs * 0.75, 0.1, -0.7) };
@@ -399,8 +462,8 @@
   }
   const map = new CourtMap($('map'), { k: 1.6, ghost: true, pick, hover: p => { hover = p; } });
   function start() { if (!S) return; Sound.boot(); S.mode = cfg.mode; S.st = 'pre'; panel(); }
-  function main() { if (!S) return; Sound.boot(); if (S.st === 'ready') start(); else if (S.st === 'review' && set.list.length >= SET && !set.seen) { set.seen = true; S.st = 'summary'; S.playing = false; panel(); } else if (over()) { newRally(); start(); } else if (S.st === 'freezeB') S.aiming ? confirmShot() : toAim(); else if (S.mode !== 'pause') swing(); }
-  function again() { const seed = S.r.seed, v = S.r.variant; const full = set; newRally(seed, (cfg.variant[cfg.drill] || 'mix') === 'mix' ? 'mix' : v); set = full; S.again = true; start(); }
+  function main() { if (!S) return; Sound.boot(); if (S.st === 'ready') start(); else if (S.st === 'review' && set.list.length >= size() && !set.seen) { set.seen = true; S.st = 'summary'; S.playing = false; panel(); } else if (over()) { newRally(); start(); } else if (S.st === 'freezeB') S.aiming ? confirmShot() : toAim(); else if (S.mode !== 'pause') swing(); }
+  function again() { const { seed, variant: v } = S.run.legs[0].r; const full = set; newRally(seed, (cfg.variant[cfg.drill] || 'mix') === 'mix' ? 'mix' : v); set = full; S.run.again = true; start(); }
   // The last decision has two steps: the shot, then the part of the court.
   function toAim() { if (S.st !== 'freezeB') return; if (noAim()) return confirmShot(); S.aiming = true; panel(); }
   function setPart(i) { if (!(S.st === 'freezeB' || S.mode !== 'pause' && !S.committed && (S.st === 'fly' || S.st === 'pre'))) return; if (noAim()) return; S.part = +i; S.aimed = false; autoAim(); showPart(); }
@@ -458,10 +521,12 @@
   const PARTS = 'ASDZXC', PART = ['Глубоко слева', 'Глубоко в центр', 'Глубоко справа', 'Коротко слева', 'Коротко в центр', 'Коротко справа'];
   const partBtns = live => { const k = noAim() ? -1 : Drills.partOf(S.target); return `<div class="parts${live ? ' live' : ''}" role="group" aria-label="${$t('Часть корта')}">${PART.map((x, i) => `<button data-part="${i}" aria-pressed="${i === k}"${live ? ` aria-label="${$t(x)}" title="${$t(x)}"><kbd>${PARTS[i]}</kbd><i></i>` : `><span class="disc">${i + 1}</span>${$t(x)}`}</button>`).join('')}</div>`; };
 
+  // A long rally: one mark for each hit of our pair, and the result of the last one in a word.
+  const hits = () => { const L = S.run.legs, last = L.filter(l => l.rev).pop(); return `<div class="hits"><div aria-hidden="true">${Array.from({ length: Long.MAX }, (_, i) => { const l = L[i]; return `<i class="${l && l.rev ? tone(l.rev.total / 100) : l === S ? 'now' : ''}">${i + 1}</i>`; }).join('')}</div><span>${last ? `${$t('Удар {n}', { n: last.i + 1 })}: ${last.rev.head}` : $t('До пяти ударов вашей пары')}</span></div>`; };
   function hud() {
     if (S.st === 'ready' || S.st === 'summary') return put('hud', '');
-    const n = set.list.length, now = S.st === 'review' && !S.again ? -1 : n;
-    put('hud', `<b>${$t(Drills.DRILLS[cfg.drill].name)}<span>${S.again ? $t('повтор, без зачёта') : $t('{n} из {m}', { n: Math.min(SET, now < 0 ? n : n + 1), m: SET })}</span></b><div class="set" aria-hidden="true">${Array.from({ length: SET }, (_, i) => { const x = set.list[i]; return x ? `<i class="${tone(x.v / 100)}" style="background:var(--c);height:${4 + Math.round(x.v * 0.22)}px"></i>` : `<i${i === now && !S.again ? ' class="now"' : ''}></i>`; }).join('')}</div>`);
+    const n = set.list.length, SET = size(), again = S.run.again, now = S.st === 'review' && !again ? -1 : n;
+    put('hud', `<b>${$t(Drills.DRILLS[cfg.drill].name)}<span>${again ? $t('повтор, без зачёта') : $t('{n} из {m}', { n: Math.min(SET, now < 0 ? n : n + 1), m: SET })}</span></b><div class="set" aria-hidden="true">${Array.from({ length: SET }, (_, i) => { const x = set.list[i]; return x ? `<i class="${tone(x.v / 100)}" style="background:var(--c);height:${4 + Math.round(x.v * 0.22)}px"></i>` : `<i${i === now && !again ? ' class="now"' : ''}></i>`; }).join('')}</div>${S.r.long && !over() ? hits() : ''}`);
   }
   function startBox() {
     if (S.st !== 'ready') return put('start', '');
@@ -470,8 +535,9 @@
       return `<div class="drill"><button data-d="${d}" aria-expanded="${on}">${$t(D.name)}<span>${v === null ? $t('не начато') : $t('{n} из {m}', { n: v, m: 100 })}</span></button>${on ? `<div><p>${$t(INTRO[d])}</p>
         <label class="field" for="lvl">${$t('Уровень')}<select id="lvl">${levelOpts()}</select><span>${cfg.mode === 'pause' ? $t('Мяч замирает, пока ты выбираешь место, момент, удар и цель.') : $t('Мяч не ждёт: место 1, 2, 3, вид удара Q, W, E, цель A, S, D, Z, X, C, удар пробелом.')}</span></label>
         <label class="field" for="variant">${$t('Мячи')}<select id="variant"><option value="mix">${$t('Вперемешку')}</option>${Object.keys(vs).map(x => `<option value="${x}"${cfg.variant[d] === x ? ' selected' : ''}>${$t(vs[x].name)}</option>`).join('')}</select></label>${d === 'serve' ? `
-        <label class="field" for="spin">${$t('Вращение подачи')}<select id="spin"><option value="mix">${$t('Вперемешку')}</option>${Object.keys(Drills.SPINS).map(x => `<option value="${x}"${cfg.spin === x ? ' selected' : ''}>${$t(Drills.SPINS[x].name)}</option>`).join('')}</select></label>` : ''}
-        <button class="main wide" data-go>${go ? $t('Продолжить, {n} из {m}', { n: set.list.length, m: SET }) : $t('Начать подход, {n} мячей', { n: SET })} <kbd>${$t('Пробел')}</kbd></button></div>` : ''}</div>`;
+        <label class="field" for="spin">${$t('Вращение подачи')}<select id="spin"><option value="mix">${$t('Вперемешку')}</option>${Object.keys(Drills.SPINS).map(x => `<option value="${x}"${cfg.spin === x ? ' selected' : ''}>${$t(Drills.SPINS[x].name)}</option>`).join('')}</select></label>` : ''}${D.long ? `
+        <label class="field" for="foe">${$t('Соперники')}<select id="foe">${Object.keys(Long.FOES).map(x => `<option value="${x}"${cfg.foe === x ? ' selected' : ''}>${$t(Long.FOES[x].name)}</option>`).join('')}</select><span>${$t('Сильные успевают к большему числу мячей, реже ошибаются и чаще бьют туда, где тебе неудобно.')}</span></label>` : ''}
+        <button class="main wide" data-go>${go ? $t('Продолжить, {n} из {m}', { n: set.list.length, m: size() }) : D.long ? $t('Начать подход, {x}', { x: size() + ' ' + $n(size(), 'розыгрыш|розыгрыша|розыгрышей') }) : $t('Начать подход, {n} мячей', { n: size() })} <kbd>${$t('Пробел')}</kbd></button></div>` : ''}</div>`;
     }).join(''));
   }
   function dock() {
@@ -486,7 +552,7 @@
 
   /* Review: first the conclusion, then the weakest part, the rest on request. */
   function review() {
-    const v = S.rev, low = v.rows.reduce((a, b) => b.v < a.v ? b : a), last = set.list.length >= SET && !set.seen;
+    if (S.run.rev) return longReview(S.run.rev); const v = S.rev, low = v.rows.reduce((a, b) => b.v < a.v ? b : a), last = set.list.length >= size() && !set.seen;
     put('info', `<div class="score"><b>${v.total}</b><h1 style="font-size:33px">${v.head}</h1></div><p class="muted">${esc($t(S.r.name))}, ${$t('{n} км/ч', { n: Math.round(S.r.speed * 3.6) }).replace(' ', '\u00a0')}${S.r.spinKind ? `, ${Coach.spinName(S.r)}` : ''}</p>
       <div class="rows">${v.rows.map(r => `<details class="${tone(r.v)}"${r === low && r.v <= 0.8 ? ' open' : ''}><summary>${mark(r.v)}<span>${$t(r.name)}<span class="sr">, ${$t(WORD[tone(r.v)])}</span></span><span class="meter" aria-hidden="true"><i style="width:${Math.round(r.v * 100)}%"></i></span><em>${Math.round(r.v * 100)}</em>${I.chev}</summary><p>${esc(r.text)}</p></details>`).join('')}</div>
       ${S.r.spinKind ? `<p class="keep"><b>${$t('Вращение')}</b>${esc(Coach.spinNote(S.r))}</p>` : ''}
@@ -495,14 +561,25 @@
     put('acts', `<div class="two"><button class="line" data-again>${$t('Повторить')} <kbd>R</kbd></button><button class="main" data-go>${last ? $t('Итог подхода') : $t('Дальше')} <kbd>${$t('Пробел')}</kbd></button></div>`);
     say(`${$t('{n} из {m}', { n: v.total, m: 100 })}. ${v.head}. ${low.v <= 0.8 ? $t(low.name) + ': ' + low.text : ''}`);
   }
-  const learn = () => ({ centre: 'centre', mine: 'centre', lobPa: 'switch', cross: 'switch', sideOnly: 'side', first: 'attack', fast: 'contra' }[S.r.variant] || Home.TOPIC[cfg.drill]);
+  // The full rally: the result, then each hit with its own parts. A click on a hit takes the replay there.
+  function longReview(v) {
+    const L = S.run.legs, last = set.list.length >= size() && !set.seen, part = r => `<li class="${tone(r.v)}">${mark(r.v)}<span><b>${$t(r.name)}</b> ${esc(r.text)}</span></li>`;
+    put('info', `<div class="score"><b>${v.total}</b><h1 style="font-size:33px">${v.head}</h1></div><p class="muted">${esc(v.end)}${v.turn ? ' ' + esc(v.turn) : ''}</p>
+      <div class="rows long">${v.hits.map((h, i) => `<details class="${tone(h.v)}" data-leg="${i}"${i === v.low ? ' open' : ''}><summary>${mark(h.v)}<span>${i + 1}. ${esc(h.name)}<span class="sr">, ${$t(WORD[tone(h.v)])}</span></span><span class="meter" aria-hidden="true"><i style="width:${Math.round(h.v * 100)}%"></i></span><em>${Math.round(h.v * 100)}</em>${I.chev}</summary><p class="muted">${esc(h.ball)}${L[i].r.spinKind ? `, ${Coach.spinName(L[i].r)}` : ''}</p>${L[i].r.spinKind ? `<p data-spin><b>${$t('Вращение')}</b> ${esc(Coach.spinNote(L[i].r))}</p>` : ''}<ul>${h.rows.map(part).join('')}</ul><p><button class="link" data-seek="${i}">${$t('Показать на корте')}</button></p></details>`).join('')}
+      ${v.net ? `<details class="${tone(v.net.v)}"><summary>${mark(v.net.v)}<span>${$t(v.net.name)}<span class="sr">, ${$t(WORD[tone(v.net.v)])}</span></span><span class="meter" aria-hidden="true"><i style="width:${Math.round(v.net.v * 100)}%"></i></span><em>${Math.round(v.net.v * 100)}</em>${I.chev}</summary><p>${esc(v.net.text)}</p></details>` : ''}</div>
+      <p class="keep"><b>${$t('Запомни')}</b>${esc(v.tip)}</p>
+      <div class="below"><button class="link" data-learn="${learn(L[v.low].r)}">${$t('Открыть теорию')}</button><button class="link" data-setup>${$t('Сменить упражнение')}</button></div>`);
+    put('acts', `<div class="two"><button class="line" data-again>${$t('Повторить')} <kbd>R</kbd></button><button class="main" data-go>${last ? $t('Итог подхода') : $t('Дальше')} <kbd>${$t('Пробел')}</kbd></button></div>`);
+    say(`${$t('{n} из {m}', { n: v.total, m: 100 })}. ${v.head}. ${v.end}`);
+  }
+  const learn = (r = S.r) => ({ centre: r.serve ? 'return' : 'centre', mine: 'centre', lobPa: 'switch', cross: 'switch', sideOnly: 'side', first: 'attack', fast: 'contra' }[r.variant] || Home.TOPIC[r.long ? r.serve ? 'serve' : (Long.BALLS.find(b => b.id === r.variant) || { kind: 'long' }).kind : cfg.drill]);
   function summary() {
     const by = {}; for (const x of set.list) for (const [n, v] of x.rows) (by[n] = by[n] || []).push(v); const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
     const names = Object.keys(by).sort((a, b) => avg(by[a]) - avg(by[b])), low = names[0], lv = Math.round(avg(by[low]) * 100), d = set.prev === undefined ? null : set.avg - set.prev, best = Math.max(...set.list.map(x => x.v)), had = set.had || played(), lvl = Levels.find(had);
-    const to = Levels.next(lvl), up = set.avg >= 80 && to, FIX = { 'Позиция': $t('Перед следующим подходом посмотри схему: где выходит мяч и где ждёт игрок.'), 'Момент': Coach.timing(set.list.flatMap(x => x.rows.filter(r => r[0] === 'Момент').map(r => ({ v: r[1], best: x.best, phase: x.phase })))), 'Удар и цель': $t('Когда неудобно, играй свечу или глубокий мяч. Сильный удар оставь для лёгких мячей.'), 'Чей мяч': $t('Смотри, у кого мяч спереди и под форхендом. Он и бьёт.'), 'Страховка': $t('Двигайся вместе с партнёром: на одной глубине и без дыры в центре.') };
+    const to = Levels.next(lvl), up = set.avg >= 80 && to, FIX = { 'Позиция': $t('Перед следующим подходом посмотри схему: где выходит мяч и где ждёт игрок.'), 'Момент': Coach.timing(set.list.flatMap(x => x.when)), 'Удар и цель': $t('Когда неудобно, играй свечу или глубокий мяч. Сильный удар оставь для лёгких мячей.'), 'Чей мяч': $t('Смотри, у кого мяч спереди и под форхендом. Он и бьёт.'), 'Страховка': $t('Двигайся вместе с партнёром: на одной глубине и без дыры в центре.'), 'Сетка': $t('Из защиты выходи к сетке за глубокой свечой или чикитой. У сетки играй глубоко и не отдавай её без причины.') };
     put('info', `<div class="score"><b>${set.avg}</b><h1 style="font-size:33px">${set.avg >= 88 ? $t('Отличный подход') : set.avg >= 72 ? $t('Крепкий подход') : set.avg >= 50 ? $t('Подход есть, растём дальше') : $t('Трудный подход, это нормально')}</h1></div>
       <p class="muted">${$t(Drills.DRILLS[cfg.drill].name)}, ${lvl === 'own' ? pairName(had).toLowerCase() : $t('уровень «{x}»', { x: $t(LEVELS[lvl].name).toLowerCase() })}. ${d === null ? $t('Это твой первый результат, от него и считаем.') : d > 0 ? $t('На {n} больше, чем в прошлый раз.', { n: d }) : d < 0 ? $t('Прошлый раз было {n}.', { n: set.prev }) : $t('Ровно как в прошлый раз.')}</p>
-      <div class="bars" role="img" aria-label="${$t('Баллы по розыгрышам: {x}', { x: set.list.map(x => x.v).join(', ') })}">${set.list.map((x, i) => `<i class="${tone(x.v / 100)}" style="--h:${Math.max(2, x.v * 0.84)}%;--n:${i}"><span>${x.v}</span></i>`).join('')}</div>
+      <div class="bars" style="--k:${set.list.length}" role="img" aria-label="${$t('Баллы по розыгрышам: {x}', { x: set.list.map(x => x.v).join(', ') })}">${set.list.map((x, i) => `<i class="${tone(x.v / 100)}" style="--h:${Math.max(2, x.v * 0.84)}%;--n:${i}"><span>${x.v}</span></i>`).join('')}</div>
       <p class="muted">${$t('Лучший розыгрыш: {n}', { n: best })}</p>
       <p class="keep"><b>${lv > 80 ? $t('Слабых мест не видно') : $t('{x}: {n} из 100', { x: $t(low), n: lv })}</b>${lv > 80 ? $t('Все решения выше 80. Пора усложнять.') : FIX[low] || ''}</p>
       <div class="below"><button class="link" data-learn="${Home.TOPIC[cfg.drill]}">${$t('Открыть теорию')}</button><button class="link" data-view="home">${$t('К карте навыков')}</button></div>`);
@@ -511,18 +588,20 @@
   }
 
   /* The replay timeline with contact marks. */
-  const A0 = -0.35, frac = t => cl((t - A0) / (S.end - A0)), at = t => `calc(10px + ${frac(t).toFixed(4)} * (100% - 20px))`;
+  const A0 = -0.35, frac = t => cl((t - A0) / (finale() - A0)), at = t => `calc(10px + ${frac(t).toFixed(4)} * (100% - 20px))`;
   function timeline() {
     if (S.st !== 'review') return put('time', '');
     const c = S.contact ? S.contact.t : null, L = [[0, $t('соперник')]], w = $('stage').clientWidth - (small() ? 0 : 440) - 140;
     for (const e of S.long.events) if (e.t < (c === null ? S.miss + 0.01 : c)) L.push([e.t, e.type === 'floor' ? $t('пол') : e.surf === 'glass' ? $t('стекло') : e.type === 'side' || e.type === 'back' ? $t('решётка') : '']);
     if (c !== null) { L.push([c, S.by === 'pa' ? $t('партнёр') : $t('твой удар'), 1]); const h = S.our.result.hit; if (h) L.push([c + h.t, $t('ответ')]); }
+    // A long rally has too many contacts for the line: only the hits of our pair have a mark, with the numbers of the review.
+    if (S.r.long) { L.length = 0; for (const q of S.run.legs) if (q.contact) L.push([q.base + q.contact.t, q.by === 'pa' ? `${q.i + 1} ${$t('партнёр')}` : `${q.i + 1}`, 1]); }
     // Labels must not overlap: your hit is the most important, then the others in order.
     const got = [], ok = l => { const x = frac(l[0]) * w, r = l[1].length * 4 + 8; if (got.some(g => Math.abs(g[0] - x) < g[1] + r)) return false; got.push([x, r]); return true; };
     const seen = L.filter(l => l[1]).sort((a, b) => (b[2] || 0) - (a[2] || 0) || a[0] - b[0]).map(l => ({ l, ok: ok(l) })).sort((a, b) => a.l[0] - b.l[0]);
-    put('time', `<button id="play" aria-label="${$t('Пауза')}">${I.pause}</button><div class="track"><input type="range" id="scrub" min="${A0}" max="${S.end.toFixed(2)}" step="0.01" value="${S.t}" aria-label="${$t('Перемотка розыгрыша')}">${seen.map(x => `<span${x.l[2] ? ' class="you"' : ''} style="--x:${at(x.l[0])}">${x.ok ? x.l[1] : '\u00a0'}</span>`).join('')}</div>`); scrub();
+    put('time', `<button id="play" aria-label="${$t('Пауза')}">${I.pause}</button><div class="track"><input type="range" id="scrub" min="${A0}" max="${finale().toFixed(2)}" step="0.01" value="${S.base + S.t}" aria-label="${$t('Перемотка розыгрыша')}">${seen.map(x => `<span${x.l[2] ? ' class="you"' : ''} style="--x:${at(x.l[0])}">${x.ok ? x.l[1] : '\u00a0'}</span>`).join('')}</div>`); scrub();
   }
-  function scrub() { const s = $('scrub'); if (!s) return; s.value = S.t; s.style.setProperty('--p', frac(S.t) * 100 + '%'); }
+  function scrub() { const s = $('scrub'); if (!s) return; s.value = S.base + S.t; s.style.setProperty('--p', frac(S.base + S.t) * 100 + '%'); }
   function syncPlay() { const b = $('play'); if (b) { b.innerHTML = S.playing ? I.pause : I.play; b.setAttribute('aria-label', S.playing ? $t('Пауза') : $t('Смотреть повтор')); } }
 
   function panel() {
@@ -540,15 +619,15 @@
     else if (d.level) { setLevel(d.level); }
     else if (d.learn) { setView('theory'); theory.open(d.learn); } else if ('fix' in d) { setView('theory'); theory.due(); }
     else if (b.closest('#theory') || !S) return;
-    else if (d.spot) chooseSpot(+d.spot); else if ('go' in d) main(); else if (d.phase) choosePhase(d.phase); else if ('back' in d) { if (S.st === 'freezeB') S.aiming = false; else S.spot = null; panel(); }
+    else if (d.seek) { seek(S.run.legs[+d.seek].base); S.playing = true; timeline(); syncPlay(); } else if (d.spot) chooseSpot(+d.spot); else if ('go' in d) main(); else if (d.phase) choosePhase(d.phase); else if ('back' in d) { if (S.st === 'freezeB') S.aiming = false; else S.spot = null; panel(); }
     else if ('hit' in d) { S.mode === 'pause' ? main() : swing(); } else if (d.shot) { setShot(d.shot); if (S.st === 'freezeB') toAim(); } else if (d.part) setPart(d.part); else if ('again' in d) again(); else if ('setup' in d) setup(); else if (d.up) { setLevel(d.up); newRally(); start(); }
     else if (d.d) { cfg.drill = d.d; save(); newRally(); }
-    else if (b.id === 'play') { if (!S.playing && S.t >= S.end - 0.01) S.t = A0; S.playing = !S.playing; syncPlay(); }
+    else if (b.id === 'play') { if (!S.playing && !S.after && S.t >= S.end - 0.01) seek(A0); S.playing = !S.playing; syncPlay(); }
     if (mouse) I.blur(b);                       // after the mouse, Space controls the rally again
   });
   document.addEventListener('pointerup', e => { if (e.target.id === 'scrub') setTimeout(() => e.target.blur()); });
-  document.addEventListener('input', e => { if (e.target.id === 'scrub') { S.playing = false; S.t = +e.target.value; syncPlay(); scrub(); } });
-  document.addEventListener('change', e => { if (e.target.id === 'variant') { cfg.variant[cfg.drill] = e.target.value; save(); newRally(); } else if (e.target.id === 'lvl') setLevel(e.target.value); else if (e.target.id === 'spin') { cfg.spin = e.target.value; save(); newRally(); } });
+  document.addEventListener('input', e => { if (e.target.id === 'scrub') { S.playing = false; seek(+e.target.value); syncPlay(); scrub(); } });
+  document.addEventListener('change', e => { if (e.target.id === 'variant') { cfg.variant[cfg.drill] = e.target.value; save(); newRally(); } else if (e.target.id === 'lvl') setLevel(e.target.value); else if (e.target.id === 'foe') { cfg.foe = e.target.value; save(); set = { d: null, list: [] }; newRally(); } else if (e.target.id === 'spin') { cfg.spin = e.target.value; save(); newRally(); } });
   let byKey = false; const closeSettings = () => $('settings').close();
   $('scrim').addEventListener('click', closeSettings);
   addEventListener('keydown', e => { if (e.code === 'Escape' && $('settings').open) { e.preventDefault(); e.stopImmediatePropagation(); closeSettings(); } }, true);
@@ -600,7 +679,7 @@
   const titles = () => { document.title = { home: $t('Карта навыков'), theory: $t('Теория'), play: $t('Корт') }[tab] + ', ' + 'Second Glass'; };
   /* The language changes in place: the rally, the quiz and the set continue. */
   function setLang(l) {
-    cfg.lang = l; save(); I18n.use(l); words(); if (S && S.told && S.rev) S.rev = S.told(); wake(); panel(); if (tab === 'home') home(); theory.words(); ears.words(); tour.words();
+    cfg.lang = l; save(); I18n.use(l); words(); if (S) { for (const q of S.run.legs) if (q.told && q.rev) q.rev = q.told(); if (S.run.rev) S.run.rev = S.run.told(); } wake(); panel(); if (tab === 'home') home(); theory.words(); ears.words(); tour.words();
   }
   const pairName = p => `${$t(AIDS[p.aid].name)}, ${$t(MODES[p.mode].name).toLowerCase()}`, pairText = p => `${$t(AIDS[p.aid].text)} ${$t(MODES[p.mode].text)}`, levelName = () => $t(LEVELS[cfg.level].name);
   const levelOpts = () => Levels.ORDER.map(k => `<option value="${k}"${cfg.level === k ? ' selected' : ''}>${$t(LEVELS[k].name)}: ${pairName(Levels.of(k, cfg.own)).toLowerCase()}</option>`).join('');
@@ -640,7 +719,7 @@
   langs.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setLang(b.lang); langs.hidePopover(); if (e.detail) I.blur($('lang')); });
   langs.addEventListener('toggle', e => { const on = e.newState === 'open'; $('lang').setAttribute('aria-expanded', on); if (on) langs.querySelector('[aria-checked=true]').focus(); });
   langs.addEventListener('keydown', e => { const a = [...langs.children], i = a.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d) { e.preventDefault(); a[(i + d + a.length) % a.length].focus(); } e.stopPropagation(); });
-  const home = () => Home.render($('home'), cfg, theory.state.mem);
+  const home = () => Home.render($('home'), cfg, theory.state.mem, !!tour.step);
   function setView(v) {
     tab = cfg.view = v; save(); around(); $('eye').hidden = $('level').hidden = $('place').hidden = v !== 'play'; $('home').hidden = v !== 'home'; $('theory').hidden = v !== 'theory'; $('ears').hidden = v !== 'ears'; $('app').hidden = v !== 'play';
     document.querySelectorAll('#views [data-view]').forEach(b => b.dataset.view === (v === 'ears' ? 'home' : v) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -649,7 +728,7 @@
     if (v !== 'play') $(v).scrollTop = 0; titles();
   }
   const theory = Theory({ cfg, play: (drill, variant) => { cfg.drill = drill; cfg.variant[drill] = variant; save(); newRally(); setView('play'); } });
-  const tour = Tour({ view: () => tab, S: () => S, label: () => !chip.hidden, go: setView, lang: setLang, say, done: () => { cfg.tour = 1; save(); } });
+  const tour = Tour({ view: () => tab, S: () => S, label: () => !chip.hidden, go: setView, lang: setLang, say, done: () => { cfg.tour = 1; save(); if (tab === 'home') home(); } });
   const ears = Ears({ cfg, save, sound: () => { cfg.sound = true; Sound.set(true); save(); Sound.boot(); } });
   function fail(h, p, again) { const l = $('load'); l.className = 'fail'; l.hidden = false; l.innerHTML = `<p>${h}</p><p>${p}</p>${again ? `<button class="main" onclick="location.reload()">${$t('Обновить страницу')}</button>` : ''}`; if (!l.isConnected) $('stage').append(l); }
 

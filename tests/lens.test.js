@@ -25,9 +25,9 @@ test('no screen stretches a small shape by more than 35%, also in the corners', 
   assert.ok(stretch(1.1, 2.2, L.PANINI) > 2.3, 'the old view of a phone in portrait');
 });
 test('the camera goes back only while you select a place', () => {
-  const o = { mode: 'pause', st: 'freezeA', chosen: false, swung: false, left: 1 }, w = q => L.wants({ ...o, ...q });
+  const o = { mode: 'pause', st: 'freezeA', chosen: false, swung: false, left: 1, k: 1 }, w = q => L.wants({ ...o, ...q });
   assert.ok(w({})); assert.ok(w({ chosen: true }), 'the moment of the hit is a part of this pause'); for (const st of ['ready', 'pre', 'fly', 'freezeB', 'out']) assert.ok(!w({ st }), st);
-  const slow = q => w({ mode: 'slow', st: 'fly', ...q }); assert.ok(slow({})); assert.ok(slow({ st: 'pre' }) && slow({ st: 'ready' })); assert.ok(!slow({ chosen: true })); assert.ok(!slow({ swung: true })); assert.ok(!slow({ left: 0 })); assert.ok(!slow({ st: 'out' }));
+  const slow = q => w({ mode: 'slow', st: 'fly', ...q }); assert.ok(slow({})); assert.ok(slow({ st: 'pre' }) && slow({ st: 'ready' })); assert.ok(!slow({ chosen: true })); assert.ok(!slow({ swung: true })); assert.ok(!slow({ left: 0 })); assert.ok(slow({ left: 0.3 }) && !slow({ left: 0.3, k: 0 }), 'in a long rally, the camera does not leave the eyes for a moment'); assert.ok(!slow({ st: 'out' }));
   for (const st of ['ready', 'pre', 'fly', 'out']) assert.ok(!w({ mode: 'real', st }), 'real time has no step back');
 });
 test('the glide is smooth, ends before the contact and does not exist with reduced motion', () => {

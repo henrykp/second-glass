@@ -28,6 +28,8 @@
     fast: 'Ты вышел вперёд, и быстрый мяч прошёл мимо. Догони его и отбей в своё заднее стекло открытой ракеткой, снизу вверх: мяч перелетит через сетку. Точно прицелиться здесь нельзя, это спасение, а не атака.',
     sideBack: 'Боковое, затем заднее: мяч закручивает из угла к центру корта. Отойди от угла, пропусти мяч и бей, когда он уже летит от заднего стекла вперёд.',
     backSide: 'Заднее, затем боковое: мяч выходит из угла вперёд, к сетке, и смещается к центру. Не гонись за ним в угол, займи место там, куда он выйдет.',
+    paGlass: 'Мяч уходит в стекло на стороне партнёра, поэтому бьёт партнёр. Встань на ту же глубину и закрой центр: следующий мяч может прийти туда.',
+    any: 'Соперник сыграл без затей. Займи место заранее, пусти мяч перед собой и играй глубоко.',
     sideOnly: 'Мяч короткий, до заднего стекла он не долетит. Признак такого мяча: отскок ближе к линии подачи. Второго стекла не жди.',
   };
   const tip = r => { const t = TIPS[r.pair && r.variant === 'centre' ? 'centre2' : r.variant]; return typeof t === 'function' ? t(r) : $t(t); };
@@ -72,6 +74,7 @@
     smash: 'Мяч завис над сеткой, соперник пробил смэш.', bandeja: 'Соперник сыграл бандеху и удержал сетку.', deepOver: 'Соперник отошёл от сетки и ударил издалека.',
     highVolley: 'Соперник сыграл с лёта выше сетки, это удобный мяч для атаки.', volley: 'Соперник сыграл с лёта на уровне сетки.', lowVolley: 'Мяч ушёл в ноги, сопернику пришлось поднимать его снизу.',
     pushed: 'Соперников отбросило назад, сетка свободна.', easy: 'Мяч отскочил высоко, соперник атакует.', floorBall: 'Соперник отбил после отскока.', feet: 'Мяч упал сопернику в ноги, ему пришлось поднимать его снизу.',
+    fault: 'Соперник ошибся под давлением: мяч остался в сетке.',
     comfort: 'Соперник отбил без труда, розыгрыш продолжается.', defend: 'Соперник отбивается, преимущество у вас.', trouble: 'Соперник еле достал мяч.', counter: 'Мяч завис коротко, соперник вышел вперёд и атакует.',
   };
   const ten = v => Math.round(v * 10);
@@ -134,7 +137,7 @@
       // Options with a similar value are equal.
       const equal = opt.ids.filter(k => opt[k].value > best.value - 0.07).map(k => aimText(k, opt[k].target, r));
       const luck = sv > 0.87 && a.our.result.value < 0.32 ? $t('Решение верное, подвело исполнение.') : '';
-      st = `${$t(RES[a.our.result.code === 'winner' && D.comesBack(a.our.tr) ? 'home' : a.our.result.code === 'floorBall' && a.our.result.hit.y < 0.75 ? 'feet' : a.our.result.code])} ${luck} ${chance} ` + (sv > 0.87 ? (equal.length > 1 ? $t('Здесь годились: {x}.', { x: equal.join(', ') }) : '') : $t('Надёжнее: {x}.', { x: equal.join(` ${$t('или')} `) }));
+      st = `${$t(RES[a.fault ? 'fault' : a.our.result.code === 'winner' && D.comesBack(a.our.tr) ? 'home' : a.our.result.code === 'floorBall' && a.our.result.hit.y < 0.75 ? 'feet' : a.our.result.code])} ${luck} ${chance} ` + (sv > 0.87 ? (equal.length > 1 ? $t('Здесь годились: {x}.', { x: equal.join(', ') }) : '') : $t('Надёжнее: {x}.', { x: equal.join(` ${$t('или')} `) }));
       rows.push({ name: 'Удар и цель', v: sv, text: st.replace(/ +/g, ' ').trim() });
     }
     let total = a.contact && !a.illegal ? Math.round(100 * (0.4 * pos + 0.25 * tv + 0.35 * sv)) : Math.round(40 * pos * (a.illegal ? 0.5 : 1));
@@ -143,6 +146,20 @@
     if (r.pair) { const w = whoRow(r, a.contact || a.whiff || a.phase ? 'me' : 'none'); rows.unshift(w); total = Math.round(total * 0.75 + 25 * w.v * (a.contact ? 1 : 0.4)); }
     head = head || grade(total);
     return { total, head, rows, tip: tip(r), best, ideal: r.pair && r.who === 'pa' && r.paBest ? D.cover(r, r.paBest.stand, r.sx) : b ? b.stand : a.stand };
+  }
+  /* The review of a long rally from its exchanges: { rev, r, by, shot, target, contact, our, net, fault }. rev has the review of each hit.
+     The score is about the decisions: the mean of the hits, and a small part for the net. Who won the point does not change it. */
+  const NET_SHARE = 0.1;
+  function long(legs) {
+    const n = legs.length, last = legs[n - 1], mean = legs.reduce((s, l) => s + l.rev.total, 0) / n, res = last.our && !last.illegal ? last.our.result : null;
+    const hits = legs.map(l => ({ v: l.rev.total / 100, name: l.contact ? l.by === 'pa' ? $t('Партнёр: {x}', { x: aimText(l.shot, l.target, l.r) }) : cap(aimText(l.shot, l.target, l.r)) : $t('Мяч не взят'), ball: $t(l.r.name), rows: l.rev.rows }));
+    let low = 0; hits.forEach((h, i) => { if (h.v < hits[low].v) low = i; });
+    const won = res && res.value > 0 && (!res.hit || last.fault), end = $t(!res || res.value === 0 ? 'Очко соперников.' : won ? 'Очко ваше!' : 'Пять ударов сделано, розыгрыш остановлен.') + (res && (won || res.value === 0) ? ' ' + $t(RES[last.fault ? 'fault' : res.code]) : '');
+    // The hit that changed the rally, if it was not the last one: an easy ball for the opponents before a lost point, or a very good hit before a won one.
+    const value = i => legs[i] && legs[i].our ? legs[i].our.result.value : 0.5, lost = !res || res.value === 0, turn = n > 1 && (lost && value(n - 2) <= 0.3 || won && value(n - 2) >= 0.75) ? n - 1 : 0, k = legs.filter(l => l.net).length, struck = legs.filter(l => l.contact).length;
+    const net = n < 2 ? null : { name: 'Сетка', v: k / struck, text: `${$t('Сетка была вашей после {n} из {m} ударов.', { n: k, m: struck })} ${$t(k >= struck * 0.8 ? 'Так и выигрывают очки в падле.' : 'Глубокая свеча или чикита открывает путь вперёд, а глубокий воллей помогает там остаться.')}` };
+    const total = Math.round(net ? mean * (1 - NET_SHARE) + 100 * NET_SHARE * net.v : mean), by = {}; for (const l of legs) for (const r of l.rev.rows) (by[r.name] = by[r.name] || []).push(r.v); if (net) by[net.name] = [net.v];
+    return { total, head: grade(total), end, turn: turn ? $t(won ? 'Удар {n} дал вам преимущество.' : 'После удара {n} преимущество ушло к соперникам.', { n: turn }) : '', hits, low, net, tip: legs[low].rev.tip, rows: Object.keys(by).map(name => ({ name, v: by[name].reduce((a, b) => a + b, 0) / by[name].length })) };
   }
   /* The advice about the timing for a full set. list: [{ v: score of the moment, best: the best phase of the ball, phase: when the user hit, null without a hit }].
      The most frequent best phase among the balls with a weak moment selects the text. */
@@ -156,6 +173,6 @@
     for (const x of weak) (by[x.best] = by[x.best] || []).push(x); const k = Object.keys(by).sort((a, b) => by[b].length - by[a].length)[0];
     return $t(by[k].filter(x => x.phase === k).length * 2 > by[k].length ? TIMING.same : TIMING[k]);
   }
-  const api = { timing, spinName, spinNote, spinShift, steps, review, tip, PH, shift, aimText };
+  const api = { long, timing, spinName, spinNote, spinShift, steps, review, tip, PH, shift, aimText };
   root.Coach = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

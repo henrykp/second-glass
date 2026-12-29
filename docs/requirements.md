@@ -63,6 +63,7 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 51 | More shots: topspin smash, bajada, chiquita and contrapared. A separate drill for the back glass | stages 1 to 6 of 6 are complete, no feedback yet. Refer to [the issue](https://github.com/henrykp/second-glass/issues/27) |
 | 52 | A ball with a more realistic size, without a change of the drills | complete, no feedback yet. Refer to [the issue](https://github.com/henrykp/second-glass/issues/60) |
 | 53 | A small tail behind the ball in the modes without a flight line | complete, no feedback yet |
+| 54 | A drill with longer play: 4–5 hits from each side | complete, no feedback yet. Refer to [the issue](https://github.com/henrykp/second-glass/issues/55) |
 | 55 | A natural first-person view, especially on phones, that still shows enough of the court | complete, no feedback yet. Refer to [the issue](https://github.com/henrykp/second-glass/issues/62) |
 
 ## How to work with the owner
