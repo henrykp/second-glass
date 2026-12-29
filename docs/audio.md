@@ -155,6 +155,8 @@ The value is the mean difference in seven frequency bands for the two ears. The 
 ### Calibration that stops
 In Chromium, the calculation of HRTF sometimes stops if it starts before the HRTF data is ready. This occurred in approximately 1 of 100 page loads. The game had sound, but each contact was 7 ms late. Now the app loads the data first and repeats the calibration if it stops. After the correction, 384 pages and 125 loads with live sound had no problem.
 
+The browser test had the same problem, because it calculates its own sounds. In a small test page, 5 of 1625 calculations without a wait did not end. With a wait of 120 ms, all 576 ended. Thus the test also waits, and it repeats a calculation that does not end in 10 seconds.
+
 ## Phase 4
 Each glass wall is a mirror for the sound. The app calculates the mirror position of the contact, and the sound comes from there. Thus the direction, the delay and the volume agree with the court.
 
