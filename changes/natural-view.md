@@ -1,0 +1,3 @@
+- The first-person view looks more natural, especially on a phone: the court and the opponents are larger, and the edges of the picture do not stretch.
+- With pauses and in slow motion, the camera goes back while you select a place, so that you see more of the court. It returns to your eyes before the hit.
+- On a phone in landscape, the ball stays in the picture for almost all of its flight.

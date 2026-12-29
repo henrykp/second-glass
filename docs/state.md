@@ -64,6 +64,7 @@ Date of last change: 29 December 2026.
 | `js/land/` | Pictures and models of the surroundings. `tools/land.mjs` makes these files, and the app loads them for each location |
 | `js/ball.js` | The felt ball in physical light |
 | `js/marks.js` | The flight line, the rings and the number plates on the court |
+| `js/lens.js` | The projection of the panorama, the width of the first-person view and the step back of the camera |
 | `js/head.js` | Movement of the head, the racket and the free hand in the first-person view |
 | `js/gfx-real.js` | Physical light, sky, tone curve and soft shadows. It replaces the materials while the effect is on |
 | `js/gfx-ao.js` | Corner shadows |
@@ -124,7 +125,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 274 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | 280 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, lens, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name. `JOBS=2` divides the steps between two browsers. Without it, a computer with many processors uses a maximum of four. `PART=2/4` does the second of four parts |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |
@@ -185,6 +186,7 @@ These methods make the app fast:
 
 ## Known limits
 - At the net in the "Real time" tempo, there is almost no time to select a point.
+- On a phone, the panel hides many or all places to stand, also when the camera goes back. Refer to [#16](https://github.com/henrykp/second-glass/issues/16).
 - On very low or distant balls, the racket of the opponent can miss the ball by 15–22 cm. This occurred in 6 of 278 replies.
 - The run speed, the smash power, the replies and the glass bounce are estimates.
 - The app loads its fonts from the network. Without a network, it uses system fonts.

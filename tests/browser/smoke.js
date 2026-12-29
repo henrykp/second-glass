@@ -143,6 +143,31 @@ const err = [], steps = [];
     for (const o of r.out) { assert.equal(o.first, 'Lob, Low ball, Drive', JSON.stringify(o)); assert.equal(o.shot, o.plan); if (o.step) { assert.equal(o.last, 'Lob, Chiquita, Drive', JSON.stringify(o)); assert.equal(o.shot, 'chiquita'); } if (o.go) assert.ok(o.go < 4 && o.pa < 4 && o.from > 5, JSON.stringify(o)); }
     const n = r.out.filter(o => o.go).length; assert.ok(n >= 3, JSON.stringify(r.out)); assert.match(r.pause, /Chiquita/); assert.deepEqual(r.row, ['chiquita', true]); return `${r.out.filter(o => o.step).length} of ${r.out.length} balls, the pair goes forward in ${n}`;
   });
+  await step('steps back while you select a place, and hits from the eyes', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, old = { eye: A.cfg.eye, mode: A.cfg.mode, drill: A.cfg.drill }, out = {}; A.stop(); A.setView('play'); A.stop(); A.setEye('pano'); W.render = () => {}; A.cfg.drill = 'double';
+      // the distance between the camera and the player on the floor
+      const far = () => { const m = A.here('me', A.S.t), c = W.cam.position; return +Math.hypot(c.x - m.x, c.z - m.z).toFixed(2); };
+      for (const mode of ['pause', 'slow', 'real']) {
+        A.cfg.mode = mode; const o = out[mode] = { choose: 0, hit: null, ear: 0, pick: 0, lost: 0, n: 0 };
+        for (const seed of [917, 531, 562]) {
+          A.newRally(seed); A.start(); let said = 0;
+          for (let i = 0; i < 4000 && A.S.st !== 'review'; i++) {
+            const S = A.S; if (S.st === 'freezeA') { for (let j = 0; j < 60; j++) A.draw(1 / 60); o.choose = Math.max(o.choose, far()); }
+            else if (mode !== 'pause' && S.st === 'fly' && S.spot === null) o.choose = Math.max(o.choose, far());
+            if (S.st === 'freezeA' || S.st === 'fly' && S.spot === null && mode !== 'pause') {
+              o.ear = Math.max(o.ear, Math.abs(A.listener(S.t).y - 1.64)); const q = W.project({ x: 1, y: 0, z: -4 }), g = q && W.pick(q.x, q.y); o.pick = Math.max(o.pick, g ? Math.hypot(g.x - 1, g.z + 4) : 9);
+              if (S.st === 'freezeA' || ++said > 40) { A.chooseSpot(S.spots.findIndex(s => s.good)); if (S.st === 'freezeA') A.choosePhase(S.r.best.phase); }
+            } else if (S.st === 'freezeB') { for (let j = 0; j < 40; j++) A.draw(1 / 60); A.confirmShot(); } else if (mode !== 'pause' && !S.committed && S.readyC && S.readyC.c && S.t >= S.readyC.c.t - 0.03) A.swing();
+            A.step(1 / 60); A.draw(1 / 60); if (A.S.st === 'fly') { const b = W.project(W.ball.position); o.n++; if (!b || Math.abs(b.x) > 1 || Math.abs(b.y) > 1) o.lost++; } if (S.st === 'out' && o.hit === null || S.st === 'fly' && S.committed) o.hit = Math.max(o.hit, far());
+          }
+        }
+      }
+      Object.assign(A.cfg, old); A.setEye(old.eye); W.render = render; return out;
+    });
+    for (const [mode, o] of Object.entries(r)) { const t = mode + JSON.stringify(o); assert.ok(mode === 'real' ? o.choose < 0.1 : o.choose > 1.6 && o.choose < 1.9, t); assert.ok(o.hit !== null && o.hit < 0.1, t); assert.ok(o.ear < 0.35 && o.pick < 0.01, t); assert.ok(o.lost < o.n * 0.05, t); }
+    return Object.entries(r).map(([k, o]) => `${k} ${o.choose} m`).join(', ');
+  });
   await step('swings the bajada from high to low in first person', async () => {
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, set = A.fp.set, eye = A.cfg.eye, out = []; let y = 0; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'back'; A.cfg.mode = 'pause'; A.cfg.eye = 'eyes'; A.fp.set = function (q, ...a) { y = q.hand.y; return set.call(this, q, ...a); };

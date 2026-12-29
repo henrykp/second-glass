@@ -133,7 +133,7 @@
     // A point on the plane → the screen. 0 is behind the camera.
     toScreen(p, u, v, cam) {
       const q = this.v, e = cam.projectionMatrix.elements, o = this.ndc; p.axis === 0 ? q.set(p.at, v, u) : q.set(u, v, p.at); q.applyMatrix4(cam.matrixWorldInverse);
-      if (e[12] > 0.5) { const d = Math.hypot(q.x, q.z), k = (d - q.z) / 2; o[0] = q.x * e[0] / k; o[1] = q.y * e[5] / k; return q.z > d * 0.3 ? 0 : 1; }
+      if (e[12] > 0.5) { const k = root.Lens.depth(q.x, q.y, q.z, [e[1], e[4]]), d = 2 * k + q.z; o[0] = q.x * e[0] / k; o[1] = q.y * e[5] / k; return q.z > d * 0.3 ? 0 : 1; }
       const k = -q.z; if (k < 0.05) return 0; o[0] = (q.x * e[0] + q.z * e[8]) / k; o[1] = (q.y * e[5] + q.z * e[9]) / k; return 1;
     }
     // The score of a plane: the sum of the visible solid angles of its cells multiplied by the share of reflected light. It also gives the rectangle on the screen.

@@ -23,10 +23,10 @@
 
   const HEAD = `
     uniform highp sampler2D depth; uniform mat4 P, W; uniform vec3 eye; uniform ivec2 full;
-    // A screen point → the view direction in the world and the distance to the surface. Panorama and usual camera, refer to scene.js.
+    // A screen point → the view direction in the world and the distance to the surface. Panorama and usual camera, refer to lens.js.
     float look(ivec2 c, out vec3 d) {
       vec2 n = (vec2(c) + .5) / vec2(full) * 2. - 1.; float z = texelFetch(depth, c, 0).r * 2. - 1., w; vec3 v;
-      if (P[0][3] > .5) { float x = n.x / P[0][0]; v = vec3(x, n.y / P[1][1], x * x * .25 - 1.); w = P[3][2] / (z - P[2][2]); }
+      if (P[0][3] > .5) { float x = n.x / P[0][0], y = n.y / P[1][1]; v = vec3(x, y, (P[0][1] * x * x + P[1][0] * y * y) * .25 - 1.); w = P[3][2] / (z - P[2][2]); }
       else { v = vec3((n.x + P[2][0]) / P[0][0], (n.y + P[2][1]) / P[1][1], -1.); w = P[3][2] / (z + P[2][2]); }
       float l = length(v); d = mat3(W) * v / l; return w * l;
     }`;

@@ -12,12 +12,11 @@
   }
   let sd = 7; const rnd = (a, b) => { sd = (sd * 16807) % 2147483647; return a + (b - a) * (sd / 2147483647); };
 
-  /* Panorama: the Panini projection. A usual camera stretches the edges after 100°; this one holds up to 160° without distortion of the verticals.
-     On the screen x = 2·tan(θ/2), y = tan φ · 2 / (1 + cos θ), where θ is the angle to the side and φ is the angle up.
-     It is computed in the vertices in one pass: for a point in camera axes it is a division by w = (√(x² + z²) − z) / 2.
+  /* Panorama: a usual camera stretches the edges after 100°, and this one does not. The formula and its two numbers are in lens.js.
+     It is computed in the vertices in one pass: for a point in camera axes it is a division by w.
      Straight lines bend, so large planes are split into small cells.
-     The panorama flag is in an empty cell of the projection matrix, and the materials need no separate settings. */
-  const PROJECT = `if (projectionMatrix[0][3] > .5) { float pd = length(mvPosition.xz), pw = (pd - mvPosition.z) * .5;
+     The panorama flag and the two numbers are in empty cells of the projection matrix, and the materials need no separate settings. */
+  const PROJECT = `if (projectionMatrix[0][3] > .5) { float pd = sqrt(mvPosition.z * mvPosition.z + projectionMatrix[0][1] * mvPosition.x * mvPosition.x + projectionMatrix[1][0] * mvPosition.y * mvPosition.y), pw = (pd - mvPosition.z) * .5;
       gl_Position = vec4(mvPosition.x * projectionMatrix[0][0], mvPosition.y * projectionMatrix[1][1], pw * projectionMatrix[2][2] + projectionMatrix[3][2], pw);
       if (mvPosition.z > pd * .3) gl_Position.z = -2. * pw - 1.;
     } else gl_Position = projectionMatrix * mvPosition;`, PLAIN = 'gl_Position = projectionMatrix * mvPosition;';
@@ -27,13 +26,13 @@
   T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.replace('shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );', `vec2 sp = shadowCoord.xy * shadowMapSize - .5, sf = fract(sp), sb = (floor(sp) + .5) / shadowMapSize, sq = 1. / shadowMapSize;
     shadow = mix(mix(texture2DCompare(shadowMap, sb, shadowCoord.z), texture2DCompare(shadowMap, sb + vec2(sq.x, 0.), shadowCoord.z), sf.x), mix(texture2DCompare(shadowMap, sb + vec2(0., sq.y), shadowCoord.z), texture2DCompare(shadowMap, sb + sq, shadowCoord.z), sf.x), sf.y);`);
   class Panorama {
-    constructor() { this.m = { x: 1, y: 1 }; this.p = new T.Matrix4(); }
-    // tall: the wanted frame height (tangent of the half angle); lo and hi: the limits of the width.
-    set(aspect, tall, lo, hi) { const x = Math.max(lo, Math.min(hi, tall * aspect)); this.m = { x, y: x / aspect }; }
-    lens(c) { const n = c.near, f = c.far; c.projectionMatrix.set(1 / this.m.x, 0, 0, 0, 0, 1 / this.m.y, 0, 0, 0, 0, (f + n) / (f - n), -2 * f * n / (f - n), 1, 0, -1, 0); }
+    constructor() { this.m = { x: 1, y: 1 }; this.bend = Lens.PANINI; }
+    // x: half of the frame width on the screen of the projection; bend: which projection.
+    set(aspect, x, bend) { this.m = { x, y: x / aspect }; this.bend = bend; }
+    lens(c) { const n = c.near, f = c.far, [a, b] = this.bend; c.projectionMatrix.set(1 / this.m.x, b, 0, 0, a, 1 / this.m.y, 0, 0, 0, 0, (f + n) / (f - n), -2 * f * n / (f - n), 1, 0, -1, 0); }
     // World point → screen (−1…1); null if it is behind the camera.
-    project(p, cam) { const q = V(p.x, p.y, p.z).applyMatrix4(cam.matrixWorldInverse), th = Math.atan2(q.x, -q.z), d = Math.hypot(q.x, q.z); return Math.abs(th) > 2.6 ? null : { x: 2 * Math.tan(th / 2) / this.m.x, y: q.y / d * 2 / (1 + Math.cos(th)) / this.m.y }; }
-    ray(nx, ny) { const th = 2 * Math.atan(nx * this.m.x / 2); return V(Math.sin(th), ny * this.m.y * (1 + Math.cos(th)) / 2, -Math.cos(th)).normalize(); }
+    project(p, cam) { const q = V(p.x, p.y, p.z).applyMatrix4(cam.matrixWorldInverse), w = Lens.depth(q.x, q.y, q.z, this.bend); return Math.abs(Math.atan2(q.x, -q.z)) > 2.6 ? null : { x: q.x / w / this.m.x, y: q.y / w / this.m.y }; }
+    ray(nx, ny) { return V(...Lens.ray(nx * this.m.x, ny * this.m.y, this.bend)).normalize(); }
   }
   const cells = l => Math.max(1, Math.ceil(l / 0.4)), box = (w, h, d) => new T.BoxGeometry(w, h, d, cells(w), cells(h), cells(d)), plane = (w, h) => new T.PlaneGeometry(w, h, cells(w), cells(h));
 

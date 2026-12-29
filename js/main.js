@@ -26,7 +26,7 @@
   let world = null, dirty = 0;             // dirty: until what time the frame must be redrawn even if the rally stands still
   let S = null, time = 0, raf = 0, tab = 'play';
   const head = new Head.Head(), calm = matchMedia('(prefers-reduced-motion: reduce)'), still = () => { head.k = calm.matches ? 0 : 1; }; still(); calm.addEventListener('change', still);
-  const cam = { yaw: Math.PI, pitch: 0, ox: 0, oy: 0, orbit: 0, lift: 0 };
+  const cam = { yaw: Math.PI, pitch: 0, ox: 0, oy: 0, orbit: 0, lift: 0, back: 0, rise: 0 };
   const fig = {}; let fp = null;
 
   function buildPeople() {
@@ -66,7 +66,7 @@
     S = { r, long, pre, mode: cfg.mode, st: 'ready', t: -pre.T - pre.lead, segs: [{ from: r.home, to: r.home, t0: -9, end: -9, at: () => ({ x: r.home.x, z: r.home.z, v: 0, dx: 0, dz: 0 }) }], stand: { ...r.home }, spots: got.spots, tracks: {}, spot: null, target: { x: -2.4 * r.sx, z: -8.3 }, slot: cfg.slot || 0, part: null, aiming: false, by: null, paSegs: [], phase: null, contact: null, our: null, sounded: -9, swings: [], hits: [] };
     fig.o1.hs = r.foes[0]; fig.o2.hs = r.foes[1];
     S.first = r.tr.events[0].t; S.top = 0; while (S.top < S.first && Physics.at(r.tr, S.top).vy > 0) S.top += 1 / 60; S.miss = r.tr.dur; prepare();
-    cam.yaw = Math.PI; cam.pitch = -0.27; $('stage').dataset.side = cfg.side; cam.ox = cam.oy = 0; head.reset();
+    cam.yaw = Math.PI; cam.pitch = -0.27; $('stage').dataset.side = cfg.side; cam.ox = cam.oy = 0; cam.back = +stepBack(); head.reset();
     panel();
   }
   const meAt = t => { let s = S.segs[0]; for (const q of S.segs) if (q.t0 <= t) s = q; const p = s.at(t); p.run = Math.hypot(p.x - s.from.x, p.z - s.from.z); return p; };
@@ -242,7 +242,7 @@
   const CLOSER = 0.4;
   function listener(t) {
     const c = world.cam; c.updateMatrixWorld(); if (over()) return SoundSpace.head(c.matrixWorld.elements, { x: c.position.x * CLOSER, y: c.position.y * CLOSER, z: c.position.z * CLOSER });
-    const m = meAt(t); return SoundSpace.head(c.matrixWorld.elements, cfg.eye === 'back' ? { x: m.x, y: EYE, z: m.z } : { x: m.x, y: c.position.y, z: m.z });
+    const m = meAt(t); return SoundSpace.head(c.matrixWorld.elements, cfg.eye === 'back' ? { x: m.x, y: EYE, z: m.z } : { x: m.x, y: c.position.y - cam.rise, z: m.z });
   }
   function ear(e) {
     const head = listener(e.t), mine = e.who === 'me' && !over(); if (e.at === 'mouth') { const q = e.who === 'me' ? meAt(e.t) : here(e.who, e.t); if (mine) return { head, dry: true, pos: { x: head.x + head.fx * 0.1 - head.ux * 0.12, y: head.y + head.fy * 0.1 - head.uy * 0.12, z: head.z + head.fz * 0.1 - head.uz * 0.12 } }; return { head, pos: { x: q.x, y: 1.55, z: q.z } }; }
@@ -290,6 +290,8 @@
   const over = () => S.st === 'review' || S.st === 'summary', small = () => innerWidth <= 860;
   // The review sheet covers a part of the frame: move the court to the middle of the free space.
   function offset(c) { const [w, h] = world.box || [1, 1], b = $('sheet').getBoundingClientRect(), x = small() ? 0 : b.width / 2, y = small() ? b.height / 2 : 46; c.fov = small() ? 74 : Math.max(59, 59 * Math.min(1.25, 0.94 * h / Math.max(1, w - b.width))); c.setViewOffset(w, h, x, y, w, h); }
+  // Must the camera stand behind the player? The contact is the planned one, or the best one before there is a plan.
+  const stepBack = () => { const c = S.readyC && S.readyC.c || S.r.best; return Lens.wants({ mode: S.mode, st: S.st, chosen: S.spot !== null, swung: !!(S.committed || S.whiffT), left: (c ? c.t : S.miss) - S.t }); };
   function camera(dt) {
     const c = world.cam;
     if (over()) {
@@ -300,17 +302,19 @@
     // the eyes lead the ball slightly and move to the contact point before the hit
     let g = S.st === 'out' ? b : ballAt(S.t + 0.13) || b; const held = S.st === 'freezeA' || S.st === 'freezeB', k0 = S.st === 'out' || held ? null : S.plan; if (held) g = b;   // in a pause it is most important to see the ball
     if (k0) { const w = cl((S.t - k0.t + 0.6) / 0.35); g = { x: g.x + (k0.ball.x - g.x) * w, y: g.y + (k0.ball.y - g.y) * w, z: g.z + (k0.ball.z - g.z) * w }; }
-    /* The view is wide, so the head looks at the net and turns only when the ball goes to the edge of the frame:
+    /* The head looks at the net and turns only when the ball goes to the edge of the frame:
        the court stays in place and you can see where you stand. */
-    const dx = g.x - p.x, dz = g.z - p.z, h = Math.hypot(dx, dz), off = h < 0.45 ? 0 : wrap(Math.atan2(dx, dz) - Math.PI), e = Math.atan2(g.y - p.y, Math.max(0.55, h)), free = back ? 0.6 : 0.42;
-    const ty = Math.PI + Math.sign(off) * Math.max(0, Math.min(Math.abs(off), 2.4) - free) * (back ? 0.35 : 1), base = back ? -0.26 : -0.27, low = back ? 0.5 : 0.24, up = back ? 0.5 : 0.46, eb = b.z > p.z - 6 ? Math.atan2(b.y - p.y, Math.max(0.55, Math.hypot(b.x - p.x, b.z - p.z))) - (back ? 0.7 : 0.48) : -9, tp = Math.max(eb, e > base + up ? e - up : e < base - low ? e + low : base);   // the decision panel takes the space at the bottom
+    const dx = g.x - p.x, dz = g.z - p.z, h = Math.hypot(dx, dz), off = h < 0.45 ? 0 : wrap(Math.atan2(dx, dz) - Math.PI), e = Math.atan2(g.y - p.y, Math.max(0.55, h)), see = Lens.reach(c.aspect), free = back ? 0.6 : Math.min(0.42, 0.38 * see.side);
+    const ty = Math.PI + Math.sign(off) * Math.max(0, Math.min(Math.abs(off), 2.4) - free) * (back ? 0.35 : 1), base = back ? -0.26 : -0.27, low = back ? 0.5 : Math.min(0.24, 0.39 * see.up), up = back ? 0.5 : Math.min(0.46, 0.75 * see.up), eb = b.z > p.z - 6 ? Math.atan2(b.y - p.y, Math.max(0.55, Math.hypot(b.x - p.x, b.z - p.z))) - (back ? 0.7 : up + 0.02) : -9, tp = Math.max(eb, e > base + up ? e - up : e < base - low ? e + low : base);   // the decision panel takes the space at the bottom
     if (live || S.st === 'ready' || !cam.ox && !cam.oy) {     // in a pause the camera turns by itself until you look around
       const k = 1 - Math.exp(-dt * MODES[S.mode].rate * 8), lim = 7 * dt * MODES[S.mode].rate, d = wrap(ty - cam.yaw) * k; cam.yaw += Math.max(-lim, Math.min(lim, d)); cam.pitch += (Math.max(-0.85, Math.min(back ? 0.35 : 1.2, tp)) - cam.pitch) * k;
       if (live || S.st === 'ready') { cam.ox *= 0.9; cam.oy *= 0.9; if (Math.abs(cam.ox) + Math.abs(cam.oy) < 1e-3) cam.ox = cam.oy = 0; }
     }
     const y = cam.yaw + cam.ox, q = Math.max(-1.3, Math.min(1.3, cam.pitch + cam.oy)); if (back) head.reset(); else { const o = head.move(dt, m, cam.yaw, cam.pitch, S.t); p.x += o.x; p.y += o.y; p.z += o.z; } if (back) { p.x -= Math.sin(y) * 2.9; p.z -= Math.cos(y) * 2.9; p.y = 2.35; }
+    cam.back = Lens.glide(cam.back, !back && stepBack(), dt, calm.matches); const far = back ? 0 : Lens.soft(cam.back); cam.rise = far * Lens.BACK.up;
+    if (far) { const m = Math.max(4.7, Math.abs(p.x)); p.x = Drills.clamp(p.x - Math.sin(y) * Lens.BACK.d * far, -m, m); p.z -= Math.cos(y) * Lens.BACK.d * far; p.y += cam.rise; }      // not through the side wall
     c.position.copy(p); c.lookAt(p.x + Math.sin(y) * Math.cos(q), p.y + Math.sin(q), p.z + Math.cos(y) * Math.cos(q)); if (head.roll) c.rotateZ(head.roll); c.fov = 78; c.clearViewOffset(); c.updateProjectionMatrix();
-    world.wide = true; back ? world.pano.set(c.aspect, 0.74, 1, 1.4) : world.pano.set(c.aspect, 0.8, 1.1, 1.24);   // from the eyes, approximately 125°
+    world.wide = true; back ? world.pano.set(c.aspect, Math.max(1, Math.min(1.4, 0.74 * c.aspect)), Lens.PANINI) : world.pano.set(c.aspect, Lens.half(c.aspect), Lens.EYES);
   }
   const FPT = [[-2.8, 1.6], [-1.7, -0.2], [-2, -2.9]];       // the average residual turn of the racket: forehand, backhand, overhead
   function firstPerson() {
