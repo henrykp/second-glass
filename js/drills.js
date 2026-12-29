@@ -355,7 +355,7 @@
       if (V.who && V.who !== ral.who) return false;
     } else if (!ral.best || ral.best.q < (V.late ? 0.3 : V.hold ? HOLDQ : ral.back ? 0.45 : 0.55)) return false;
     if (V.late && (!ral.best || setFor(ral.best) !== 'late')) return false;
-    return !(V.best && (!ral.best || ral.best.phase !== V.best) || V.stand && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1]) || V.ball && (ral.best.ball.y < V.ball[0] || ral.best.ball.y > V.ball[1]));
+    return !(V.best && (!ral.best || ral.best.phase !== V.best) || V.stand && ral.best && ral.who !== 'pa' && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1]) || V.ball && ral.best && ral.who !== 'pa' && (ral.best.ball.y < V.ball[0] || ral.best.ball.y > V.ball[1]));
   }
   function settle(ral, V) { const g = settling(ral, V); let n = g.next(); while (!n.done) n = g.next(); return n.value; }
 

@@ -23,7 +23,7 @@ test('the replies are possible: over the net, into our court, and one of our pai
 test('the reply agrees with the place of the opponent and with our place', () => {
   for (const foe in L.FOES) for (const { ral: r } of legs(foe)) {
     if (r.serve || r.variant === 'any') continue; const b = L.BALLS.find(x => x.id === r.variant), us = L.placeOf((r.home.z + r.partner.z) / 2); assert.ok(b.at === us || us === 'way' && b.at === 'back', `${b.id} ${us}`);
-    if (b.far) assert.ok(r.from.z <= D.DEEP, 'nobody lobs from the net'); if (b.up) assert.ok(r.from.y > 1.9 && r.from.z > D.DEEP, 'a hard overhead starts high and near the net');
+    if (b.far) assert.ok(r.from.z <= D.DEEP, 'nobody lobs from the net'); if (b.above) assert.ok(r.from.y > 1.9 && r.from.z > D.DEEP, 'a hard overhead starts high and near the net');
   }
 });
 test('the user gets approximately three of four balls, and the partner gets only clear balls', () => {
@@ -58,6 +58,13 @@ test('the names of the balls and of the strengths have a translation', () => {
 test('the first volley on the way to the net has the same rules as in the net drill: hit it in the air', () => {
   let n = 0; for (let i = 1; i <= 60 && n < 3; i++) for (const { ral: r } of play({ seed: i * 131, side: 'right', hand: 'right', foe: 'medium' }).legs) if (r.variant === 'first') { n++; assert.equal(r.back, true); assert.equal(r.hold, true); assert.equal(D.setAhead(r, false, 0), 'net'); }
   assert.ok(n >= 1, 'first volleys: ' + n);
+});
+test('a ball for the user has the same limits for the best position and the height as in its drill, so the tip agrees with it', () => {
+  let n = 0; for (const foe in L.FOES) for (const { ral: r } of legs(foe)) {
+    const b = L.BALLS.find(x => x.id === r.variant); if (r.serve || !b || r.who === 'pa' || !r.best || !(b.stand || b.ball)) continue; n++;
+    if (b.stand) assert.ok(r.best.stand.z >= b.stand[0] && r.best.stand.z <= b.stand[1], `${b.id} ${r.best.stand.z}`); if (b.ball) assert.ok(r.best.ball.y >= b.ball[0] && r.best.ball.y <= b.ball[1], `${b.id} ${r.best.ball.y}`);
+  }
+  assert.ok(n >= 10, 'balls with limits: ' + n);
 });
 test('a fast ball that only the partner can reach is not an error', () => {
   const r = D.makeRally('back', { seed: 131, side: 'right', hand: 'right', variant: 'fast' }), x = { ...r, pair: true, long: true, home: { x: -4, z: 5 }, partner: { ...r.best.stand } }, g = D.settling(x, { late: true });

@@ -43,6 +43,7 @@ Date of last change: 27 December 2026.
 |---|---|
 | `js/physics.js` | Ball flight, bounces and aim. Constants `COURT`, `BALL`, `SURF` |
 | `js/drills.js` | Rallies, contact score, best point, three options (`spots`), replies of the opponents. The table of shots (`SHOTS`), the sets of three (`SETS`) and the situation that selects a set (`SITUATIONS`) |
+| `js/long.js` | A long rally: the places of the two pairs after each hit, the next ball of the opponents, their strength and their memory of lobs |
 | `js/levels.js` | Levels, custom level, history of the sets for each level, and old saves |
 | `js/flight.js` | Speed, direction and spin of the ball at one moment |
 | `js/tour.js` | The tour: steps, card, ring, dark layer and the block of other controls |
@@ -123,7 +124,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 268 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | 273 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name. `JOBS=2` divides the steps between two browsers. Without it, a computer with many processors uses a maximum of four. `PART=2/4` does the second of four parts |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |
