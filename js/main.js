@@ -213,7 +213,7 @@
   // The opponent hits: the next exchange starts from the places where everybody is now.
   function advance() {
     grow(true); if (S.cut === null) return; const p = S, q = leg({ ...p.born, pre: { T: p.cut - p.contact.t, lead: 0.5, events: [], at: t => within(p, () => ballAt(t + p.cut)) } });
-    q.prev = p; p.after = q; q.run = p.run; q.i = p.i + 1; q.base = p.base + p.cut; q.t = p.t - p.cut; q.st = 'fly'; q.run.legs.push(q); p.end = p.cut; tell(); recall(-p.cut); S = q; cam.ox = cam.oy = 0; panel();
+    q.mode = p.mode; q.prev = p; p.after = q; q.run = p.run; q.i = p.i + 1; q.base = p.base + p.cut; q.t = p.t - p.cut; q.st = 'fly'; q.run.legs.push(q); p.end = p.cut; tell(); recall(-p.cut); S = q; cam.ox = cam.oy = 0; panel();
   }
   // The figures limit the speed of the hands between two frames, so their memory needs the time of the new exchange.
   function recall(d) { for (const k in fig) { const f = fig[k]; f.mem.t += d; if (f.h) { f.h.t += d; f.h.apT += d; } } if (fp.mem) fp.mem.t += d; if (fp.h) fp.h.t += d; }
