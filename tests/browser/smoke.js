@@ -125,7 +125,7 @@ const err = [], steps = [];
           else if (mode === 'real' && S.st === 'fly' && !pa && S.t >= S.r.read) { if (S.spot === null) A.chooseSpot(at()); if (!S.committed && !S.whiffT && S.t >= b.t - 0.1) A.swing(); }
         }
         const R = A.S.run, want = 1 + R.legs.reduce((s, l) => s + (l.contact ? 1 : 0) + (l.contact && l.our.result.hit ? 1 : 0), 0); o.legs = Math.max(o.legs, R.legs.length); o.hits += want; o.sound.push(log.length - want);
-        if (R.legs.length > Long.MAX || !R.rev || R.rev.hits.length !== R.legs.length) throw new Error('the review does not have each hit'); log = []; from = null; for (let n = 0; n < 4000 && A.S.playing; n++) tick(); o.sound.push(log.length - want); if (A.S !== R.legs[R.legs.length - 1]) throw new Error('the replay did not play to the end');
+        if (R.legs.length > Long.MAX || !R.rev || R.rev.hits.length !== R.legs.length) throw new Error('the review does not have each hit'); if (document.querySelectorAll('[data-leg="0"] [data-spin]').length !== 1 || document.querySelectorAll('[data-spin]').length !== 1) throw new Error('the review does not explain the spin of the serve'); log = []; from = null; for (let n = 0; n < 4000 && A.S.playing; n++) tick(); o.sound.push(log.length - want); if (A.S !== R.legs[R.legs.length - 1]) throw new Error('the replay did not play to the end');
         if (R.legs.length > 1) { document.querySelector('[data-seek="1"]').click(); o.seek.push(A.S === R.legs[1]); }
       } if (A.set.list.length === 3) o.sets++; }
       Sound.sync = sync; [A.cfg.drill, A.cfg.mode, A.cfg.foe] = was; A.newRally(); W.render = render; return o;
