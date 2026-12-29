@@ -81,7 +81,8 @@ const err = [], steps = [];
       const kept = await visit(() => now, true); assert.match(kept.ran, /^(old,old,old|new,new,new)$/, 'an old page in the cache: ' + kept.ran); out.push('a page in the cache');
       for (const file of ['/js/a.js', '/js/main.js', '/css/app.css']) { let n = 0; const r = await visit(f => f === file && !n++ ? old : now); assert.ok(r.ran === 'new,new,new' && r.loads > 1 && r.loads <= 3, `one old ${file}: ${JSON.stringify(r)}`); out.push(file); }
       { let n = 0; const r = await visit(f => f === '/index.html' && !n++ ? old : now); assert.ok(r.ran === 'new,new,new' && r.loads > 1 && r.loads <= 3, `an old page with new files: ${JSON.stringify(r)}`); out.push('an old page with new files'); }
-      { let n = 0; const r = await visit(f => f === '/js/a.js' && !n++ ? new Map() : now); assert.ok(r.ran === 'new,new,new' && r.loads > 1 && r.loads <= 3, `a script that does not load: ${JSON.stringify(r)}`); out.push('a lost script'); }
+      // The file is absent during the whole first load, because WebKit asks again for a script that its early loader did not get.
+      { const r = await visit(f => f === '/js/a.js' && loads < 2 ? new Map() : now); assert.ok(r.ran === 'new,new,new' && r.loads > 1 && r.loads <= 3, `a script that does not load: ${JSON.stringify(r)}`); out.push('a lost script'); }
       // The mix does not go away: the page loads again one time only, and then it starts.
       const r = await visit(f => f === '/js/a.js' ? old : now); assert.equal(r.ran, 'new,old,new'); assert.ok(r.loads <= 3, `${r.loads} loads`);
     } finally { s.close(); s.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); }
