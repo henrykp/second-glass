@@ -18,6 +18,7 @@ In each command, replace `<number>` with the number of your pull request. Withou
 
 ## Permissions
 - **The owner asked for this cycle:** you can commit, push to the branch of this pull request, and open the pull request. This permission is for one pull request and ends with its merge.
+- **The pull request is open:** you can commit and push corrections to its branch without a new request. The number of pushes has no limit. After each push, tell the owner what changed. The limits below apply.
 - **The owner asked only to examine the pull request or its comments:** do not change, push or write a comment. Report the result, and ask one time for all corrections.
 - **You started this skill without a request from the owner:** ask before the first commit.
 
@@ -37,7 +38,7 @@ In each command, replace `<number>` with the number of your pull request. Withou
 1. Do `git fetch origin`. Make the branch from `origin/main`, in a worktree if a different session uses the folder. If the change needs a branch that is not merged, obey "Chained branches".
 2. Find the issue, and obey [docs/issues.md](../../../docs/issues.md). Set `status: in progress`.
 3. One pull request has one purpose. Put a different problem in a new issue.
-4. Update the documents, as [CLAUDE.md](../../../CLAUDE.md) specifies.
+4. Update the documents, as [CLAUDE.md](../../../CLAUDE.md) specifies. Do not add a line that each pull request must change, such as a number of tests or a date.
 5. Select the type of the change from the table in [docs/ci.md](../../../docs/ci.md#the-title-of-a-pull-request). If the release notes need more than one line, add a file to [changes/](../../../changes/README.md).
 
 ### Check
@@ -115,25 +116,23 @@ Use a chain if a change needs the code of a pull request that is not merged.
 3. If the previous branch changes, merge it into the next branch. Do this for each branch of the chain, in sequence.
 4. Tell the owner the sequence of the merges. The owner merges one pull request at a time, and its base must be `main`.
 
-The owner uses squash merges. Thus `main` gets a new commit that the next branch does not contain, and conflicts occur also with the correct base. Do these steps immediately after each merge:
+The owner uses merge commits, so the next branch already contains the commits of the merged branch. GitHub deletes the merged branch and changes the base of the next pull request to `main`. Do these steps immediately after each merge:
 
-1. Do `git fetch origin`. Then do `git merge origin/<merged branch>` in the next branch. This adds the commits that the next branch does not have.
-2. Find the squash commit: `gh pr view <merged number> -R henrykp/second-glass --json mergeCommit --jq .mergeCommit.oid`. Compare it with the merged branch: `git diff origin/<merged branch> <squash commit>`.
-3. If there is no difference, do `git merge -s ours <squash commit>`. This keeps the files of the next branch and removes the conflicts. If there is a difference, `main` had other changes before this merge. Then do `git merge <squash commit>` and obey the steps 2 to 4 of "Conflicts".
-4. Do `git merge origin/main`. This adds the changes that came to `main` after the squash commit.
-5. Push. Then change the base to `main`, and correct the text of the pull request:
+1. Make sure that the base of the next pull request is `main`. If it is not, change it:
 
 ```bash
 gh api -X PATCH repos/henrykp/second-glass/pulls/<number> -f base=main
 ```
 
-6. Make sure that the pull request shows only its own change and has no conflict. Then tell the owner that it can be merged after its checks.
+2. Correct the text of the pull request, because it names the previous branch.
+3. Make sure that the pull request shows only its own change and has no conflict. If it has a conflict, obey "Conflicts". Without a conflict, do not push.
+4. Tell the owner that it can be merged after its checks.
 
-Do not delete the merged branch before the base of the next pull request is `main`.
+If the commit on `main` has only one parent, the owner used a squash merge. Then do `git merge -s ours <commit>` in the next branch, but only if `git diff <last commit of the merged branch> <commit>` shows no difference. If it shows a difference, do `git merge <commit>` and obey "Conflicts".
 
 ### Conflicts
 1. Do `git fetch origin` and `git merge origin/main`. In a chain, merge `origin/<previous branch>`, not `origin/main`. Do not use a rebase, because it changes commits that are on GitHub.
-2. Read the two sides of each conflict, and keep the purpose of both. In tables, keep the lines of both sides and correct the numbers.
+2. Read the two sides of each conflict, and keep the purpose of both. In tables, keep the lines of both sides and correct the numbers. If a line contains only a number of items or a date, remove it. It causes the next conflict.
 3. If the two sides do not agree, ask the owner.
 4. Do the stage "Check" for the full app. Then push.
 
@@ -150,17 +149,16 @@ Do not delete the merged branch before the base of the next pull request is `mai
 2. If the change completed an issue that is open, write the result in it.
 3. If issue #48 names this pull request, update its items. Complete an item only with the evidence that [docs/issues.md](../../../docs/issues.md#complete-an-assumption) specifies.
 4. Look at the other open pull requests. If one of them is the next in a chain, obey "Chained branches" immediately. Tell the owner if a different one now has a conflict.
-5. Ask the owner before you delete the branch or the worktree. First make sure that they have no work that is not in `main`.
+5. GitHub deletes the branch. Ask the owner before you delete a worktree. First make sure that it has no work that is not in `main`.
 
 A merge does not change the public site. Only a release does this.
 
 ## When to stop
 Stop and ask the owner in these conditions:
-- You made three pushes with corrections, and the pull request is not ready.
 - A correction changes the purpose, a decision in [docs/decisions.md](../../../docs/decisions.md) or the plan.
 - Two comments do not agree.
 
-Do not make a correction for each small idea of the review. A change without a real effect starts one more review.
+Do not make a correction for each small idea of the review. A change without a real effect starts one more review. If a review finds only small problems after three pushes, move them to an issue.
 
 ## Report
 Answer in the language of the owner. Give these items in this sequence:

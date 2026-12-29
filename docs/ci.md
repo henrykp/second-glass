@@ -73,7 +73,7 @@ If the job stops with `result is_error:true`, Claude did not complete the review
 3. Click "Re-run failed jobs".
 
 ## The title of a pull request
-The title becomes the commit on `main`. It has the format of [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): a type, a colon and a text, such as `fix: Correct the glass bounce`. A scope is possible, such as `fix(tour): Show the languages`.
+The title becomes the title of the merge commit on `main`. The release tool does not read the other commits of the branch. The title has the format of [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): a type, a colon and a text, such as `fix: Correct the glass bounce`. A scope is possible, such as `fix(tour): Show the languages`.
 
 The type tells the release tool how to change the version:
 
@@ -146,10 +146,10 @@ The owner does these steps before the first release.
 gh api -X PUT repos/henrykp/second-glass/environments/production --input - <<< '{"reviewers":[{"type":"User","id":26636958}],"prevent_self_review":false,"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' && gh api -X POST repos/henrykp/second-glass/environments/production/deployment-branch-policies -f name=main -f type=branch
 ```
 
-2. Use the title of the pull request for the commit on `main`, and permit only "Squash and merge":
+2. Permit only "Create a merge commit", with the title and the text of the pull request. Let GitHub delete the branch after the merge. Then the next pull request of a chain gets the base `main`:
 
 ```bash
-gh api -X PATCH repos/henrykp/second-glass -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES -F allow_merge_commit=false -F allow_rebase_merge=false
+gh api -X PATCH repos/henrykp/second-glass -F allow_merge_commit=true -F allow_squash_merge=false -F allow_rebase_merge=false -f merge_commit_title=PR_TITLE -f merge_commit_message=PR_BODY -F delete_branch_on_merge=true
 ```
 
 3. Make the published releases immutable. Then no person can change their files or move their tags:
@@ -164,7 +164,7 @@ gh api -X PUT repos/henrykp/second-glass/immutable-releases
 gh api repos/henrykp/second-glass/rulesets/30628345 --jq '{rules: [.rules[] | if .type == "required_status_checks" then .parameters.required_status_checks |= (map(select(.context != "Pull request title")) + [{context: "Pull request title"}]) else . end]}' | gh api -X PUT repos/henrykp/second-glass/rulesets/30628345 --input -
 ```
 
-Without step 1, the release stops with an error before it publishes a file. Without step 2, GitHub can use the title of a commit in the place of the title of the pull request. Without step 4, an incorrect title shows a failed check but does not stop the merge.
+Without step 1, the release stops with an error before it publishes a file. Without step 2, the title of the merge commit has no type, so the release notes do not contain the change. Without step 4, an incorrect title shows a failed check but does not stop the merge.
 
 ### Try the tool on your computer
 These commands show the next version and its notes. They change no file:

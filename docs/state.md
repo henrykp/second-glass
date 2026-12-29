@@ -2,8 +2,6 @@
 
 The [GitHub issues](https://github.com/henrykp/second-glass/issues) show the current status of the work. Refer to [issues.md](issues.md).
 
-Date of last change: 29 December 2026.
-
 ## Summary
 - Stages 1–4 are complete: physics and court, the first five drills, theory with quizzes, final check and publication.
 - The owner did not give feedback on most of the later changes. Refer to [requirements.md](requirements.md).
@@ -132,7 +130,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 293 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, lens, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | All unit tests of the tools and the app. The name of a file in `tests/` gives its subject. The command shows the number of tests |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name. `JOBS=2` divides the steps between two browsers. Without it, a computer with many processors uses a maximum of four. `PART=2/4` does the second of four parts |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |

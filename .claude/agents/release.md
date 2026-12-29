@@ -23,7 +23,7 @@ Run `git fetch origin --tags`. Then read `git show origin/main:docs/ci.md`. If i
 - Tell the caller only what you saw in the output of a command. If you did not verify an item, say so.
 
 ## The pipeline
-1. A pull request has a title with a type of Conventional Commits. "Squash and merge" makes one commit with this title on `main`.
+1. A pull request has a title with a type of Conventional Commits. "Create a merge commit" makes a merge commit with this title on `main`. The release tool counts it as one change.
 2. `ci.yml` builds the site files of this commit, does all checks on them and makes the artifact `release-candidate`. This is one zip file with an attestation. The playground shows the same files.
 3. A person or you start `release.yml` on `main`. The job "Plan" calculates the version from the commits after the last tag. It finds the candidate of the same commit, examines the attestation and shows the version and the notes.
 4. The job "Publish" waits for the approval of the owner. Then it publishes the tag, the zip file, `SHA256SUMS` and the notes.
@@ -35,7 +35,7 @@ No step builds or examines the files a second time. No file contains the version
 |---|---|
 | `feat` | minor |
 | `fix`, `perf`, `revert` | patch |
-| Any type with `!`, or a commit text with `BREAKING CHANGE:` | major |
+| Any type with `!`, or a pull request text with a line that starts with `BREAKING CHANGE:` | major |
 | All other types | no change |
 
 | Item | Place |
@@ -59,7 +59,7 @@ Use `-R henrykp/second-glass` with `gh pr`, `gh run`, `gh release` and `gh workf
 | Find the CI run of a commit | `gh run list --workflow ci.yml --branch main --event push --commit <full hash>` |
 | Read a failed run that is complete | `gh run view <run> --log-failed` |
 | Read the log of one job | `gh api repos/henrykp/second-glass/actions/jobs/<job>/logs` |
-| Compare with the last release | `git log --oneline v1.2.3..origin/main` |
+| Compare with the last release | `git log --first-parent --oneline v1.2.3..origin/main` |
 | See if a run waits for the owner | `gh api repos/henrykp/second-glass/actions/runs/<run>/pending_deployments` |
 | Wait for a run | `timeout 570 gh run watch <run> --interval 20` |
 
