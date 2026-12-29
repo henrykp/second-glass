@@ -4,6 +4,7 @@ The [issues](https://github.com/henrykp/second-glass/issues) show the current st
 
 | Information | Location |
 |---|---|
+| Requests of the owner after 29 December 2026 | The issue |
 | Status of a task, its progress and its open questions | The issue |
 | Code structure, tests and known limits | [state.md](state.md) |
 | Decisions and their reasons | [decisions.md](decisions.md) |
@@ -23,7 +24,7 @@ An open issue has one status label or no status label. An issue without a status
 The other labels show the type: `bug`, `enhancement`, `content` and `accessibility`.
 
 ## Steps for an agent
-1. Before you start, look for an issue about the task. If there is no issue, make one. A very small correction does not need an issue.
+1. Before you start, look for an issue about the task. If there is no issue, make one. If the owner asked for the task, write the request and its date in the issue. A very small correction does not need an issue.
 2. Read the issue and its comments. If the label is `status: in progress`, a different session can have the task. Ask the owner before you continue.
 3. Set `status: in progress` and write the branch name in a comment.
 4. Write a comment when the status changes, or when you stop before the work is complete. Write what is complete, what is not complete and what you did not verify.

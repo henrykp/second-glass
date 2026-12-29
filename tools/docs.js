@@ -11,6 +11,14 @@ const WORDS = {
 // words in -ing that are not a verb form or are part of a technical name
 const ING = new Set('during string setting settings meaning ring swing thing nothing bring spring loading naming recording timing operating'.split(' '));
 
+// Lines that each pull request changes. They cause a conflict in all other open pull requests. Refer to docs/decisions.md.
+const LAST = 55;                                   // the last row of docs/requirements.md; newer requests are in the issues
+const SHARED = [
+  [/\bdate of (the )?last change:/i, () => 'a date of the last change causes conflicts, delete it: git shows the date'],
+  [/^\s*\|.*\|\s*\d+ tests?\b/, () => 'a number of tests causes conflicts, delete it: npm test shows the number'],
+  [/^\| (\d+) \|/, (m, file) => path.basename(file) === 'requirements.md' && +m[1] > LAST && 'a new row causes conflicts, write the request in its issue'],
+];
+
 function check(file, text) {
   const out = [], say = (n, m) => out.push({ file, line: n + 1, m }), dir = path.dirname(file);
   let code = false, note = false, own = false, para = [], from = 0;
@@ -20,6 +28,7 @@ function check(file, text) {
   text.split('\n').forEach((raw, n) => {
     if (/<!-- owner text: (start|end) -->/.test(raw)) { own = raw.includes('start'); flush(); return; } if (own) return;      // the words of the owner stay as they are
     if (/^\s*```/.test(raw)) { code = !code; flush(); return; } if (code) return;
+    for (const [re, why] of SHARED) { const m = raw.match(re), w = m && why(m, file); if (w) say(n, w); }
     for (const m of raw.matchAll(/\]\(([^)\s]+)\)/g)) if (!/^(https?:|mailto:|#)/.test(m[1]) && !fs.existsSync(path.join(dir, m[1].split('#')[0]))) say(n, `link to a missing file: ${m[1]}`);
     if (raw.includes('<!--')) note = true; const s = raw.split('<!--').join(' ').split('-->').join(' '); if (raw.includes('-->')) note = false;
     if (!note && /^\s*(#|\||[-*] |\d+\. |$)/.test(raw)) flush(); else { if (!para.length) from = n; para.push(plain(s)); }

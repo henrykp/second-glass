@@ -1,6 +1,8 @@
 # Requirements
 
-These requirements come from the messages of the owner. Date of last change: 27 December 2026.
+These requirements come from the messages of the owner until 29 December 2026.
+
+Do not add a row to the table. A newer request is in its [issue](https://github.com/henrykp/second-glass/issues). Refer to [issues.md](issues.md). Before, each pull request added the next number, and this caused conflicts.
 
 ## User
 The user is a padel beginner. The first user is left-handed and uses a computer in full screen. The return of serve and the ball after two glass walls are the most difficult for this user. The user did not tell us the court side. The default is the right side.

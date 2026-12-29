@@ -58,6 +58,8 @@ The [pipeline](docs/ci.md) does the same checks on each pull request. If your br
 
 [docs/state.md](docs/state.md) shows the code structure.
 
+Do not write a number of tests or a date of the last change in a document. Such a line causes a conflict in all other open pull requests.
+
 ## Rules for the texts
 - The Russian text in the code is the source and the translation key. Write a new text as `$t('…')`.
 - Add the English text to `js/lang/en.js` and the Spanish text to `js/lang/es.js`. Then do the test `tests/lang.test.js`.

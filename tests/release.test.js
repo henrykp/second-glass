@@ -44,6 +44,11 @@ test('the tool reads a real repository', () => {
     assert.equal(R.main(['next'], dir), '1.1.0\n'); assert.equal(R.main(['next', '3.0.0'], dir), '3.0.0\n');
     assert.equal(R.main(['notes'], dir), `### Added\n- Add a drill\n\n### Fixed\n- The net is high.\n- Correct "quotes" $(id) \`x\`\n\n[All changes](${URL}/compare/v1.0.2...v1.1.0)\n`);
     git('tag', 'playground'); assert.equal(R.main(['next'], dir), '1.1.0\n', 'a tag that is not a version');
+    // A pull request with a merge commit is one change: its title counts, and the commits of its branch do not count.
+    const merge = (n, title, body) => { git('checkout', '-q', '-b', 'b' + n); write('work' + n, 'x'); commit('feat!: Work in the branch'); commit('no type'); if (n === 1) { write('changes/merge.md', '- The glass is correct.'); commit('docs: Notes'); } git('checkout', '-q', 'main'); git('merge', '-q', '--no-ff', '-m', title, '-m', body, 'b' + n); };
+    git('tag', 'v1.1.0'); merge(1, 'fix: Correct the glass (#31)', '## Purpose'); merge(2, 'fix: Correct the fence (#32)', '## Purpose');
+    assert.equal(R.main(['next'], dir), '1.1.1\n'); assert.equal(R.main(['notes'], dir), `### Fixed\n- The glass is correct.\n- Correct the fence (#32)\n\n[All changes](${URL}/compare/v1.1.0...v1.1.1)\n`);
+    merge(3, 'fix: Change the progress (#33)', 'BREAKING CHANGE: the old progress is lost.'); assert.equal(R.main(['next'], dir), '2.0.0\n', 'the text of the pull request');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 test('the command line refuses incorrect input', () => { for (const a of [[], ['prepare', 'minor'], ['title'], ['next', '1.2.3', 'x']]) assert.throws(() => R.main(a), /^Error: Use:/, a.join(' ')); });

@@ -5,7 +5,7 @@ A web app in Russian, English and Spanish for a padel beginner. It has theory wi
 ## Read before you start
 1. [docs/issues.md](docs/issues.md): the current status of the work is in the GitHub issues. Run `gh issue list` first.
 2. [docs/state.md](docs/state.md): functions, code structure and tests.
-3. [docs/requirements.md](docs/requirements.md): the requests of the owner.
+3. [docs/requirements.md](docs/requirements.md): the requests of the owner until 29 December 2026. The newer requests are in the issues.
 4. [docs/decisions.md](docs/decisions.md): decisions and their reasons. Do not change them without a reason.
 5. [docs/roadmap.md](docs/roadmap.md): ideas and questions for the owner.
 6. [docs/design.md](docs/design.md): the design brief and the color system.
@@ -29,10 +29,11 @@ Read these documents when your task is about their subject:
 ## Rules
 - Work in stages. After each stage, stop. Tell the owner what you verified and what you did not verify. Then wait for feedback.
 - Discuss large changes of the plan with the owner first.
-- Do not publish the app, commit or push without a request from the owner.
+- Do not publish the app, commit or push without a request from the owner. An open pull request is an exception: refer to "Pull requests".
 - The repository is `henrykp/second-glass`. Make a branch from `origin/main` and a pull request for each change.
 - **Chained branches:** if a change needs a branch that is not merged, make the new branch from that branch. Use that branch as the base of the pull request, not `main`.
-- After each merge in a chain, immediately update the next branch, as the skill `pull-request` specifies. A squash merge causes conflicts there, and the owner must not see them.
+- After each merge in a chain, immediately examine the next pull request, as the skill `pull-request` specifies. Its base must be `main`, and the owner must not see a conflict.
+- **Do not write a line that each pull request must change.** Examples are a number of tests, a date of the last change and the next number of a list. Such a line causes a conflict in all other open pull requests. Write the information in the issue or the pull request. `npm run lint:docs` finds the usual examples.
 - `main` is protected. A change must have a pull request and the status `Checks passed`. The owner merges it.
 - You can use a git worktree for parallel work. Run `npm ci` in each new worktree. Do not change the files in the worktree of a different session.
 - Theory and drills must give the same advice. If you change a score in `js/drills.js`, run `tests/theory.test.js`.
@@ -46,7 +47,8 @@ Read these documents when your task is about their subject:
 
 ## Pull requests
 - Use the skill `pull-request` ([.claude/skills/pull-request/SKILL.md](.claude/skills/pull-request/SKILL.md)) to open a pull request, and to handle its checks, comments and conflicts. `node tools/pr.js` shows the state and the next step.
-- A request from the owner for this cycle permits a commit and a push to the branch of that pull request. It does not permit a merge.
+- **You can commit and push to the branch of an open pull request without a new request from the owner.** Use this for corrections, comments, failed checks and conflicts. Then tell the owner what changed. If the branch belongs to a different session, ask first. If the owner asked only to examine the pull request, do not push.
+- This permission does not include a merge, a push to `main`, a push with `--force`, a release or a new pull request. If a correction changes the purpose, a decision or the plan, ask first.
 - The title has the format of Conventional Commits, such as `fix: Correct the glass bounce`. Its type changes the version, so select it from the table in [docs/ci.md](docs/ci.md). Write it for a user, because the release notes show it.
 - If the notes need more than one line, add a file to `changes/`. Obey [changes/README.md](changes/README.md).
 - An open conversation stops the merge, also when all checks pass. Verify each comment before you change a file, because the automated review can be incorrect.
