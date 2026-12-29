@@ -12,7 +12,7 @@ Do not change these decisions without a reason. Add new decisions to this docume
 | Three points with keys | A free click was slow |
 | A separate drill for the back glass. On 28 December 2026 this replaced the opposite decision | The bajada and the contrapared start from the back glass |
 | Contrapared has no aim and no new controls. Its result is random | In a real game this shot is an emergency, and nobody can aim it well |
-| A wide view, but less wide than the first version (140° → 125°) | The user must see the body and the ball, without strongly bent lines |
+| A first-person view that looks natural. On 29 December 2026 this replaced the wide view (140°, then 125°) | The wide view looked like a camera lens, most of all on a phone |
 | The view switch is an icon and is not on the court | It covered the top of the screen in full screen |
 | A new design from a brief | Refer to [design.md](design.md) |
 | A light neutral base, graphite text, a blue accent and soft score colors | The material must get the attention, not the interface |
@@ -96,7 +96,6 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The review opens only the weakest part.** It is easier to remember one correction than four.
 - **The menu is on the left.** The browser bar at the top does not cover it in full screen.
 - **The court diagram is opposite the player,** because the ball comes from the side of the player.
-- **The angle of view is 125–127°,** also on a wide screen.
 
 ### Color
 - **Each color has one meaning.** Before this change, yellow had four meanings.

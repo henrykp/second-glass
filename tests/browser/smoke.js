@@ -168,6 +168,17 @@ const err = [], steps = [];
     for (const [mode, o] of Object.entries(r)) { const t = mode + JSON.stringify(o); assert.ok(mode === 'real' ? o.choose < 0.1 : o.choose > 1.6 && o.choose < 1.9, t); assert.ok(o.hit !== null && o.hit < 0.1, t); assert.ok(o.ear < 0.35 && o.pick < 0.01, t); assert.ok(o.lost < o.n * 0.05, t); }
     return Object.entries(r).map(([k, o]) => `${k} ${o.choose} m`).join(', ');
   });
+  await step('moves the camera one time in each frame of a pause', async () => {
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    // The test gives the time to the frames of the app itself, so a slow computer gets the same result.
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, next = window.requestAnimationFrame, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye; A.stop(); W.render = () => {}; window.requestAnimationFrame = () => 0;
+      A.setEye('pano'); A.cfg.mode = 'pause'; A.cfg.drill = 'double'; A.setView('play'); A.newRally(917); A.start(); let now = performance.now() + 2000; const go = (on, max) => { let n = 0; while (on() && n++ < max) A.frame(now += 1000 / 60); return n / 60; };
+      go(() => A.S.st !== 'freezeA', 2000); const out = go(() => A.cam.back < 1, 200); go(() => true, 60); const still = A.frames; go(() => true, 60); const r = { out, idle: A.frames - still, st: A.S.st };
+      window.requestAnimationFrame = next; W.render = render; Object.assign(A.cfg, old); A.setEye(eye); return r;
+    });
+    await p.emulateMedia({ reducedMotion: 'reduce' }); assert.equal(r.st, 'freezeA'); assert.ok(r.out > 0.55 && r.out < 0.65, `the step back takes ${r.out} s`); assert.equal(r.idle, 0, 'the graphics card does not rest'); return `${r.out.toFixed(2)} s`;
+  });
   await step('swings the bajada from high to low in first person', async () => {
     const r = await p.evaluate(() => {
       const A = __padel, W = A.world, render = W.render, set = A.fp.set, eye = A.cfg.eye, out = []; let y = 0; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'back'; A.cfg.mode = 'pause'; A.cfg.eye = 'eyes'; A.fp.set = function (q, ...a) { y = q.hand.y; return set.call(this, q, ...a); };

@@ -346,8 +346,8 @@
   function frame(now) {
     raf = requestAnimationFrame(frame); const was = time, dt = Math.min(0.05, (now - time) / 1000 || 0); time = now; if (!S || tab !== 'play' || world.warm.busy) return;
     const t = S.t, st = S.st; step(dt, now); if (S.t !== t || S.st !== st) dirty = now + 250;
-    if (now > dirty && !settle(dt)) { idle = true; return; }        // nothing moves: the graphics card rests
-    if (!idle) world.adapt((now - was) / 1000); idle = false; frames++; draw(dt);
+    const rest = now > dirty; if (rest && !settle(dt)) { idle = true; return; }        // nothing moves: the graphics card rests
+    if (!idle) world.adapt((now - was) / 1000); idle = false; frames++; draw(rest ? 0 : dt);      // settle already moved the camera in this frame
   }
   // Is the camera still turning?
   let idle = false, frames = 0; const last = new THREE.Matrix4();
@@ -672,5 +672,5 @@
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); fail($t('Видеокарта отключилась'), $t('Прогресс сохранён. Обнови страницу, и корт вернётся.'), true); });
   };
   requestAnimationFrame(() => setTimeout(open));
-  window.__padel = { tour, get moves() { return S.mv ? S.mv.L : []; }, swingsOf, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, setPart, toAim, draw, step, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
+  window.__padel = { tour, get moves() { return S.mv ? S.mv.L : []; }, swingsOf, setEye, theory, setView, get S() { return S; }, get set() { return set; }, cfg, newRally, start, main, chooseSpot, setPart, toAim, draw, step, frame, stop: () => cancelAnimationFrame(raf), pick, choosePhase, confirmShot, swing, setShot, get world() { return world; }, get frames() { return frames; }, fig, get fp() { return fp; }, people: buildPeople, ballAt, here, cam, panel, ear, listener, get events() { return allEvents(); } };
 })();
