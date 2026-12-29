@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^keeps the card of the tour/, 3], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^keeps the edge of the picture/, 12], [/^keeps the card of the tour/, 3], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
 const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
@@ -561,6 +561,16 @@ const err = [], steps = [];
       G.use(Gfx.LEVELS.simple); W.render(); seen.push(...look(), C.front.some(o => o.visible)); G.use(Gfx.LEVELS[Gfx.FIRST]); W.render(); return { seen, size, back, broken: Object.keys(G.broken) };
     });
     assert.deepEqual(r.seen, [0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0].map(Boolean)); assert.deepEqual(r.size, [1024, 768, 512]); assert.deepEqual(r.back, [false, false, true, false]); assert.deepEqual(r.broken, []);
+  });
+  await step('keeps the edge of the picture as bright as the rest with corner shadows', async () => {
+    const r = await p.evaluate(async () => {
+      const A = __padel, W = A.world, G = W.gfx, q0 = W.q, was = { mode: A.cfg.mode, drill: A.cfg.drill }, w = 401, h = 225; A.stop(); A.cfg.mode = 'pause'; A.cfg.drill = 'double'; A.setView('play'); A.stop(); const box = W.box.slice(); A.newRally(917); A.start(); for (let i = 0; i < 4000 && A.S.st !== 'freezeA'; i++) A.step(1 / 60); W.q = 1; W.size(w, h);
+      const shot = async ao => { G.use({ ...Gfx.LEVELS.simple, ao }); await W.ready(); A.draw(1 / 60); const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W.r.domElement.width; c.height = W.r.domElement.height; W.render(); x.drawImage(W.r.domElement, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
+      await shot(true); const off = await shot(false), on = await shot(true), n = off.width, m = off.height, sum = (d, x0, y0, x1, y1) => { let s = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) s += d.data[4 * (y * n + x)] + d.data[4 * (y * n + x) + 1] + d.data[4 * (y * n + x) + 2]; return s; }, part = (...a) => sum(on, ...a) / sum(off, ...a);
+      const o = { bottom: part(0, m - 2, n, m), left: part(0, 0, 2, m), right: part(n - 2, 0, n, m), all: part(0, 0, n, m), changed: on.data.some((v, i) => Math.abs(v - off.data[i]) > 8), broken: Object.keys(G.broken) };
+      W.q = q0; W.size(...box); G.use(Gfx.LEVELS[Gfx.FIRST]); Object.assign(A.cfg, was); await W.ready(); W.render(); return o;
+    });
+    const t = JSON.stringify(r); assert.deepEqual(r.broken, []); assert.ok(r.changed, 'the corner shadows change nothing'); for (const k of ['bottom', 'left', 'right']) assert.ok(r[k] > r.all - 0.08, `the ${k} edge is dark: ${t}`); return `bottom ${r.bottom.toFixed(2)}, left ${r.left.toFixed(2)}, right ${r.right.toFixed(2)}`;
   });
   await step('shows the felt ball and the free hand only with physical light, and the bounces on the flight line always', async () => {
     const r = await p.evaluate(async () => {

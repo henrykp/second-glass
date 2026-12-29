@@ -13,9 +13,9 @@
   const MAIN = `${HEAD} uniform vec4 k; // radius, strength, threshold, distance limit
     void main() {
       ivec2 c = ivec2(gl_FragCoord.xy) * 2; vec3 p = spot(c); float l = length(p); if (l > k.w) { gl_FragColor = vec4(1., l, 0., 1.); return; }
-      // normal from the neighbours: on each side we take the one that is closer in depth
+      // normal from the neighbours: on each side we take the one that is closer in depth. At the edge of the picture only one neighbour exists: the other one is the point itself and gives no direction
       vec3 a = spot(c + ivec2(1, 0)) - p, b = p - spot(c - ivec2(1, 0)), d = spot(c + ivec2(0, 1)) - p, e = p - spot(c - ivec2(0, 1));
-      vec3 n = normalize(cross(dot(a, a) < dot(b, b) ? a : b, dot(d, d) < dot(e, e) ? d : e));
+      vec3 n = normalize(cross(c.x < 1 || c.x + 1 < full.x && dot(a, a) < dot(b, b) ? a : b, c.y < 1 || c.y + 1 < full.y && dot(d, d) < dot(e, e) ? d : e));
       float w = P[0][3] > .5 ? (sqrt(p.z * p.z + P[0][1] * p.x * p.x + P[1][0] * p.y * p.y) - p.z) * .5 : -p.z, r = min(k.x * P[1][1] / w * .5 * float(full.y), float(full.y) * .22), turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), s = 0.;
       if (r < 2.) { gl_FragColor = vec4(1., l, 0., 1.); return; }
       for (int i = 0; i < ${K.taps}; i++) {
