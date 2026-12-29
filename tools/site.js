@@ -42,7 +42,12 @@ function page(html, version) {
 }
 
 // Is there a 'use strict' before the first statement? Comments can come before it.
-const strict = s => /^(?:\s|\/\/[^\n]*(?:\n|$)|\/\*[^]*?\*\/)*['"]use strict/.test(s);
+function strict(s) {
+  for (let t = s.trimStart(); ; t = t.trimStart()) {
+    const end = t.startsWith('//') ? '\n' : t.startsWith('/*') ? '*/' : null; if (!end) return /^['"]use strict/.test(t);
+    const i = t.indexOf(end); if (i < 0) return false; t = t.slice(i + end.length);
+  }
+}
 
 function build(from, to) {
   // The old folder goes away, so it must not contain the source files: "node tools/site.js ." would delete the repository.
