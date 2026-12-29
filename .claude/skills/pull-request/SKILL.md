@@ -125,7 +125,7 @@ gh api -X PATCH repos/henrykp/second-glass/pulls/<number> -f base=main
 ```
 
 2. Correct the text of the pull request, because it names the previous branch.
-3. In the next branch, do `git fetch origin` and `git log --first-parent --oneline HEAD..origin/main`. If this shows only the merge of the previous pull request, do not push. If it shows more, `main` has changes that the checks of this branch did not examine. Then do `git merge origin/main` and push, because a new base does not start the checks. If there is a conflict, obey "Conflicts".
+3. In the next branch, do `git fetch origin` and `git log --oneline HEAD..origin/main`. If this shows only the merge of the previous pull request, do not push. If it shows more, `main` has changes that the checks of this branch did not examine. Then do `git merge origin/main` and push, because a new base does not start the checks. If there is a conflict, obey "Conflicts".
 4. Make sure that the pull request shows only its own change and has no conflict.
 5. Tell the owner that it can be merged after its checks.
 
