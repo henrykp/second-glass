@@ -1,3 +1,4 @@
 - On a phone in landscape, the choices are now at the side of the court. You see the ball, the opponents and the full map while you decide.
-- On a wide phone in landscape, all choices and all buttons of the menu are on the screen. Before, some of them were below its edge.
+- On a wide phone in landscape, all choices are on the screen. Before, some of them were below its edge.
+- On a phone in landscape, the menu is a narrow column of icons. As in portrait, it has no button for the location and the time of day.
 - On a phone in landscape, the review is beside the replay, and the card of the tour does not cover the choices.

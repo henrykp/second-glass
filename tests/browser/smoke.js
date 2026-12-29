@@ -133,18 +133,22 @@ const err = [], steps = [];
   });
   await step('keeps the card of the tour off the decision on a phone in landscape', async () => {
     const old = p.viewportSize(), bad = [], fits = h => p.waitForFunction(h => __padel.world.box && __padel.world.box[1] === h, h); let n = 0; await p.evaluate(() => { __padel.setView('play'); __padel.stop(); });
-    for (const [width, height] of [[667, 331], [844, 390], [932, 430]]) {
+    for (const [width, height] of [[568, 270], [568, 320], [667, 331], [844, 390], [932, 430]]) {
       await p.setViewportSize({ width, height }); await fits(height);
       const r = await p.evaluate(() => {
         const A = __padel, W = A.world, render = W.render, lang = I18n.lang, was = { mode: A.cfg.mode, drill: A.cfg.drill }, o = { n: 0, bad: [] }, $ = q => document.querySelector(q), card = $('#tour'), seen = new Set(); W.render = () => {}; for (const q of ['#tour', '#dock']) $(q).style.animation = 'none';
         const see = id => {
           for (let i = 0; i < 20; i++) A.draw(1 / 60); A.tour.words(); const at = `${innerWidth} ${I18n.lang} ${id}`, c = card.getBoundingClientRect(); if (A.tour.step !== id || card.hidden) return o.bad.push(`${at}: the tour shows ${A.tour.step}`); seen.add(id); o.n++;
           if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight) o.bad.push(at + ': the card is not fully on the screen');
+          // Adjacent to the decision, the smallest phone has only 140 px, so a long text scrolls there. The button must always be visible.
+          const m = card.querySelector('.main'), k = m && m.getBoundingClientRect(); if (k && (k.top < c.top || k.bottom > c.bottom || k.left < c.left || k.right > c.right || m.scrollWidth > m.clientWidth + 1)) o.bad.push(at + ': the button is not fully visible');
+          if (card.scrollWidth > card.clientWidth + 1 || card.scrollHeight > card.clientHeight + 1 && !(innerWidth < 640 && card.classList.contains('corner'))) o.bad.push(`${at}: the text does not fit in the card, ${card.scrollWidth} × ${card.scrollHeight}`);
           for (const q of ['#dock', '#mapbox', '#rail']) { const b = $(q).getBoundingClientRect(); if (b.width && c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) o.bad.push(`${at}: the card covers ${q}`); }
         };
         const run = end => { for (let i = 0; i < 4000 && !end.test(A.S.st); i++) { A.step(1 / 60); A.draw(1 / 60); } }, best = () => A.S.spots.findIndex(s => s.good);
         const begin = mode => { A.stop(); A.cfg.mode = mode; A.cfg.drill = 'back'; A.tour.start(); A.tour.next(); A.tour.next(); A.setView('play'); A.stop(); A.newRally(7); A.tour.words(); A.start(); };
         for (const l of ['ru', 'en', 'es']) { $(`#langs [lang=${l}]`).click();
+          A.stop(); A.setView('home'); A.tour.start(); see('hello'); A.tour.next(); see('level'); A.tour.next(); see('court'); A.tour.stop(true);      // the first cards are not adjacent to the decision, so they are wider
           begin('pause'); see('watch'); run(/freeze|review/); see('ball'); A.tour.next(); see('spot'); A.chooseSpot(best()); see('time'); A.choosePhase(A.S.r.best.phase); run(/freezeB|review/); see('shot'); A.toAim(); see('part'); A.tour.stop(true);
           begin('slow'); see('watch'); run(/fly|review/); see('live'); A.tour.stop(true);
         }

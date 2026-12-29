@@ -64,6 +64,7 @@
       place(s, away);
     }
     function place(s, away) {
+      card.classList.toggle('corner', !!s.corner && !away);      // on a low screen only these cards are narrow, because the decision is adjacent to them
       const on = away ? doc.querySelector(`#views [data-view=${s.view}]`) : s.on && doc.querySelector(s.on), r = on && on.getBoundingClientRect(), W = root.innerWidth, H = root.innerHeight, w = card.offsetWidth, h = card.offsetHeight, m = 16, small = W <= 860; let x = (W - w) / 2, y = (H - h) / 2;
       ring.hidden = !r || !r.width; if (!ring.hidden) Object.assign(ring.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
       if (s.corner && !away && root.matchMedia('(orientation: landscape) and (max-height: 500px)').matches) { x = doc.getElementById('mapbox').getBoundingClientRect().right + 8; y = H - h - 8; }      // a phone in landscape: the decision is at the right, so the card is between it and the map
