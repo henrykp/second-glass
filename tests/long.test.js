@@ -46,6 +46,14 @@ test('the same decisions give the same rally, and a different decision gives a d
   const o = { seed: 7919 * 5, side: 'left', hand: 'right', foe: 'medium' }, key = p => p.legs.map(l => [l.ral.variant, l.ral.from.x, l.contact.t, l.shot].join()).join('|'); assert.equal(key(play(o)), key(play(o)));
   assert.notEqual(key(play(o)), key(play(o, (r, c, q) => q[q.ids[2]])));
 });
+test('the names of the balls and of the strengths have a translation', () => {
+  const I = require('../js/i18n.js'); require('../js/lang/en.js'); require('../js/lang/es.js');
+  for (const n of [...L.BALLS, ...Object.values(L.FOES), ...Object.keys(L.FOES).flatMap(f => legs(f).map(l => l.ral))].map(b => b.name).concat('Обычный ответ соперника')) for (const l of ['en', 'es']) assert.ok(I.DICT[l].ui[n], `${l}: ${n}`);
+});
+test('a fast ball that only the partner can reach is not an error', () => {
+  const r = D.makeRally('back', { seed: 131, side: 'right', hand: 'right', variant: 'fast' }), x = { ...r, pair: true, long: true, home: { x: -4, z: 5 }, partner: { ...r.best.stand } }, g = D.settling(x, { late: true });
+  let q = g.next(); while (!q.done) q = g.next(); assert.equal(x.best, null); assert.equal(x.who, 'pa'); assert.equal(q.value, false);
+});
 test('a bad decision ends the rally earlier', () => {
   const mean = f => { let n = 0; for (let i = 1; i <= 12; i++) n += play({ seed: i * 991, side: 'right', hand: 'right', foe: 'strong' }, f).legs.length / 12; return n; }, good = mean(), bad = mean((r, c, o) => o.ids.map(k => o[k]).sort((a, b) => a.value - b.value)[0]); assert.ok(good > bad, `${good} and ${bad}`);
 });
