@@ -72,7 +72,7 @@
   const decode = () => { if (takes) { takes.decode(root.SAMPLES); takes.decode(root.SAMPLES_MOVE); takes.decode(root.SAMPLES_AROUND); } };
   // first the ball contacts, then the movement: you can play without steps, but not without hits
   function load() {
-    const next = [['SAMPLES', 'samples'], ['SAMPLES_MOVE', 'samples-move'], ...(want && want.on ? [['SAMPLES_AROUND', 'samples-around']] : [])].find(q => !root[q[0]]); if (!next || load.on) return; load.on = true; const s = document.createElement('script'); s.src = (root.SAMPLES_AT || '') + `js/${next[1]}.js`;
+    const next = [['SAMPLES', 'samples'], ['SAMPLES_MOVE', 'samples-move'], ...(want && want.on ? [['SAMPLES_AROUND', 'samples-around']] : [])].find(q => !root[q[0]]); if (!next || load.on) return; load.on = true; const s = document.createElement('script'); s.src = (root.SAMPLES_AT || '') + `js/${next[1]}.js${root.BUILD || ''}`;
     s.onload = () => { load.on = false; decode(); if (root[next[0]]) load(); }; s.onerror = () => { load.on = false; s.remove(); }; document.head.append(s);
   }
   const wakeUp = () => { if (ctx && ctx.resume && ctx.state !== 'running') { const q = ctx.resume(); if (q && q.catch) q.catch(() => {}); } };      // Safari also has "interrupted"

@@ -124,7 +124,7 @@
     }
     key() { return this.where.night ? 'evening' : 'day'; }
     // The photo file. Only the necessary time of day loads, the other one loads later, in free time.
-    fetch(key) { const F = this.files || (this.files = {}); return F[key] = F[key] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/sky/${key}.js`; s.onload = () => { ok(root.SKY[key]); root.SKY[key] = null; }; s.onerror = () => { delete F[key]; no(new Error(key + '.js did not load')); }; document.head.append(s); }); }
+    fetch(key) { const F = this.files || (this.files = {}); return F[key] = F[key] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/sky/${key}.js${root.BUILD || ''}`; s.onload = () => { ok(root.SKY[key]); root.SKY[key] = null; }; s.onerror = () => { delete F[key]; no(new Error(key + '.js did not load')); }; document.head.append(s); }); }
     // The sky photo is unpacked once and then stays in memory.
     map(key) {
       if (this.maps[key]) return this.maps[key]; const t = new T.Texture(); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 4;

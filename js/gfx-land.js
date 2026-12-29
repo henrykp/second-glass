@@ -120,7 +120,7 @@
 
   const wait = {}, DATA = root.LAND = root.LAND || {}, pics = {}, jobs = {};
   // A photo loads once per page. This also works from disk: the file is included as a script.
-  const file = k => wait[k] = wait[k] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/land/${k}.js`; s.onload = () => ok(DATA[k]); s.onerror = () => { delete wait[k]; no(new Error(k + '.js did not load')); }; document.head.append(s); });
+  const file = k => wait[k] = wait[k] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/land/${k}.js${root.BUILD || ''}`; s.onload = () => ok(DATA[k]); s.onerror = () => { delete wait[k]; no(new Error(k + '.js did not load')); }; document.head.append(s); });
   const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const go = () => ok(i); i.decode().then(go, go); }; i.onerror = () => no(new Error('a photo did not open')); i.src = src; });
   const pixels = i => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
   const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };

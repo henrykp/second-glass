@@ -29,7 +29,7 @@ Run `git fetch origin --tags`. Then read `git show origin/main:docs/ci.md`. If i
 4. The job "Publish" waits for the approval of the owner. Then it publishes the tag, the zip file, `SHA256SUMS` and the notes.
 5. `site.yml` gets the zip file from the release and updates the public site.
 
-No step builds or examines the files a second time. No file contains the version.
+No step builds or examines the files a second time. No file contains the version of the release. The text `?v=` in `index.html` is a different value: `tools/site.js` calculates it from the contents, so all files of one release have the same value.
 
 | Type | Version |
 |---|---|
