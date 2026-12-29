@@ -38,6 +38,11 @@ test('the opponents expect a second lob: it is worth less, and a low ball is wor
   const a = value(0), b = value(1), c = value(2); assert.ok(a.lob > b.lob + 0.08 && b.lob > c.lob + 0.08, JSON.stringify([a, b, c])); assert.ok(b.low > a.low - 0.03 && c.low > c.lob, JSON.stringify([a, b, c]));
   const m = rallies('strong').flatMap(p => p.legs.slice(1).map((l, i) => [p.legs[i], l])); for (const [p, l] of m) assert.equal(l.ral.lobs, p.shot === 'lob' ? Math.min(2, p.ral.lobs + 1) : Math.max(0, p.ral.lobs - 0.5));
 });
+test('a deeper lob is better than a shorter one, also when the opponents expect it', () => {
+  // A high ball in the air that reaches the opponent at z after 0.8 s.
+  const at = z => { const n = 60, dt = 0.8 / (n - 1), pts = new Float64Array(n * 6); for (let i = 0; i < n; i++) pts.set([0, i === n - 1 ? 2.2 : 4, z, 0, 0, 0], i * 6); return { events: [{ type: 'floor', surf: 'floor', x: 0, y: 0, z: -9, t: 1 }], dur: 0.82, n, dt, pts }; };
+  for (const ready of [0, 1, 2]) { const v = [-3.5, -5, -6.5].map(z => D.judge(at(z), [{ x: 0, z }, { x: 4, z }], false, undefined, { ...L.FOES.medium, ready }).value); assert.ok(v[0] < v[1] && v[1] < v[2], `${ready}: ${v}`); }
+});
 test('a pair at the net stays there, and a good lob takes the pair forward', () => {
   let up = 0; for (const l of legs('medium').concat(legs('strong'))) { const h = l.our.result.hit; if (!h) continue; const g = L.after(l.ral, l.contact, l.shot, l.our); if (l.contact.player.z < L.NEAR && l.shot !== 'contra') assert.ok(g.net && g.z === L.NET); if (!g.held && g.net) up++; }
   assert.ok(up > 20, up + ' times forward');
