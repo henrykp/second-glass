@@ -1,0 +1,3 @@
+- The ball is smaller and more realistic when it is far away. It now becomes smaller as it flies away from you.
+- Without the flight line, a short tail behind the ball shows its last movement. It does not show where the ball goes.
+- The flight line is thinner, so that the ball stays easy to see on it.

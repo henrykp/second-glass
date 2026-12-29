@@ -2,7 +2,7 @@
 
 The [GitHub issues](https://github.com/henrykp/second-glass/issues) show the current status of the work. Refer to [issues.md](issues.md).
 
-Date of last change: 28 December 2026.
+Date of last change: 29 December 2026.
 
 ## Summary
 - Stages 1–4 are complete: physics and court, the first five drills, theory with quizzes, final check and publication.
@@ -26,7 +26,7 @@ Date of last change: 28 December 2026.
 | Realistic | No hints | Real time |
 | Custom | The user selects it | The user selects it |
 
-- **Hints about the ball.** "Full path" shows the flight line. "Direction" shows an arrow on the court and on the diagram. The two hints also show the speed and the spin in a label (`#ball`) and an arc that turns with the ball (`World.setHint`).
+- **Hints about the ball.** "Full path" shows the flight line. "Direction" shows an arrow on the court and on the diagram. The two hints also show the speed and the spin in a label (`#ball`) and an arc that turns with the ball (`World.setHint`). Without the flight line, a tail shows the last 0.3 seconds of the flight (`World.comet`).
 - **Target.** The user selects the shot, then one of six parts of the opponents' half (`PARTS` in `drills.js`). A click on the court still selects an exact point. Without pauses, the keys are A, S, D, Z, X and C.
 - **Tour** (`js/tour.js`). It starts at the first visit. The settings can start it again. The field is `cfg.tour`. A dark layer (`#tour-dark`) has holes for the controls of the step, and all other controls and shortcuts do not operate. Each step in `STEPS` lists its controls and keys. The first card has the language buttons.
 - **Settings window.** It does not use `showModal`. The theme attribute is `data-tone`, because `data-theme` belongs to the Claude page.
@@ -131,7 +131,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 283 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | 284 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name. `JOBS=2` divides the steps between two browsers. Without it, a computer with many processors uses a maximum of four. `PART=2/4` does the second of four parts |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |
