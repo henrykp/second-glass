@@ -83,6 +83,7 @@
     'Обычный мяч в заднее стекло': 'Pelota normal a la pared de fondo',
     'Отскок у самого стекла': 'Bote pegado a la pared',
     'Высокий мяч от стекла': 'Pelota alta de la pared', 'Бахада': 'Bajada', 'бахада {x}': 'bajada {x}', 'PadelBrowser: игра от задней стены': 'PadelBrowser: juego desde la pared de fondo',
+    'Слабые': 'Flojos', 'Средние': 'Medios', 'Сильные': 'Fuertes', 'Мяч в стекло на стороне партнёра': 'Pelota a la pared en el lado de tu compañero', 'Обычный ответ соперника': 'Respuesta normal del rival',
     'Быстрый мяч за спину': 'Pelota rápida a la espalda', 'Контрапаред': 'Contrapared', 'контрапаред': 'contrapared', 'PadelBrowser: смэш': 'PadelBrowser: remate', 'Padel Rules: контрапаред': 'Padel Rules: contrapared', 'Мяч отскочил от твоего стекла, но до сетки не долетел.': 'La pelota salió de tu pared, pero no llegó a la red.', 'Мяч попал в решётку на твоей половине.': 'La pelota dio en la reja de tu campo.', 'Лучшей точки нет: мяч уже за спиной.': 'No hay mejor sitio: la pelota ya está a tu espalda.',
     'Чикита': 'Chiquita', 'чикита {x}': 'chiquita {x}', 'PadelBrowser: чикита': 'PadelBrowser: chiquita', 'Padel Rules: чикита': 'Padel Rules: chiquita', 'Мяч упал сопернику в ноги, ему пришлось поднимать его снизу.': 'La pelota cayó a los pies del rival y tuvo que levantarla.',
     'Топспин-смэш': 'Remate liftado', 'топспин-смэш {x}': 'remate liftado {x}', 'Мяч отскочил и сам вернулся через сетку: соперникам его не достать.': 'La pelota botó y volvió por encima de la red: ya no pueden tocarla.',

@@ -83,6 +83,7 @@
     'Обычный мяч в заднее стекло': 'Normal ball to the back glass',
     'Отскок у самого стекла': 'Bounce close to the glass',
     'Высокий мяч от стекла': 'High ball off the glass', 'Бахада': 'Bajada', 'бахада {x}': 'bajada {x}', 'PadelBrowser: игра от задней стены': 'PadelBrowser: play off the back wall',
+    'Слабые': 'Weak', 'Средние': 'Medium', 'Сильные': 'Strong', 'Мяч в стекло на стороне партнёра': 'Ball to the glass on your partner’s side', 'Обычный ответ соперника': 'Ordinary reply',
     'Быстрый мяч за спину': 'Fast ball behind you', 'Контрапаред': 'Contrapared', 'контрапаред': 'contrapared', 'PadelBrowser: смэш': 'PadelBrowser: smash', 'Padel Rules: контрапаред': 'Padel Rules: contrapared', 'Мяч отскочил от твоего стекла, но до сетки не долетел.': 'The ball came off your own glass but did not reach the net.', 'Мяч попал в решётку на твоей половине.': 'The ball hit the fence on your side.', 'Лучшей точки нет: мяч уже за спиной.': 'There is no better spot: the ball is already behind you.',
     'Чикита': 'Chiquita', 'чикита {x}': 'chiquita {x}', 'PadelBrowser: чикита': 'PadelBrowser: chiquita', 'Padel Rules: чикита': 'Padel Rules: chiquita', 'Мяч упал сопернику в ноги, ему пришлось поднимать его снизу.': 'The ball dropped at the opponent’s feet, and they had to lift it.',
     'Топспин-смэш': 'Topspin smash', 'топспин-смэш {x}': 'topspin smash {x}', 'Мяч отскочил и сам вернулся через сетку: соперникам его не достать.': 'The ball bounced and flew back over the net: they cannot touch it.',

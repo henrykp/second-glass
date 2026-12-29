@@ -170,7 +170,7 @@
   }
   // The set that the user sees before the contact is known. t: now; without it, the moment of the bounce.
   // Before the bounce, a high ball off the glass and a fast ball have the usual set: the user must read the ball, and the name of the shot must not tell it.
-  const setAhead = (ral, bounced, t) => !bounced && ral.lob ? 'over' : !bounced && ral.back ? 'net' : bounced && (t || 0) <= highUntil(ral) ? 'high' : bounced && ral.best && !ral.pair && /late|step/.test(setFor(ral.best)) ? setFor(ral.best) : 'ground';
+  const setAhead = (ral, bounced, t) => !bounced && ral.lob ? 'over' : !bounced && ral.back ? 'net' : bounced && (t || 0) <= highUntil(ral) ? 'high' : bounced && ral.best && (!ral.pair || ral.long) && /late|step/.test(setFor(ral.best)) ? setFor(ral.best) : 'ground';
   // The quality of the contact for this shot.
   function qualityFor(id, c) {
     const fit = SHOTS[id].fit; if (!fit) return c.q;
@@ -212,7 +212,9 @@
   // From deep this is not possible, so there the old scores stay the same.
   const FORWARD = 0.2, WALK = 3.2;
   const OPP = { react: 0.32, v: 3.7, back: 3.0, reach: 0.95, top: 2.6 };
-  function judge(tr, opps, back, z) {        // opps: positions at the moment of our hit; back: they defend near the glass; z: how far from the net we hit, if the pair goes forward after this shot
+  // foe: other limits of the opponents, if the drill has a choice of their strength.
+  function judge(tr, opps, back, z, foe) {        // opps: positions at the moment of our hit; back: they defend near the glass; z: how far from the net we hit, if the pair goes forward after this shot
+    const O = foe || OPP;
     const f = tr.events.findIndex(e => e.type === 'floor'), first = tr.events[f];
     const own = tr.events.some((e, i) => i < f && e.type === 'back' && e.z > 0 && e.surf === 'glass'), bad = tr.events.find((e, i) => i < (f < 0 ? 99 : f) && e.type !== 'netcord' && !(e.z > 0 && e.surf === 'glass'));       // the own glass is allowed
     if (own && first.z > 0 && !bad) return { code: 'own', value: 0 };
@@ -222,13 +224,13 @@
     const wall = tr.events.slice(f + 1).find(e => e.type === 'back');
     const last = end ? end.t : tr.dur, b = {};
     let pick = null;
-    for (let t = OPP.react; t < last; t += 1 / 50) {
+    for (let t = O.react; t < last; t += 1 / 50) {
       P.at(tr, t, b);
-      if (b.z > -0.35 || b.y > OPP.top || b.y < 0.12) continue;
+      if (b.z > -0.35 || b.y > O.top || b.y < 0.12) continue;
       for (let i = 0; i < opps.length; i++) {
-        const ox = b.x - opps[i].x, oz = b.z - opps[i].z, need = Math.sqrt(ox * ox + oz * oz) - OPP.reach, slack = (b.z < opps[i].z - 0.4 ? OPP.back : OPP.v) * (t - OPP.react) - need;
+        const ox = b.x - opps[i].x, oz = b.z - opps[i].z, need = Math.sqrt(ox * ox + oz * oz) - O.reach, slack = (b.z < opps[i].z - 0.4 ? O.back : O.v) * (t - O.react) - need;
         if (slack < 0) continue;
-        const r = back ? rateBack(b, t < first.t, slack) : rate(b, t < first.t, slack, wall && t > wall.t, z < STEP ? clamp((WALK * t / Math.max(0.01, z - 3) - 0.6) / 0.3, 0, 1) : 0);
+        const r = back ? rateBack(b, t < first.t, slack) : rate(b, t < first.t, slack, wall && t > wall.t, z < STEP ? clamp((WALK * t / Math.max(0.01, z - 3) - 0.6) / 0.3, 0, 1) : 0, O.ready || 0);
         if (!pick || r.value < pick.value) pick = { ...r, i, t, x: b.x, y: b.y, z: b.z };
       }
     }
@@ -237,11 +239,13 @@
   }
   // The ball bounced on the other half and flew back over the net without a touch of the opponents: the bounce on our half.
   function comesBack(tr) { const f = tr.events.filter(e => e.type === 'floor'); return f[0] && f[0].z < 0 && f[1] && f[1].z > 0 && !tr.events.some(e => e.type === 'net' && e.t > f[0].t) ? f[1] : null; }
-  function rate(b, air, slack, glass, come) {
-    const far = -b.z, tight = slack < 0.25 ? 0.1 : 0;
+  // ready: the opponents expect the next lob, because this rally already had one. Then they are under it early, and it does not push them from the net so well. A deeper lob stays better than a short one.
+  const READY = 0.15;
+  function rate(b, air, slack, glass, come, ready) {
+    const far = -b.z, tight = slack < 0.25 ? 0.1 : 0, over = ready ? { code: 'bandeja', value: 0.68 - READY * ready + tight } : { code: 'deepOver', value: 0.68 + tight };
     if (air) {
-      if (far > 6.2) return { code: 'deepOver', value: 0.68 + tight };   // pushed back from the net
-      if (b.y > 1.85) return far < 4.3 ? { code: 'smash', value: 0.1 + tight } : far < 5.6 ? { code: 'bandeja', value: 0.46 + tight } : { code: 'deepOver', value: 0.68 + tight };
+      if (far > 6.2) return over;   // pushed back from the net
+      if (b.y > 1.85) return far < 4.3 ? { code: 'smash', value: 0.1 + tight } : far < 5.6 ? { code: 'bandeja', value: 0.46 - READY * ready + tight } : over;
       if (b.y > 1.15) return { code: 'highVolley', value: (far < 5 ? 0.28 : 0.45) + tight };
       if (b.y > 0.75) return { code: 'volley', value: 0.5 + tight };
       return { code: 'lowVolley', value: 0.76 + tight + FORWARD * come };
@@ -339,6 +343,22 @@
 
   function pickSpin(r) { const ks = Object.keys(SPINS); let v = r() * ks.reduce((a, k) => a + SPINS[k].w, 0); for (const k of ks) if ((v -= SPINS[k].w) <= 0) return k; return ks[0]; }
 
+  /* The best contact of the rally, and whose ball it is. false: the ball does not agree with its description V in the table of the drill.
+     It has three parts, and each can take some milliseconds: a long rally does them in different frames. */
+  function* settling(ral, V) {
+    ral.byPhase = {}; ral.best = findBest(ral, ral.home, ral.handSide, ral.pair ? 0 : ral.sx, ral.byPhase); yield null;
+    if (ral.pair) {                          // compute who of the two has the easier hit
+      if (V.who === 'me' && (!ral.best || ral.best.score < 0.4)) return false;
+      ral.paBest = findBest(ral, ral.partner, 1, 0); yield null;
+      const me = ral.best ? ral.best.score : 0, pa = ral.paBest ? ral.paBest.score : 0; if (Math.max(me, pa) < 0.4) return false;
+      ral.who = Math.abs(me - pa) < 0.1 ? 'any' : me > pa ? 'me' : 'pa';
+      if (V.who && V.who !== ral.who) return false;
+    } else if (!ral.best || ral.best.q < (V.late ? 0.3 : V.hold ? HOLDQ : ral.back ? 0.45 : 0.55)) return false;
+    if (V.late && (!ral.best || setFor(ral.best) !== 'late')) return false;
+    return !(V.best && (!ral.best || ral.best.phase !== V.best) || V.stand && ral.best && ral.who !== 'pa' && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1]) || V.ball && ral.best && ral.who !== 'pa' && (ral.best.ball.y < V.ball[0] || ral.best.ball.y > V.ball[1]));
+  }
+  function settle(ral, V) { const g = settling(ral, V); let n = g.next(); while (!n.done) n = g.next(); return n.value; }
+
   function makeRally(kind, opt) {
     const seed = opt.seed >>> 0, sx = opt.side === 'left' ? -1 : 1, handSide = opt.hand === 'left' ? -1 : 1, r = rng(seed), foe = x => (opt.foes && opt.foes[x < 0 ? 0 : 1]) === 'left' ? -1 : 1;     // foes: the hand of the opponent on your left and on your right
     const variant = opt.variant && opt.variant !== 'mix' ? opt.variant : pickVariant(kind, r), D = DRILLS[kind], V = D.variants[variant], rs = rng(seed ^ 0x5bd1e995), spinKind = kind === 'serve' && opt.spin ? opt.spin === 'mix' ? pickSpin(rs) : opt.spin : null, sp = SPINS[spinKind];
@@ -370,16 +390,7 @@
       if (variant === 'wall' && walls[0] !== 'side') continue;
       const H = V.home || D.home, Q = V.partner || D.partner, home = { x: H.x * sx, z: H.z }, partner = { x: Q.x * sx, z: Q.z };
       const ral = { spinKind, top: spinR, side: sideR, foes: [foe(from.x), foe(-from.x)], kind, seed, variant, name: V.name, sx, handSide, from, spin, v: a.v, speed: a.speed, target, tr, walls, phases: phasesOf(tr), opps, home, partner, serve: kind === 'serve', back: !!D.back, pair: !!D.pair, hold: !!V.hold, lob: !!V.lob, up: !!V.up, swap: !!V.swap, read: V.lob ? 0.7 : READ_T };
-      ral.byPhase = {}; ral.best = findBest(ral, home, handSide, D.pair ? 0 : sx, ral.byPhase);
-      if (D.pair) {                          // whose ball: compute who of the two has the easier hit
-        if (V.who === 'me' && (!ral.best || ral.best.score < 0.4)) continue;
-        ral.paBest = findBest(ral, partner, 1, 0);
-        const me = ral.best ? ral.best.score : 0, pa = ral.paBest ? ral.paBest.score : 0; if (Math.max(me, pa) < 0.4) continue;
-        ral.who = Math.abs(me - pa) < 0.1 ? 'any' : me > pa ? 'me' : 'pa';
-        if (V.who && V.who !== ral.who) continue;
-      } else if (!ral.best || ral.best.q < (V.late ? 0.3 : V.hold ? HOLDQ : D.back ? 0.45 : 0.55)) continue;
-      if (V.late && setFor(ral.best) !== 'late') continue;
-      if (V.best && ral.best.phase !== V.best || V.stand && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1]) || V.ball && (ral.best.ball.y < V.ball[0] || ral.best.ball.y > V.ball[1])) continue;
+      if (!settle(ral, V)) continue;
       if (opt.phase && (!ral.best || ral.best.phase !== opt.phase)) continue;
       return ral;
     }
@@ -473,12 +484,14 @@
   function phaseAt(ral, t) { for (const ph of PHASES) { const w = ral.phases[ph]; if (w && t >= w[0] - 0.03 && t <= w[1] + 0.03) return ph; } return null; }
 
   // Do the opponents defend at the back at the moment of this contact?
-  const foesBack = (ral, c) => ral.back && !(ral.up && c.phase !== 'air');
+  // In a long rally the opponents move between the hits, so their positions tell it. In a drill with one hit, the drill tells it.
+  const DEEP = -5.4;
+  const foesBack = (ral, c, opps) => ral.long ? (opps[0].z + opps[1].z) / 2 < DEEP : ral.back && !(ral.up && c.phase !== 'air');
   // The result of a shot in this rally. swap: the two partners change sides after a lob behind the partner. Until they are in their new places, a part of the court is open.
   // Thus a ball that the opponents touch early is worth less: the lesson recommends a lob, because it gives time.
   const SWAP = { t: 1.5, over: 0.7, cost: 0.25 };
   function outcome(ral, c, id, tr, opps) {
-    const j = judge(tr, opps, foesBack(ral, c), SHOTS[id].go ? c.ball.z : undefined);
+    const j = judge(tr, opps, foesBack(ral, c, opps), SHOTS[id].go ? c.ball.z : undefined, ral.foe);
     if (ral.swap && j.hit) j.value *= 1 - SWAP.cost * clamp((SWAP.t - j.hit.t) / SWAP.over, 0, 1);
     return j;
   }
@@ -494,6 +507,7 @@
     const d = Math.hypot(best.x - o.x, best.z - o.z), wait = Math.min(0.3, Math.max(0.08, h.t - 0.1 - d / 3.6 - 0.15)), T = Math.max(0.1, h.t - 0.04 - wait), a = 24, q = a * a * T * T - 2 * a * d;
     return { x: best.x, z: best.z, fh: best.fh, wait, v: clamp(q > 0 ? a * T - Math.sqrt(q) : 6, 2.4, 6) };      // the acceleration is a part of the travel time
   }
+
 
   /* ---------- Expected result of a shot ---------- */
   const TRY = { maxFloor: 2, tmp: true };
@@ -546,7 +560,7 @@
     return { tr, result: outcome(ral, contact, id, tr, opps), opps, id, target };
   }
 
-  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, comesBack, foesBack, isOver, OVER, NEAR, STEP, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
+  const api = { settling, phasesOf, DEEP, FOE: OPP, SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, comesBack, foesBack, isOver, OVER, NEAR, STEP, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
   root.Drills = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
