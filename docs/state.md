@@ -112,7 +112,7 @@ Date of last change: 28 December 2026.
 
 **Tempo of a rally.** `cfg.mode` is the tempo of the next rally. The rally in progress keeps its tempo in `S.mode`.
 
-**Set** (`set` in `main.js`): 10 rallies of one drill, or 3 long rallies. The history of the long rally is separate for each strength of the opponents. A new page load deletes it. A repeated ball (`S.again`) does not count.
+**Set** (`set` in `main.js`): 10 rallies of one drill, or 3 long rallies. A new page load deletes the set. A repeated ball (`S.run.again`) does not count. The history of the long rally is separate for each strength of the opponents.
 
 **Browser storage.** `padel.v1` contains the settings, the scores and the sets. `padel.theory` contains the quiz answers. Users already have data in this format, so do not break it.
 
