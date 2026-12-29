@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^keeps the card of the tour/, 3], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
 const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
@@ -130,6 +130,30 @@ const err = [], steps = [];
     await p.setViewportSize(old); await fits(old.height); if (process.env.SHOW) console.log(JSON.stringify(tracks)); assert.deepEqual(bad, []); assert.ok(sum.labels > 1000, 'the label was visible: ' + sum.labels);
     assert.ok(sum.seen > sum.spots * 0.25, `${sum.seen} of ${sum.spots} places are in the free part of the picture`);      // the other places are beside the player or behind, and the map shows them
     return `${sum.n} panels, ${sum.seen} of ${sum.spots} places`;
+  });
+  await step('keeps the card of the tour off the decision on a phone in landscape', async () => {
+    const old = p.viewportSize(), bad = [], fits = h => p.waitForFunction(h => __padel.world.box && __padel.world.box[1] === h, h); let n = 0; await p.evaluate(() => { __padel.setView('play'); __padel.stop(); });
+    for (const [width, height] of [[667, 331], [844, 390], [932, 430]]) {
+      await p.setViewportSize({ width, height }); await fits(height);
+      const r = await p.evaluate(() => {
+        const A = __padel, W = A.world, render = W.render, lang = I18n.lang, was = { mode: A.cfg.mode, drill: A.cfg.drill }, o = { n: 0, bad: [] }, $ = q => document.querySelector(q), card = $('#tour'), seen = new Set(); W.render = () => {}; for (const q of ['#tour', '#dock']) $(q).style.animation = 'none';
+        const see = id => {
+          for (let i = 0; i < 20; i++) A.draw(1 / 60); A.tour.words(); const at = `${innerWidth} ${I18n.lang} ${id}`, c = card.getBoundingClientRect(); if (A.tour.step !== id || card.hidden) return o.bad.push(`${at}: the tour shows ${A.tour.step}`); seen.add(id); o.n++;
+          if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight) o.bad.push(at + ': the card is not fully on the screen');
+          for (const q of ['#dock', '#mapbox', '#rail']) { const b = $(q).getBoundingClientRect(); if (b.width && c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) o.bad.push(`${at}: the card covers ${q}`); }
+        };
+        const run = end => { for (let i = 0; i < 4000 && !end.test(A.S.st); i++) { A.step(1 / 60); A.draw(1 / 60); } }, best = () => A.S.spots.findIndex(s => s.good);
+        const begin = mode => { A.stop(); A.cfg.mode = mode; A.cfg.drill = 'back'; A.tour.start(); A.tour.next(); A.tour.next(); A.setView('play'); A.stop(); A.newRally(7); A.tour.words(); A.start(); };
+        for (const l of ['ru', 'en', 'es']) { $(`#langs [lang=${l}]`).click();
+          begin('pause'); see('watch'); run(/freeze|review/); see('ball'); A.tour.next(); see('spot'); A.chooseSpot(best()); see('time'); A.choosePhase(A.S.r.best.phase); run(/freezeB|review/); see('shot'); A.toAim(); see('part'); A.tour.stop(true);
+          begin('slow'); see('watch'); run(/fly|review/); see('live'); A.tour.stop(true);
+        }
+        for (const s of TourCore.STEPS) if (s.corner && !seen.has(s.id)) o.bad.push(`${innerWidth}: no test of the step ${s.id}`);
+        $(`#langs [lang=${lang}]`).click(); for (const q of ['#tour', '#dock']) $(q).style.animation = ''; Object.assign(A.cfg, was); W.render = render; A.newRally(7); return o;
+      });
+      n += r.n; bad.push(...r.bad);
+    }
+    await p.setViewportSize(old); await fits(old.height); assert.deepEqual(bad, []); return `${n} cards`;
   });
   await step('plays every drill', async () => {
     const r = await p.evaluate(() => {
