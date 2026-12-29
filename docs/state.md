@@ -102,7 +102,7 @@ Date of last change: 28 December 2026.
 
 **Coordinates.** The x axis goes across the court (−5…5). The z axis goes along the court (−10…10), and y goes up. Your half is z > 0, and the net is z = 0. The code describes scenes for a player on the right. For the left side, `sx` mirrors the x axis.
 
-**Rally states** (`S.st`): `ready` → `pre` → `fly` → `freezeA` (position and timing) → `fly` → `freezeB` (shot, then target: `S.aiming`) → `out` → `review`. After rally 10, the state is `summary`. Without pauses there is no `freezeA` or `freezeB`.
+**Rally states** (`S.st`): `ready` → `pre` → `fly` → `freezeA` (position and timing) → `fly` → `freezeB` (shot, then target: `S.aiming`) → `out` → `review`. After the last rally of a set, the state is `summary`. Without pauses there is no `freezeA` or `freezeB`.
 
 **Long rally.** A rally has one or more exchanges. An exchange starts at the hit of an opponent and ends at their next hit. `S` is the exchange that you see, with its own time. `S.run.legs` has all exchanges, `S.base` is the start of the exchange in the time of the rally, and `S.cut` is the end. The other drills have one exchange.
 - `strike` starts the calculation of the next ball (`growth`). `step` does one part of it in each frame while the ball flies to the opponents.
@@ -131,7 +131,7 @@ npx playwright install chromium webkit
 
 | Command | Function |
 |---|---|
-| `npm test` | 276 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
+| `npm test` | 277 tests. Tools: the release script and the state of a pull request. App: physics, drills, shots, levels, targets, tour, spin, movement, ball, racket, court, surroundings, markers, sound, languages, theory and colors |
 | `npm run test:smoke` | Opens the app in a browser, plays all drills and opens all theory topics. An error stops it. Add `-- webkit` for the Safari engine. `ONLY=tour` does only the steps with this word in their name. `JOBS=2` divides the steps between two browsers. Without it, a computer with many processors uses a maximum of four. `PART=2/4` does the second of four parts |
 | `npm run lint` | ESLint |
 | `npm run lint:docs` | Language and links of the documents |

@@ -33,9 +33,9 @@
   const mid = a => (a[0] + a[1]) / 2;
   const placeOf = z => z < NEAR ? 'net' : z < HALF ? 'way' : 'back';
 
-  // The first exchange: a serve. foe: the strength of the opponents.
+  // The first exchange: a serve with a random spin. The user selects the spin only in the drill for the return. foe: the strength of the opponents.
   function start(opt) {
-    const r = D.makeRally('long', { spin: 'mix', ...opt }); r.long = true; r.foe = FOES[opt.foe] || FOES.medium; r.by = 0; r.n = 1; r.lobs = 0; r.tr.foesUp = true; return r;
+    const r = D.makeRally('long', { ...opt, spin: 'mix' }); r.long = true; r.foe = FOES[opt.foe] || FOES.medium; r.by = 0; r.n = 1; r.lobs = 0; r.tr.foesUp = true; return r;
   }
 
   /* Where our pair goes after its hit. A pair at the net keeps it. From the back it goes forward behind a lob, a chiquita, or any ball that sends the opponents to their glass. */
