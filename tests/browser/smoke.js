@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 8], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
 const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
@@ -94,12 +94,12 @@ const err = [], steps = [];
     return `far hit +${r.foe.more.toFixed(1)} dB, own hit +${r.own.more.toFixed(1)} dB`;
   });
   await step('shows the court beside the decision on a phone in landscape', async () => {
-    const old = p.viewportSize(), sum = { n: 0, spots: 0, seen: 0 }, bad = [];
+    const old = p.viewportSize(), sum = { n: 0, spots: 0, seen: 0, labels: 0 }, tracks = [], bad = [];
     await p.evaluate(() => { __padel.setView('play'); __padel.stop(); }); const fits = h => p.waitForFunction(h => __padel.world.box && __padel.world.box[1] === h, h);
     for (const [width, height] of [[667, 331], [844, 390], [932, 430]]) {
       await p.setViewportSize({ width, height }); await fits(height);
       const r = await p.evaluate(() => {
-        const A = __padel, W = A.world, render = W.render, lang = I18n.lang, was = { mode: A.cfg.mode, drill: A.cfg.drill }, o = { n: 0, spots: 0, seen: 0, bad: [] }, $ = q => document.querySelector(q), box = e => e.getBoundingClientRect(); $('#dock').style.animation = 'none'; A.stop(); A.setView('play'); A.stop(); W.render = () => {};
+        const A = __padel, W = A.world, render = W.render, lang = I18n.lang, was = { mode: A.cfg.mode, drill: A.cfg.drill }, o = { n: 0, spots: 0, seen: 0, labels: 0, tracks: [], bad: [] }, $ = q => document.querySelector(q), box = e => e.getBoundingClientRect(); $('#dock').style.animation = 'none'; A.stop(); A.setView('play'); A.stop(); W.render = () => {};
         const hit = (a, b) => a.width && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
         const look = name => {
           for (let i = 0; i < 40; i++) A.draw(1 / 60); const dock = $('#dock'), d = box(dock), chip = $('#ball'), say = t => o.bad.push(`${innerWidth} ${I18n.lang} ${name}: ${t}`); o.n++;
@@ -114,12 +114,20 @@ const err = [], steps = [];
             if (l === 'en') for (const q of A.S.spots) { const v = W.project(new THREE.Vector3(q.x, 0.05, q.z)), x = v && box($('#stage')).left + (v.x + 1) / 2 * W.box[0], y = v && (1 - v.y) / 2 * W.box[1], e = v && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && document.elementFromPoint(x, y); o.spots++; if (e && e.id === 'view') o.seen++; }
             A.chooseSpot(0); look(d + ' moment'); A.choosePhase(A.S.r.best ? A.S.r.best.phase : 'pa'); run(/freezeB|review/); if (A.S.st === 'freezeB') { look(d + ' shot'); A.toAim(); if (A.S.aiming) look(d + ' target'); }
             A.cfg.mode = 'slow'; A.newRally(7919); A.start(); run(/fly|review/); look(d + ' live');
+            // The label must find a free place for each position of the ball, also with a wide font. The long rally has the largest score.
+            if (d === 'back' || d === 'long') { const project = W.project, chip = $('#ball'), wide = [chip, $('#hud')]; for (const e of wide) e.style.letterSpacing = '.09em'; chip.dataset.k = ''; chip.innerHTML = ''; A.S.walls = null; let taken = '';
+            for (let x = -0.98; x < 1; x += 0.196) for (let y = -0.98; y < 1; y += 0.196) { W.project = () => ({ x, y }); A.draw(0); if (!chip.hidden) { o.labels++; for (const q of ['#dock', '#mapbox', '#hud']) if (hit(box(chip), box($(q)))) taken = `the speed covers ${q} with the ball at ${x.toFixed(2)}, ${y.toFixed(2)}`; } }
+            W.project = project; for (const e of wide) e.style.letterSpacing = ''; chip.dataset.k = ''; chip.innerHTML = ''; A.S.walls = null; if (taken) o.bad.push(`${innerWidth} ${l} ${d}: ${taken}`); }
+            // The line of the review: the contacts have names where there is space, and the names do not touch. One language is sufficient, because the names have almost the same length.
+            if (l !== 'ru') continue; for (let i = 0; i < 9000 && A.S.st !== 'review'; i++) A.step(1 / 60); if (A.S.st !== 'review') { o.bad.push(d + ': no review'); continue; }
+            const track = box($('#time .track')), names = [...document.querySelectorAll('#time .track span')], full = names.filter(e => e.textContent.trim()).map(box); if (box($('#time')).right > box($('#sheet')).left) o.bad.push(`${innerWidth} ${l} ${d}: the review covers the line`);
+            o.tracks.push([innerWidth, l, d, Math.round(track.width), names.length, full.length]); if (names.length > 3 && full.length < 2) o.bad.push(`${innerWidth} ${l} ${d}: the line has only ${full.length} name`); for (let i = 1; i < full.length; i++) if (full[i].left < full[i - 1].right) o.bad.push(`${innerWidth} ${l} ${d}: two names of the line touch`);
           } }
         document.querySelector(`#langs [lang=${lang}]`).click(); $('#dock').style.animation = ''; Object.assign(A.cfg, was); W.render = render; A.newRally(7); return o;
       });
-      sum.n += r.n; sum.spots += r.spots; sum.seen += r.seen; bad.push(...r.bad);
+      sum.n += r.n; sum.spots += r.spots; sum.seen += r.seen; sum.labels += r.labels; tracks.push(...r.tracks); bad.push(...r.bad);
     }
-    await p.setViewportSize(old); await fits(old.height); assert.deepEqual(bad, []);
+    await p.setViewportSize(old); await fits(old.height); if (process.env.SHOW) console.log(JSON.stringify(tracks)); assert.deepEqual(bad, []); assert.ok(sum.labels > 1000, 'the label was visible: ' + sum.labels);
     assert.ok(sum.seen > sum.spots * 0.25, `${sum.seen} of ${sum.spots} places are in the free part of the picture`);      // the other places are beside the player or behind, and the map shows them
     return `${sum.n} panels, ${sum.seen} of ${sum.spots} places`;
   });

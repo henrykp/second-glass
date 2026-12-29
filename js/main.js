@@ -442,13 +442,13 @@
     if (LOW.matches) { const q = beside(x, y, w, h); chip.style.transform = `translate(${q[0]}px,${q[1]}px)`; return; }
     chip.style.transform = `translate(${Math.round(Drills.clamp(right ? x + 34 : x - 34 - chip.w, 12, w - chip.w - 12))}px,${Math.round(Drills.clamp(y - chip.h - 14, 12, low - chip.h))}px)`;
   }
-  /* On a low screen the panels are at the sides of the court, so the label looks for a free place near the ball: above it, above it after the score, then below it, and at the end below the score.
+  /* On a low screen the panels are at the sides of the court, so the label looks for a free place near the ball: above it, above it after the score, then below it. The last place is below the score, between the map and the decision: it is always free.
      It keeps its place while the place is free, because a label that jumps is difficult to read. */
   function beside(x, y, w, h) {
     const walls = S.walls || (S.walls = ['hud', 'mapbox', 'dock'].map($).filter(e => e.offsetWidth).map(e => [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight])), fit = (a, b) => [Math.round(Drills.clamp(a, 8, w - chip.w - 8)), Math.round(Drills.clamp(b, 8, h - chip.h - 8))];
     const up = y - chip.h - 14, down = y + 18, right = x + 34, left = x - 34 - chip.w, edge = k => Math.max(...walls.filter(q => q[0] < w / 2).map(q => q[2] + 8), k), end = Math.min(...walls.filter(q => q[0] > w / 2).map(q => q[0] - 8 - chip.w), right);
-    const L = [[right, up], [left, up], [edge(right), up], [right, down], [left, down], [end, down], [end, $('hud').offsetTop + $('hud').offsetHeight + 8]].map(q => fit(...q)), free = q => walls.every(b => q[0] >= b[2] || q[0] + chip.w <= b[0] || q[1] >= b[3] || q[1] + chip.h <= b[1]);
-    if (!(S.beside >= 0 && free(L[S.beside]))) S.beside = Math.max(0, L.findIndex(free)); return L[S.beside];
+    const L = [[right, up], [left, up], [edge(right), up], [right, down], [left, down], [end, down], [Math.max(end, $('mapbox').offsetLeft + $('mapbox').offsetWidth + 8), $('hud').offsetTop + $('hud').offsetHeight + 8]].map(q => fit(...q)), free = q => walls.every(b => q[0] >= b[2] + 4 || q[0] + chip.w + 4 <= b[0] || q[1] >= b[3] + 4 || q[1] + chip.h + 4 <= b[1]);
+    if (!(S.beside >= 0 && free(L[S.beside]))) { const k = L.findIndex(free); S.beside = k < 0 ? L.length - 1 : k; } return L[S.beside];
   }
   // Contact points on the visible lines: yellow for the opponent's ball, white for our shot.
   function touches(rev, hint) {
@@ -600,7 +600,7 @@
   const A0 = -0.35, frac = t => cl((t - A0) / (finale() - A0)), at = t => `calc(10px + ${frac(t).toFixed(4)} * (100% - 20px))`;
   function timeline() {
     if (S.st !== 'review') return put('time', '');
-    const c = S.contact ? S.contact.t : null, L = [[0, $t('соперник')]], w = $('stage').clientWidth - (small() ? 0 : 440) - 140;
+    const c = S.contact ? S.contact.t : null, L = [[0, $t('соперник')]], sw = $('stage').clientWidth, w = sw - (LOW.matches ? Math.min(340, sw * 0.46) + 118 : (small() ? 0 : 440) + 140);      // the width of the line: LOW has a smaller review sheet, as in app.css
     for (const e of S.long.events) if (e.t < (c === null ? S.miss + 0.01 : c)) L.push([e.t, e.type === 'floor' ? $t('пол') : e.surf === 'glass' ? $t('стекло') : e.type === 'side' || e.type === 'back' ? $t('решётка') : '']);
     if (c !== null) { L.push([c, S.by === 'pa' ? $t('партнёр') : $t('твой удар'), 1]); const h = S.our.result.hit; if (h) L.push([c + h.t, $t('ответ')]); }
     // A long rally has too many contacts for the line: only the hits of our pair have a mark, with the numbers of the review.
