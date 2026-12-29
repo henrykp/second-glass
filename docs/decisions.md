@@ -278,7 +278,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **Some questions have more than one correct answer.** The explanation gives the reason.
 - **An incorrect answer returns at the end of the quiz.** Two correct answers in sequence remove it from the error list.
 - **The topic about the long rally tells the user to change the shot after a lob.** The review gives the same advice, because the opponents then wait deeper. We found no source that says this directly. We know the pages of the LTA about match tactics and of HEAD only from search results. They recommend patience, a lob to get time, and a good moment for the move to the net.
-- **Sources.** We read the LTA Padel pages. We read the PadelBrowser page about the back wall. We know the other pages of PadelBrowser and The Padel School only from search results. The LTA does not tell who plays the middle ball or when to change sides.
+- **Sources.** We read the LTA Padel pages, but not the page about match tactics. We read the PadelBrowser page about the back wall. We know the other pages of PadelBrowser and The Padel School only from search results. The LTA does not tell who plays the middle ball or when to change sides.
 
 ### Repository and open source
 - **The repository is public.** The owner decided this on 27 December 2026. The history shows the name `henrykp` and the no-reply address of GitHub, because the owner did not want to show their name and email. Use this address for new commits.
