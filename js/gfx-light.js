@@ -98,7 +98,7 @@
       const follow = () => {
         const b = world.ball, t = world.trail, k = cones.keep.value; if (!b.visible) { k.set(0, 1, 0, 0); return; }
         const p = b.position; k.set(NIGHT.clear, NIGHT.room, NIGHT.ball, 0); cones.ball.value.set(p.x, p.y, p.z, b.geometry.parameters.radius * b.scale.x * 1.25); cones.tail.value.copy(cones.ball.value);
-        if (t.visible) cones.tail.value.set(world.tail.x, world.tail.y, world.tail.z, 0);
+        if (t.visible || world.comet.visible) cones.tail.value.set(world.tail.x, world.tail.y, world.tail.z, 0);
       };
       const aim = place => {
         if (night) {

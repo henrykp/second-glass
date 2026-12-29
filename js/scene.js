@@ -2,7 +2,7 @@
    Static items are joined into a few large meshes, so a frame has approximately thirty draw calls and not five hundred. */
 (function (root) {
   'use strict';
-  const T = THREE, { COURT, BALL, netHeight } = root.Physics, { mat, V, Bake } = root.Figures;
+  const T = THREE, { COURT, BALL, netHeight } = root.Physics, { mat, V, Bake } = root.Figures, LINE = 0.0052;      // LINE: half of the thickness of the flight line, radians
 
   function canvasTex(w, h, draw, rep) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -140,6 +140,8 @@
       this.blob = new T.Mesh(new T.CircleGeometry(0.075, 24), new T.MeshBasicMaterial({ color: '#04142c', transparent: true, opacity: 0.5, depthWrite: false })); this.blob.rotation.x = -Math.PI / 2; this.blob.position.y = 0.014; S.add(this.blob);
       // The trail of the ball: a ribbon that becomes narrow at the end. tail: its end, which the floodlight beams need.
       this.trailN = 16; this.trail = new Ribbon(this.trailN + 1, '#eaf56a', { wide: BALL.r, edge: 0.7, ink: '#eaf56a', opacity: 0.42 }); this.tail = V(0, 0, 0); S.add(this.trail);
+      // Without the flight line, a longer and brighter tail with a dark edge replaces the trail. It shows only the past, not where the ball goes.
+      this.cometN = 26; this.comet = new Ribbon(this.cometN + 1, '#eaf56a', { wide: BALL.r, edge: 0.7, opacity: 0.85 }); S.add(this.comet);
       this.stand = disc('#ffffff', { r: 0.36, line: 0.05, fill: 0.22 }); this.ideal = disc('#8fe0b3', { r: 0.54, line: 0.06, fill: 0.2, ticks: 0.12 }); this.hover = disc('#ffffff', { r: 0.33, line: 0.03, opacity: 0.6 }); this.reach = disc('#ffffff', { r: Drills.REACH, line: 0.024, fill: 0.05, opacity: 0.55 });
       this.target = disc('#ffffff', { r: 0.42, line: 0.05, fill: 0.16, dot: 0.09, ticks: 0.16 });
       this.up = V(0, 1, 0);
@@ -150,11 +152,11 @@
       });
       const pool = (n, o) => Array.from({ length: n }, () => { const m = new Disc('#ffffff', o); m.visible = false; m.renderOrder = 3; S.add(m); return m; });
       this.marks = pool(6, { r: 0.09, line: 0.03 }); this.bounces = pool(10, { r: 0.13, line: 0.026, fill: 0.25, dot: 0.035 });      // a flash at the moment of the contact and permanent contact points on the flight line
-      this.tv = V(0, 0, 0); this.tq = new T.Quaternion(); const line = c => { const l = new Ribbon(1500, c, { thin: 0.0052, edge: 0.55, opacity: 0.95 }); l.renderOrder = 2; S.add(l); return l; }; this.path1 = line('#f3ff5c'); this.path2 = line('#ffffff');
+      this.tv = V(0, 0, 0); this.tq = new T.Quaternion(); const line = c => { const l = new Ribbon(1500, c, { thin: LINE, edge: 0.55, opacity: 0.95 }); l.renderOrder = 2; S.add(l); return l; }; this.path1 = line('#f3ff5c'); this.path2 = line('#ffffff');
       this.arrow = line('#f3ff5c'); this.curl = line('#f3ff5c');
       // the selected part of the opponents' half; it has small cells because the panorama bends large planes
       this.part = new T.Mesh(new T.PlaneGeometry(1, 1, 16, 16), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.24, depthWrite: false })); this.part.rotation.x = -Math.PI / 2; this.part.position.y = 0.012; this.part.visible = false; S.add(this.part);
-      this.overlays = [this.part, this.arrow, this.curl, this.stand, this.ideal, this.hover, this.reach, this.target, this.path1, this.path2, this.trail, this.blob, ...this.spots, ...this.marks, ...this.bounces];
+      this.overlays = [this.part, this.arrow, this.curl, this.stand, this.ideal, this.hover, this.reach, this.target, this.path1, this.path2, this.trail, this.comet, this.blob, ...this.spots, ...this.marks, ...this.bounces];
     }
     setPath(l, tr, t0, t1) {
       if (!tr) { l.visible = false; return; }
@@ -196,16 +198,21 @@
     press(events, t) {
       const e = events.find(x => Math.abs(x.t - t) < 0.012); let n = null; if (e) { const c = Math.max(0, 1 - Math.abs(e.t - t) / 0.012); n = e.type === 'floor' ? { x: 0, y: 1, z: 0 } : e.type === 'side' ? { x: -Math.sign(e.x), y: 0, z: 0 } : e.type === 'back' ? { x: 0, y: 0, z: -Math.sign(e.z) } : null; this.felt.squash(n, 0.3 * c); } else this.felt.squash(null, 0);
     }
-    // ballAt(t) → point; events: contacts {t, type, x, y, z}
-    drawBall(ballAt, t, events, trailStep) {
-      const b = ballAt(t); this.ball.visible = this.blob.visible = !!b; if (!b) { this.trail.visible = false; return; }
-      // a distant ball is slightly enlarged: otherwise it is smaller than three pixels. So that the large ball does not sink into the floor and the glass, it is moved into the court near surfaces.
-      this.ball.position.set(b.x, b.y, b.z); const eye = this.cam.position.distanceTo(this.ball.position), far = Math.max(1, Math.min(3, eye / 5)) * (this.fine ? 1 + 0.2 * Math.max(0, Math.min(1, (eye - 1.5) / 2.5)) : 1), big = BALL.r * ((this.fine ? 1 : 1.2) * far - 1), off = d => big * Math.exp(-Math.max(0, d) / 0.35);
+    // The width of a real ball at this distance, in CSS pixels, in the middle of the frame.
+    ballPx(eye) { return BALL.r / eye * (this.box ? this.box[1] : 900) / (this.wide ? this.pano.m.y : Math.tan(this.cam.fov * Math.PI / 360)); }
+    // The line becomes thinner by the same share as the ball 10 m away. On a phone the ball keeps its old size, and so does the line.
+    slim() { const { scale } = root.FeltBall; return scale(10, this.ballPx(10), this.fine) / scale(10, 0, this.fine); }
+    // ballAt(t) → point; events: contacts {t, type, x, y, z}; review: the ball and its line stay large, because the camera is far away; comet: the long tail for the levels without the flight line
+    drawBall(ballAt, t, events, { review, comet }) {
+      const b = ballAt(t); this.ball.visible = this.blob.visible = !!b; this.trail.visible = this.comet.visible = false; if (!b) return;
+      // a distant ball is slightly enlarged: otherwise it is smaller than three pixels (see scale in ball.js). So that the large ball does not sink into the floor and the glass, it is moved into the court near surfaces.
+      this.ball.position.set(b.x, b.y, b.z); const eye = this.cam.position.distanceTo(this.ball.position), far = root.FeltBall.scale(eye, review ? 0 : this.ballPx(eye), this.fine), big = BALL.r * ((this.fine ? 1 : 1.2) * far - 1), off = d => big * Math.exp(-Math.max(0, d) / 0.35);
       const lift = q => { if (Math.abs(q.x) < 5 && Math.abs(q.z) < 10) { q.x -= Math.sign(q.x) * off(5 - BALL.r - Math.abs(q.x)); q.z -= Math.sign(q.z) * off(10 - BALL.r - Math.abs(q.z)); } q.y += off(q.y - BALL.r); return q; };
       lift(this.ball.position); this.ball.scale.setScalar(far); this.turn(events, t); if (this.fine) { this.felt.near(eye); this.press(events, t); }
       this.blob.position.x = b.x; this.blob.position.z = b.z; const k = Math.min(1, b.y / 5); this.blob.scale.setScalar(1 + k * 1.3); this.blob.material.opacity = 0.55 - 0.38 * k;
-      const q3 = this.tv, R = this.trail; R.begin(); R.add(this.ball.position.x, this.ball.position.y, this.ball.position.z, 0, far * 0.95, 1);
-      for (let i = 0; i < this.trailN; i++) { const q = ballAt(t - (i + 1) * trailStep); if (!q) break; const u = 1 - (i + 1) / this.trailN; lift(q3.set(q.x, q.y, q.z)); R.add(q3.x, q3.y, q3.z, 0, far * (0.25 + 0.7 * u), u * u); this.tail.copy(q3); } R.end();
+      this.path1.material.uniforms.thin.value = review ? LINE : LINE * this.slim();      // the small ball must stay wider than its line
+      const q3 = this.tv, R = comet ? this.comet : this.trail, N = comet ? this.cometN : this.trailN, trailStep = comet ? 0.0115 : review ? 0.02 : 0.011; R.begin(); R.add(this.ball.position.x, this.ball.position.y, this.ball.position.z, 0, far * 0.95, 1);
+      for (let i = 0; i < N; i++) { const q = ballAt(t - (i + 1) * trailStep); if (!q) break; const u = 1 - (i + 1) / N; lift(q3.set(q.x, q.y, q.z)); R.add(q3.x, q3.y, q3.z, 0, far * (0.25 + 0.7 * u), comet ? u : u * u); this.tail.copy(q3); } R.end();
       // The ring fades before the ball arrives: a yellow ball on a yellow ring is not visible.
       for (const m of this.bounces) if (m.visible) m.material.opacity = 1 - 0.8 * Math.max(0, Math.min(1, (t - m.userData.e.t + 0.22) / 0.16));
       const live = events.filter(e => t >= e.t && t - e.t < 0.7 && e.type !== 'out').slice(-6);

@@ -99,7 +99,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 ### Ball, movement and speed
 - **The floor removes 75% of the ball slip** (`grip` in `physics.js`). Before this change, too much backspin stayed after the glass, and the second bounce was incorrect. We adjusted the value by behavior, because we did not find measurements.
 - **The app calculates the contact in the step.** Thus the ball does not become slow near a surface.
-- **A ball far away is larger than in reality.** Near the floor and the glass, the app moves it into the court so that it does not sink.
+- **A ball far away is larger than in reality, but only as much as necessary** (`scale` in `js/ball.js`). Before, it was 9–12 pixels wide from 5 m to 16 m, and the owner found it too big. A real ball is only 2–3 pixels wide at the other end of the court. Now the ball has its real size until it is approximately 6 pixels wide. In the review and in a small window it keeps the old size. Near the floor and the glass, the app moves it into the court so that it does not sink.
 - **The feet do not slide.** The app knows all steps before the rally starts.
 - **At the hit, the racket points at the target.** The user reads this signal. Do not remove it.
 - **The shot calculation gives the side of the swing** (`fh`). The ball position in each frame does not change it.
@@ -150,7 +150,8 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The dirt on the glass is weak.** The user must see the ball and the players behind the glass.
 - **The ball is felt near the player and one bright color far away.** The user must see the ball first. The felt is dark at a distance.
 - **The markers are the same at all levels.** They are a part of the interface, not of the graphics. The Basic level keeps its old court, ball and arm.
-- **The flight of the ball is a line, not points.** A line is easier to follow, and rings show where the ball touches the floor and the glass. The points also showed the speed, and the line does not.
+- **The flight of the ball is a line, not points.** A line is easier to follow, and rings show where the ball touches the floor and the glass. The points also showed the speed, and the line does not. During the rally the line is approximately 30% thinner than in the review, because the ball must be wider than its line. On a phone the ball and the line keep their old size.
+- **Without the flight line, the ball has a tail** (`comet` in `js/scene.js`). The owner asked for it. It shows the last 0.3 seconds of the flight. It does not show the next bounce, because the user must read the ball. It also makes the smaller ball easier to find.
 - **The head moves only a small distance.** Large movements can make the user feel sick. The app obeys the reduced motion setting of the system.
 - **The free hand is out of view in the ready position.** The racket is at the side of the picture so that it does not hide the court, and the free hand cannot reach it there.
 - **Trees are pictures with real light, not models.** They stand more than 10 m from the player. A tree model has millions of triangles, and the browser cannot draw them.

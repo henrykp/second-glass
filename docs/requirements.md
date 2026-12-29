@@ -61,6 +61,8 @@ The app teaches strategy and trains decisions. It includes individual skills: th
 | 49 | A new user can select the language at the start of the tour | complete, no feedback yet |
 | 50 | A release without a pull request, from the files that the checks examined. Conventional Commits give the version | complete, not used for a release yet. Refer to [ci.md](ci.md) |
 | 51 | More shots: topspin smash, bajada, chiquita and contrapared. A separate drill for the back glass | stages 1 to 6 of 6 are complete, no feedback yet. Refer to [the issue](https://github.com/henrykp/second-glass/issues/27) |
+| 52 | A ball with a more realistic size, without a change of the drills | complete, no feedback yet. Refer to [the issue](https://github.com/henrykp/second-glass/issues/60) |
+| 53 | A small tail behind the ball in the modes without a flight line | complete, no feedback yet |
 
 ## How to work with the owner
 - First make a plan and discuss it. Then do the work.

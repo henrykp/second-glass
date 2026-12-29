@@ -197,6 +197,16 @@ Time for one frame at 1920 × 1080 in the club, in the first-person view, in two
 
 More than approximately 4 m away, the ball has one bright color. Without this change, the felt looked dark and the ball was more difficult to see.
 
+At a distance, the ball is larger than in reality, but it is not less than approximately 6 pixels wide:
+
+| Distance | Before | Now, at 1440 × 900 |
+|---|---|---|
+| 5.6 m | 1.35 times | 1.1 times |
+| 9 m | 2.15 times | 1.5 times |
+| 15.8 m | 3.6 times | 2.5 times |
+
+A smaller ball is more difficult to see. We compared the visible area of the ball and its tail with the old ball, in eight scenes at 1440 × 900. Usually 70–95% of the area stays. In the worst frames, approximately 50% stays.
+
 **First-person view** (`js/head.js`, all levels).
 - The head moves a maximum of 7 cm with the acceleration, and it turns a maximum of 1°. When the player stands, the head moves 4 mm with the breath.
 - The racket follows the view with a small delay, and it moves with the steps.
@@ -205,6 +215,7 @@ More than approximately 4 m away, the ball has one bright color. Without this ch
 
 **Markers** (`js/marks.js`, all levels). They are a part of the interface, thus the Basic level has them too.
 - The flight of the ball is a thin line with a dark edge. The part behind the ball is pale.
+- Without this line, a tail shows the last 0.3 seconds of the flight.
 - A ring shows each contact with the floor and the glass. In the review, a ring also shows your contact point. A ring becomes pale before the ball arrives, because a yellow ball on a yellow ring is difficult to see.
 - The numbers, the target and the positions have thin rings with a smooth edge.
 
