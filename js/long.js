@@ -71,7 +71,7 @@
       const walls = ev.slice(1).filter(e => e.type !== 'floor').map(e => e.type); if (ball.walls && walls.join() !== ball.walls.join()) { b.bad += 0.25; continue; }
       const go = theirs(ral, h, opps, us, lob, lobs, foe); tr.foesUp = go[0].to.z > D.DEEP;
       const x = { long: true, foe, by: h.i, n, lobs, spinKind: null, top: spinR, side: 0, foes: ral.foes, kind: 'long', seed, variant: b ? b.id : 'any', name: ball.name, sx, handSide: ral.handSide, from, spin, v: a.v, speed: a.speed, target, tr, walls, phases: D.phasesOf(tr), opps: go, home: { x: me.x, z: me.z }, partner: { x: pa.x, z: pa.z },
-        serve: false, back: us === 'net', pair: true, hold: !!ball.hold, lob, read: lob ? 0.7 : D.READ_T };
+        serve: false, back: us === 'net' || !!ball.hold, pair: true, hold: !!ball.hold, lob, read: lob ? 0.7 : D.READ_T };
       const g = D.settling(x, b ? { best: ball.best, late: ball.late, who: b.pa ? 'pa' : ball.who } : {}); let s = g.next(); while (!s.done) { yield null; s = g.next(); }
       if (s.value) return { ral: x }; if (b) b.bad++;
     }

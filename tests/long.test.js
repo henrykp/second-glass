@@ -50,6 +50,10 @@ test('the names of the balls and of the strengths have a translation', () => {
   const I = require('../js/i18n.js'); require('../js/lang/en.js'); require('../js/lang/es.js');
   for (const n of [...L.BALLS, ...Object.values(L.FOES), ...Object.keys(L.FOES).flatMap(f => legs(f).map(l => l.ral))].map(b => b.name).concat('Обычный ответ соперника')) for (const l of ['en', 'es']) assert.ok(I.DICT[l].ui[n], `${l}: ${n}`);
 });
+test('the first volley on the way to the net has the same rules as in the net drill: hit it in the air', () => {
+  let n = 0; for (let i = 1; i <= 60 && n < 3; i++) for (const { ral: r } of play({ seed: i * 131, side: 'right', hand: 'right', foe: 'medium' }).legs) if (r.variant === 'first') { n++; assert.equal(r.back, true); assert.equal(r.hold, true); assert.equal(D.setAhead(r, false, 0), 'net'); }
+  assert.ok(n >= 1, 'first volleys: ' + n);
+});
 test('a fast ball that only the partner can reach is not an error', () => {
   const r = D.makeRally('back', { seed: 131, side: 'right', hand: 'right', variant: 'fast' }), x = { ...r, pair: true, long: true, home: { x: -4, z: 5 }, partner: { ...r.best.stand } }, g = D.settling(x, { late: true });
   let q = g.next(); while (!q.done) q = g.next(); assert.equal(x.best, null); assert.equal(x.who, 'pa'); assert.equal(q.value, false);
