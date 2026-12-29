@@ -134,13 +134,13 @@ const err = [], steps = [];
   });
   await step('keeps the tempo of a long rally if the level changes in it', async () => {
     const r = await p.evaluate(() => {
-      const A = __padel, W = A.world, render = W.render, was = [A.cfg.drill, A.cfg.level], set = k => document.querySelector(`#levels [data-level=${k}]`).click(), o = {}; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; set('easy'); A.cfg.drill = 'long'; A.newRally(7919 * 3); A.start();
+      const A = __padel, W = A.world, render = W.render, was = [A.cfg.drill, A.cfg.level, A.cfg.mode], set = k => document.querySelector(`#levels [data-level=${k}]`).click(), o = {}; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; set('easy'); A.cfg.mode = 'pause'; A.cfg.drill = 'long'; A.newRally(7919 * 3); A.start();
       for (let n = 0; n < 9000 && A.S.st !== 'review' && A.S.i < 2; n++) {
         const S = A.S; if (S.i === 0 && S.st === 'fly' && !o.set) { set('real'); o.set = A.cfg.mode; }
         if (S.st === 'freezeA') { A.chooseSpot(S.spots.findIndex(q => q.good)); A.choosePhase(S.r.who === 'pa' ? 'pa' : S.r.best.phase); } else if (S.st === 'freezeB') { const b = Drills.shotOptions(S.r, S.plan, 14).best; A.setShot(Drills.shotsFor(S.plan).indexOf(b.id)); if (!Drills.SHOTS[b.id].glass) A.pick(b.target); A.confirmShot(); }
         A.step(1 / 60, performance.now());
       }
-      o.modes = A.S.run.legs.map(l => l.mode).join(); A.newRally(); A.start(); o.next = A.S.mode; A.stop(); set(was[1]); A.cfg.drill = was[0]; A.newRally(); W.render = render; return o;
+      o.modes = A.S.run.legs.map(l => l.mode).join(); A.newRally(); A.start(); o.next = A.S.mode; A.stop(); set(was[1]); A.cfg.mode = was[2]; A.cfg.drill = was[0]; A.newRally(); W.render = render; return o;
     });
     assert.deepEqual(r, { set: 'real', modes: 'pause,pause,pause', next: 'real' }); return r.modes;
   });
