@@ -2,6 +2,7 @@
 const test = require('node:test'), assert = require('node:assert');
 const D = require('../js/drills.js'), L = require('../js/long.js'), play = require('./long-play.js');
 const all = {}, rallies = foe => all[foe] = all[foe] || Array.from({ length: 24 }, (_, i) => play({ seed: (i + 1) * 7919, side: i % 2 ? 'left' : 'right', hand: i % 3 ? 'right' : 'left', foe }));
+const more = Array.from({ length: 60 }, (_, i) => play({ seed: (i + 1) * 131, side: i % 2 ? 'left' : 'right', hand: 'right', foe: 'easy' }));
 const legs = foe => rallies(foe).flatMap(p => p.legs);
 
 test('a long rally has at most five hits of our side, and each exchange starts where the last one ended', () => {
@@ -42,6 +43,11 @@ test('the opponents expect a second lob: it is worth less, and a low ball is wor
   const a = value(0), b = value(1), c = value(2); assert.ok(a.lob > b.lob + 0.08 && b.lob > c.lob + 0.08, JSON.stringify([a, b, c])); assert.ok(b.low > a.low - 0.03 && c.low > c.lob, JSON.stringify([a, b, c]));
   const m = rallies('strong').flatMap(p => p.legs.slice(1).map((l, i) => [p.legs[i], l])); for (const [p, l] of m) assert.equal(l.ral.lobs, p.shot === 'lob' ? Math.min(2, p.ral.lobs + 1) : Math.max(0, p.ral.lobs - 0.5));
 });
+test('a deeper lob is better than a shorter one, also when the opponents expect it', () => {
+  // A high ball in the air that reaches the opponent at z after 0.8 s.
+  const at = z => { const n = 60, dt = 0.8 / (n - 1), pts = new Float64Array(n * 6); for (let i = 0; i < n; i++) pts.set([0, i === n - 1 ? 2.2 : 4, z, 0, 0, 0], i * 6); return { events: [{ type: 'floor', surf: 'floor', x: 0, y: 0, z: -9, t: 1 }], dur: 0.82, n, dt, pts }; };
+  for (const ready of [0, 1, 2]) { const v = [-3.5, -5, -6.5].map(z => D.judge(at(z), [{ x: 0, z }, { x: 4, z }], false, undefined, { ...L.FOES.medium, ready }).value); assert.ok(v[0] < v[1] && v[1] < v[2], `${ready}: ${v}`); }
+});
 test('a pair at the net stays there, and a good lob takes the pair forward', () => {
   let up = 0; for (const l of legs('medium').concat(legs('strong'))) { const h = l.our.result.hit; if (!h) continue; const g = L.after(l.ral, l.contact, l.shot, l.our); if (l.contact.player.z < L.NEAR && l.shot !== 'contra') assert.ok(g.net && g.z === L.NET); if (!g.held && g.net) up++; }
   assert.ok(up > 20, up + ' times forward');
@@ -49,6 +55,35 @@ test('a pair at the net stays there, and a good lob takes the pair forward', () 
 test('the same decisions give the same rally, and a different decision gives a different one', () => {
   const o = { seed: 7919 * 5, side: 'left', hand: 'right', foe: 'medium' }, key = p => p.legs.map(l => [l.ral.variant, l.ral.from.x, l.contact.t, l.shot].join()).join('|'); assert.equal(key(play(o)), key(play(o)));
   assert.notEqual(key(play(o)), key(play(o, (r, c, q) => q[q.ids[2]])));
+});
+test('the names of the balls and of the strengths have a translation', () => {
+  const I = require('../js/i18n.js'); require('../js/lang/en.js'); require('../js/lang/es.js');
+  for (const n of [...L.BALLS, ...Object.values(L.FOES), ...Object.keys(L.FOES).flatMap(f => legs(f).map(l => l.ral))].map(b => b.name).concat('Обычный ответ соперника')) for (const l of ['en', 'es']) assert.ok(I.DICT[l].ui[n], `${l}: ${n}`);
+});
+test('the first volley on the way to the net has the same rules as in the net drill: hit it in the air', () => {
+  let n = 0; for (let i = 1; i <= 60 && n < 3; i++) for (const { ral: r } of play({ seed: i * 131, side: 'right', hand: 'right', foe: 'medium' }).legs) if (r.variant === 'first') { n++; assert.equal(r.back, true); assert.equal(r.hold, true); assert.equal(D.setAhead(r, false, 0), 'net'); }
+  assert.ok(n >= 1, 'first volleys: ' + n);
+});
+test('a ball for the user has the same limits for the best position and the height as in its drill, so the tip agrees with it', () => {
+  let n = 0; for (const foe in L.FOES) for (const { ral: r } of legs(foe)) {
+    const b = L.BALLS.find(x => x.id === r.variant); if (r.serve || !b || r.who === 'pa' || !r.best || !(b.stand || b.ball)) continue; n++;
+    if (b.stand) assert.ok(r.best.stand.z >= b.stand[0] && r.best.stand.z <= b.stand[1], `${b.id} ${r.best.stand.z}`); if (b.ball) assert.ok(r.best.ball.y >= b.ball[0] && r.best.ball.y <= b.ball[1], `${b.id} ${r.best.ball.y}`);
+  }
+  assert.ok(n >= 10, 'balls with limits: ' + n);
+});
+test('no ball needs a hit too early, so the player has time to read it', () => {
+  for (const foe in L.FOES) for (const { ral: r } of legs(foe).concat(more.flatMap(p => p.legs))) if (!r.serve && r.best) assert.ok(r.best.t >= 0.55, `${r.variant} ${r.best.t}`);
+});
+test('the rally refuses a ball that is too fast to read', () => {
+  const quick = { id: 'quick', kind: 'net', name: 'Мяч в корпус', at: 'net', w: 1e6, hz: -7.8, x: [2, 2.8], z: [6.5, 8], T: [0.45, 0.5] }; L.BALLS.push(quick);
+  try { for (let i = 1; i <= 12; i++) for (const { ral: r } of play({ seed: i * 131, side: 'right', hand: 'right', foe: 'medium' }).legs) if (!r.serve && r.best) assert.ok(r.best.t >= 0.55, `${r.variant} ${r.best.t}`); } finally { L.BALLS.pop(); }
+});
+test('the opponents do not make a fault on the return of the serve, because then there is no rally', () => {
+  assert.equal(more.filter(p => p.legs.length === 1 && p.code === 'miss').length, 0); assert.ok(more.some(p => p.code === 'miss'), 'later they make faults');
+});
+test('a fast ball that only the partner can reach is not an error', () => {
+  const r = D.makeRally('back', { seed: 131, side: 'right', hand: 'right', variant: 'fast' }), x = { ...r, pair: true, long: true, home: { x: -4, z: 5 }, partner: { ...r.best.stand } }, g = D.settling(x, { late: true });
+  let q = g.next(); while (!q.done) q = g.next(); assert.equal(x.best, null); assert.equal(x.who, 'pa'); assert.equal(q.value, false);
 });
 test('a bad decision ends the rally earlier', () => {
   const mean = f => { let n = 0; for (let i = 1; i <= 12; i++) n += play({ seed: i * 991, side: 'right', hand: 'right', foe: 'strong' }, f).legs.length / 12; return n; }, good = mean(), bad = mean((r, c, o) => o.ids.map(k => o[k]).sort((a, b) => a.value - b.value)[0]); assert.ok(good > bad, `${good} and ${bad}`);
