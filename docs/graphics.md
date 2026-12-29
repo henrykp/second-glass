@@ -205,6 +205,8 @@ At a distance, the ball is larger than in reality, but it is not less than appro
 | 9 m | 2.15 times | 1.5 times |
 | 15.8 m | 3.6 times | 2.5 times |
 
+With the Basic graphics, the ball is always a minimum of 1.2 times larger than in reality, also near the player.
+
 A smaller ball is more difficult to see. We compared the visible area of the ball and its tail with the old ball, in eight scenes at 1440 × 900. Usually 70–95% of the area stays. In the worst frames, approximately 50% stays.
 
 **First-person view** (`js/head.js`, all levels).

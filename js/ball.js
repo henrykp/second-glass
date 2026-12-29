@@ -32,9 +32,10 @@
     vec3 dent(vec3 p, vec3 n, float h) { vec3 x = dFdx(p), y = dFdy(p), a = cross(y, n), b = cross(n, x); float d = dot(x, a); vec3 g = sign(d) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(d) * n - g); }`;
 
   /* How many times larger than in reality the ball is. eye: distance, metres; px: width of a real ball on the screen, 0 in the review.
-     A real ball at the other end of the court is only 2–3 pixels wide, so it does not become smaller than about SMALL pixels. In the review and in a small window it is as large as BIG permits. */
-  const SMALL = 6, BIG = (eye, fine) => Math.max(1, Math.min(3, eye / 5)) * (fine ? 1 + 0.2 * Math.max(0, Math.min(1, (eye - 1.5) / 2.5)) : 1);
-  const scale = (eye, px, fine) => px ? Math.min(BIG(eye, fine), (1 + (SMALL / px) ** 4) ** 0.25) : BIG(eye, fine);
+     A real ball at the other end of the court is only 2–3 pixels wide, so it does not become smaller than about SMALL pixels. In the review and in a small window it is as large as BIG permits.
+     The ball of the basic graphics is PLAIN times larger than a real ball without this scale. */
+  const SMALL = 6, PLAIN = 1.2, BIG = (eye, fine) => Math.max(1, Math.min(3, eye / 5)) * (fine ? 1 + 0.2 * Math.max(0, Math.min(1, (eye - 1.5) / 2.5)) : 1);
+  const scale = (eye, px, fine) => px ? Math.min(BIG(eye, fine), Math.max(1, (1 + (SMALL / px) ** 4) ** 0.25 / (fine ? 1 : PLAIN))) : BIG(eye, fine);
 
   class Felt {
     constructor(world, court) {
@@ -65,6 +66,6 @@
     // At a distance you cannot see the fuzz: the layers are not drawn, and the color becomes even and bright.
     near(d) { const g = this.geo, k = Math.max(0, Math.min(1, (d - 1.6) / 2.6)); this.U.uFar.value = k * k * (3 - 2 * k); g.setDrawRange(0, d < 3.2 ? g.userData.full : g.userData.body); }
   }
-  root.FeltBall = { create: (w, court) => new Felt(w, court), geometry, scale, SMALL, seam, curve, SEAM, LOOK, LAYERS };
+  root.FeltBall = { create: (w, court) => new Felt(w, court), geometry, scale, SMALL, PLAIN, seam, curve, SEAM, LOOK, LAYERS };
   if (typeof module !== 'undefined') module.exports = root.FeltBall;
 })(typeof self !== 'undefined' ? self : globalThis);

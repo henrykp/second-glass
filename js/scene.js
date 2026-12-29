@@ -136,7 +136,7 @@
     markers() {
       const S = this.scene, { Ribbon, Disc, plate } = root.Marks, disc = (c, o) => { const m = new Disc(c, o).flat(0.013); m.visible = false; m.renderOrder = 1; S.add(m); return m; };
       const bg = canvasTex(128, 128, (x, w) => { x.fillStyle = '#d9ea3c'; x.fillRect(0, 0, w, w); x.strokeStyle = '#fbfdf0'; x.lineWidth = 7; for (const s of [-1, 1]) { x.beginPath(); for (let i = 0; i <= w; i += 4) x.lineTo(i, w / 2 + s * (20 + 16 * Math.cos(i / w * 4 * Math.PI))); x.stroke(); } });
-      this.ball = new T.Mesh(new T.SphereGeometry(BALL.r * 1.2, 24, 18), new T.MeshLambertMaterial({ map: bg, emissive: '#7d8a12', emissiveIntensity: 0.55 })); this.ball.castShadow = true; S.add(this.ball);
+      this.ball = new T.Mesh(new T.SphereGeometry(BALL.r * root.FeltBall.PLAIN, 24, 18), new T.MeshLambertMaterial({ map: bg, emissive: '#7d8a12', emissiveIntensity: 0.55 })); this.ball.castShadow = true; S.add(this.ball);
       this.blob = new T.Mesh(new T.CircleGeometry(0.075, 24), new T.MeshBasicMaterial({ color: '#04142c', transparent: true, opacity: 0.5, depthWrite: false })); this.blob.rotation.x = -Math.PI / 2; this.blob.position.y = 0.014; S.add(this.blob);
       // The trail of the ball: a ribbon that becomes narrow at the end. tail: its end, which the floodlight beams need.
       this.trailN = 16; this.trail = new Ribbon(this.trailN + 1, '#eaf56a', { wide: BALL.r, edge: 0.7, ink: '#eaf56a', opacity: 0.42 }); this.tail = V(0, 0, 0); S.add(this.trail);
@@ -206,7 +206,7 @@
     drawBall(ballAt, t, events, { review, comet }) {
       const b = ballAt(t); this.ball.visible = this.blob.visible = !!b; this.trail.visible = this.comet.visible = false; if (!b) return;
       // a distant ball is slightly enlarged: otherwise it is smaller than three pixels (see scale in ball.js). So that the large ball does not sink into the floor and the glass, it is moved into the court near surfaces.
-      this.ball.position.set(b.x, b.y, b.z); const eye = this.cam.position.distanceTo(this.ball.position), far = root.FeltBall.scale(eye, review ? 0 : this.ballPx(eye), this.fine), big = BALL.r * ((this.fine ? 1 : 1.2) * far - 1), off = d => big * Math.exp(-Math.max(0, d) / 0.35);
+      this.ball.position.set(b.x, b.y, b.z); const eye = this.cam.position.distanceTo(this.ball.position), far = root.FeltBall.scale(eye, review ? 0 : this.ballPx(eye), this.fine), big = BALL.r * ((this.fine ? 1 : root.FeltBall.PLAIN) * far - 1), off = d => big * Math.exp(-Math.max(0, d) / 0.35);
       const lift = q => { if (Math.abs(q.x) < 5 && Math.abs(q.z) < 10) { q.x -= Math.sign(q.x) * off(5 - BALL.r - Math.abs(q.x)); q.z -= Math.sign(q.z) * off(10 - BALL.r - Math.abs(q.z)); } q.y += off(q.y - BALL.r); return q; };
       lift(this.ball.position); this.ball.scale.setScalar(far); this.turn(events, t); if (this.fine) { this.felt.near(eye); this.press(events, t); }
       this.blob.position.x = b.x; this.blob.position.z = b.z; const k = Math.min(1, b.y / 5); this.blob.scale.setScalar(1 + k * 1.3); this.blob.material.opacity = 0.55 - 0.38 * k;

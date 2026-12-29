@@ -17,6 +17,8 @@ test('a ball that flies away becomes smaller, stays visible and is never larger 
   const H = 900 / 0.8, r = Physics.BALL.r, width = (eye, k) => 2 * r / eye * H / 2 * k; let old = Infinity;
   for (let eye = 0.5; eye < 20; eye += 0.1) { const px = width(eye, 1), k = B.scale(eye, px, true), w = width(eye, k); assert.ok(k >= 1 && k <= B.scale(eye, 0, true), String(eye)); assert.ok(w < old, `at ${eye.toFixed(1)} m the ball does not become smaller`); if (eye > 5) assert.ok(w >= B.SMALL, `${eye.toFixed(1)} m: ${w}`); old = w; }
   assert.ok(B.scale(9, width(9, 1), true) < 1.6 && B.scale(9, 0, true) > 2); assert.equal(B.scale(1, width(1, 1), true), 1);
+  // Far away, the ball of the basic graphics has the same size on the screen, although its mesh is larger.
+  for (const eye of [9, 12, 16]) assert.ok(Math.abs(B.scale(eye, width(eye, 1), false) * B.PLAIN - B.scale(eye, width(eye, 1), true)) < 1e-9, String(eye)); assert.equal(B.scale(1, width(1, 1), false), 1);
   // In a small window the lower limit would make the ball larger than before: there the old size stays.
   assert.equal(B.scale(12, 0.8, true), B.scale(12, 0, true));
 });
