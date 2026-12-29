@@ -226,7 +226,7 @@
     if (S.committed) return { contact: c, by: 'me', shot: shotAt(c), our: struck(c, shotAt(c), S.target) };
     const o = Drills.shotOptions(S.r, c, 14).best; return { contact: c, by: 'pa', shot: o.id, our: struck(c, o.id, o.target) };
   }
-  function partnerTakes() { S.paBusy = true; S.paPlan = S.r.paBest; S.guess = null; if (S.paPlan) { Drills.shotOptions(S.r, S.paPlan, 14); sendPartner(S.paPlan.stand, S.r.read); } }
+  function partnerTakes(t0 = S.r.read) { S.paBusy = true; S.paPlan = S.r.paBest; S.guess = null; if (S.paPlan) { Drills.shotOptions(S.r, S.paPlan, 14); sendPartner(S.paPlan.stand, t0); } }
   function planned() {                       // tempo with pauses: the decision is made, compute the meeting with the ball
     const pa = S.phase === 'pa'; if (pa) partnerTakes(); moveTo(S.stand, S.r.read);
     if (pa) { S.plan = null; S.st = 'fly'; S.freezeAt = 1e9; cam.ox = cam.oy = 0; panel(); return; }
@@ -262,6 +262,7 @@
       if (S.st === 'pre' && S.t >= 0) { S.st = 'fly'; panel(); }
       if (pause && S.st === 'fly' && !S.asked && S.t >= S.r.read) { S.t = S.r.read; S.asked = true; S.st = 'freezeA'; panel(); }
       if (!pause && S.r.pair && !S.paBusy && (S.r.long ? S.r.who === 'pa' : S.r.who !== 'me') && S.t >= S.r.read) partnerTakes();
+      if (!pause && S.r.long && S.r.who === 'any' && S.st === 'fly' && !S.paBusy && !S.committed && !S.whiff && S.spot !== null && S.spots[S.spot].cover && S.t >= S.r.read && S.r.paBest.t > S.t + 0.3) partnerTakes(S.t);      // a shared ball: the user went to cover, so the partner hits
       if (S.st === 'fly' && S.paPlan && !S.committed && S.t >= S.paPlan.t) strike({ ...S.paPlan, player: partnerAt(S.paPlan.t) }, S.paPlan.phase, 'pa');
       if (!pause && S.st === 'fly' && S.t >= S.r.read) getReady();
       if ((S.st === 'fly' || S.st === 'pre') && !pause && S.setShown !== setNow()) panel();
@@ -337,7 +338,7 @@
     cfg.days[d] = (cfg.days[d] || 0) + 1; for (const x of Object.keys(cfg.days).sort().slice(0, -60)) delete cfg.days[x];
     set.list.push({ v: v.total, rows: v.rows.map(r => [r.name, r.v]), when: S.run.legs.flatMap((l, i) => (v.hits ? v.hits[i].rows : v.rows).filter(r => r.name === 'Момент').map(r => ({ v: r.v, best: l.r.best && l.r.best.phase, phase: l.contact ? l.phase : null }))) });
     for (const q of S.run.legs) if (q.had) set.had = set.had ? Levels.easier(set.had, q.had) : q.had;
-    if (set.list.length === size()) { const q = cfg.drill + Levels.tag(set.had || played()), a = cfg.sets[q] = cfg.sets[q] || []; set.prev = a[a.length - 1]; set.avg = Math.round(set.list.reduce((s, x) => s + x.v, 0) / size()); a.push(set.avg); cfg.sets[q] = a.slice(-20); }
+    if (set.list.length === size()) { const q = cfg.drill + (cfg.drill === 'long' && cfg.foe !== 'medium' ? '-' + cfg.foe : '') + Levels.tag(set.had || played()), a = cfg.sets[q] = cfg.sets[q] || []; set.prev = a[a.length - 1]; set.avg = Math.round(set.list.reduce((s, x) => s + x.v, 0) / size()); a.push(set.avg); cfg.sets[q] = a.slice(-20); }
     save();
   }
   const endBefore = t => { let e = 0; for (const s of S.segs) if (s.t0 <= t) e = s.end; return e; };

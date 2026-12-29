@@ -464,8 +464,8 @@
      For a pair the options include both a place to hit and a place to cover. */
   function spots(ral) {
     const r = rng(ral.seed ^ 0x51ed), far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), out = [];
-    const add = (p, good) => { if (p && out.every(o => far(o, p) >= 1.2)) { out.push({ x: p.x, z: p.z, good: !!good }); return true; } return false; };
     const cov = ral.pair && ral.paBest ? cover(ral, ral.paBest.stand, ral.sx) : null, hit = ral.best && ral.best.stand;
+    const add = (p, good) => { if (p && out.every(o => far(o, p) >= 1.2)) { out.push(p === cov ? { x: p.x, z: p.z, good: !!good, cover: true } : { x: p.x, z: p.z, good: !!good }); return true; } return false; };
     if (ral.pair && ral.who === 'pa') { add(cov, true); if (hit && ral.best.score > 0.15) add(hit); } else { add(hit, true); if (cov) add(cov, ral.who === 'any'); }
     const main = out[0], top = ral.pair && ral.who === 'pa' ? null : ral.best.score, ok = [];
     for (let x = -4.4; x <= 4.4; x += 0.4) for (let z = 1.6; z <= 9.3; z += 0.45) {
