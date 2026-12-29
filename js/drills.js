@@ -301,17 +301,20 @@
     wide:  { name: 'Обводка вдоль решётки', pass: { x: [3.6, 4.4], y: [0.75, 1.25], z: [2.4, 2.8] }, T: [0.74, 0.9] },
     first: { name: 'Первый воллей на выходе', pass: { x: [1.4, 3.3], y: [0.65, 1.05], z: [4.3, 5.0] }, T: [0.8, 0.98], home: { x: 2.4, z: 5.6 }, best: 'air', hold: true },
   };
+  /* up: after a lob over the head the opponents walk to the net, as the lesson about the lob says. An overhead still finds them on the way.
+     If the player lets the ball bounce, they are at the net. */
+  const COME = { v: 3, delay: 1.2, z: -3, x: 2.3 };
   // A medium lob is a lob that the player can hit in the air. If they cannot get under it in time, it is a lob to leave for the glass (deep).
   const OVERHEAD = {
     short: { name: 'Короткая свеча', lob: true, x: [1.2, 3.6], z: [4.6, 6.0], T: [1.75, 2.0], ball: [1.9, 2.8] },
     mid:   { name: 'Средняя свеча', lob: true, x: [1.0, 3.6], z: [6.6, 7.9], T: [1.9, 2.2], best: 'air', hold: true },
-    deep:  { name: 'Свеча за спину', lob: true, x: [1.2, 3.6], z: [8.5, 9.3], T: [2.2, 2.5] },
+    deep:  { name: 'Свеча за спину', lob: true, up: true, x: [1.2, 3.6], z: [8.5, 9.3], T: [2.2, 2.5], ball: [0.3, 2.1] },
   };
   const PAIR = {
     centre: { name: 'Мяч по центру', pass: { x: [-0.7, 0.7], y: [0.85, 1.3], z: [2.5, 2.9] }, T: [0.85, 1.05] },
     pulled: { name: 'Партнёра вытянули к решётке', pass: { x: [-4.4, -3.4], y: [0.8, 1.25], z: [2.5, 2.9] }, T: [0.84, 1.0], who: 'pa' },
-    lobPa:  { name: 'Свеча над партнёром', lob: true, x: [-3.6, -1.8], z: [7.2, 8.8], T: [2.0, 2.35], who: 'pa' },
-    cross:  { name: 'Свеча за партнёра у самой сетки', lob: true, x: [-1.7, -0.3], z: [7.4, 8.6], T: [1.6, 1.85], who: 'me', partner: { x: -3.6, z: 1.2 }, home: { x: 1.2, z: 4.8 } },
+    lobPa:  { name: 'Свеча над партнёром', lob: true, up: true, x: [-3.6, -1.8], z: [7.2, 8.8], T: [2.0, 2.35], who: 'pa' },
+    cross:  { name: 'Свеча за партнёра у самой сетки', lob: true, up: true, swap: true, best: 'glass1', ball: [0.3, 2.1], x: [-1.7, -0.3], z: [7.4, 8.6], T: [1.6, 1.85], who: 'me', partner: { x: -3.6, z: 1.2 }, home: { x: 1.2, z: 4.8 } },
     mine:   { name: 'Мяч в твою зону', pass: { x: [1.7, 3.2], y: [0.85, 1.35], z: [2.5, 2.9] }, T: [0.66, 0.82], who: 'me' },
   };
   const WEIGHTS = {
@@ -348,6 +351,7 @@
       } else if (D.back) {                    // opponents at the back glass
         const o = r() < 0.5 ? -1 : 1; from = { x: o * r.in(1.2, 3.2), y: r.in(0.6, 0.95), z: r.in(-8.4, -7.2) }; spinR = V.lob ? r.in(-6, 0) : r.in(-6, 5);
         opps = [{ x: from.x + 0.58 * foe(from.x), z: from.z - 0.3 }, { x: -o * 2.3, z: -7.8 }];
+        if (V.up) opps = opps.map((p, i) => ({ ...p, to: { x: (i ? -o : o) * COME.x, z: COME.z }, v: COME.v, delay: COME.delay }));
       } else {
         from = { x: sx * r.in(-3.0, -1.2), y: r.in(...(V.from ? V.from.y : [1.1, 1.8])), z: r.in(...(V.from ? V.from.z : [-4, -2.7])) }; spinR = r.in(-10, 2);
         opps = [V.from ? { x: from.x + 0.26 * foe(from.x), z: from.z - 0.2 } : { x: from.x + 0.58 * foe(from.x), z: from.z - 0.35 }, { x: sx * 2.2, z: -3.0 }];
@@ -357,7 +361,7 @@
       const a = P.aimTime(from, target, T, spin);
       if (a.netY < P.netHeight(0) + 0.12) continue;
       const tr = P.simulate(from, a.v, spin), ev = tr.events;
-      tr.foesUp = !D.back;                 // the opponents are at the net or on their way to it
+      tr.foesUp = !D.back;                 // the opponents are at the net or on their way to it: a ball for a chiquita. Not after a lob over the head (up), because our pair lost its places
       tr.lob = !!V.lob;
       if (ev[0].type !== 'floor' || ev.some(e => e.surf === 'mesh' || e.type === 'out')) continue;
       if (D.back && ev[0].z > 9.6) continue;
@@ -365,7 +369,7 @@
       if (V.walls && walls.join() !== V.walls.join()) continue;
       if (variant === 'wall' && walls[0] !== 'side') continue;
       const H = V.home || D.home, Q = V.partner || D.partner, home = { x: H.x * sx, z: H.z }, partner = { x: Q.x * sx, z: Q.z };
-      const ral = { spinKind, top: spinR, side: sideR, foes: [foe(from.x), foe(-from.x)], kind, seed, variant, name: V.name, sx, handSide, from, spin, v: a.v, speed: a.speed, target, tr, walls, phases: phasesOf(tr), opps, home, partner, serve: kind === 'serve', back: !!D.back, pair: !!D.pair, hold: !!V.hold, lob: !!V.lob, read: V.lob ? 0.7 : READ_T };
+      const ral = { spinKind, top: spinR, side: sideR, foes: [foe(from.x), foe(-from.x)], kind, seed, variant, name: V.name, sx, handSide, from, spin, v: a.v, speed: a.speed, target, tr, walls, phases: phasesOf(tr), opps, home, partner, serve: kind === 'serve', back: !!D.back, pair: !!D.pair, hold: !!V.hold, lob: !!V.lob, up: !!V.up, swap: !!V.swap, read: V.lob ? 0.7 : READ_T };
       ral.byPhase = {}; ral.best = findBest(ral, home, handSide, D.pair ? 0 : sx, ral.byPhase);
       if (D.pair) {                          // whose ball: compute who of the two has the easier hit
         if (V.who === 'me' && (!ral.best || ral.best.score < 0.4)) continue;
@@ -468,6 +472,16 @@
   }
   function phaseAt(ral, t) { for (const ph of PHASES) { const w = ral.phases[ph]; if (w && t >= w[0] - 0.03 && t <= w[1] + 0.03) return ph; } return null; }
 
+  // Do the opponents defend at the back at the moment of this contact?
+  const foesBack = (ral, c) => ral.back && !(ral.up && c.phase !== 'air');
+  // The result of a shot in this rally. swap: the two partners change sides after a lob behind the partner. Until they are in their new places, a part of the court is open.
+  // Thus a ball that the opponents touch early is worth less: the lesson recommends a lob, because it gives time.
+  const SWAP = { t: 1.5, over: 0.7, cost: 0.25 };
+  function outcome(ral, c, id, tr, opps) {
+    const j = judge(tr, opps, foesBack(ral, c), SHOTS[id].go ? c.ball.z : undefined);
+    if (ral.swap && j.hit) j.value *= 1 - SWAP.cost * clamp((SWAP.t - j.hit.t) / SWAP.over, 0, 1);
+    return j;
+  }
   function oppsAt(ral, t) {
     return ral.opps.map(o => o.to ? makePath(o, o.to, o.delay || 0, 0, { v: o.v, a: 6 }).at(t) : { x: o.x, z: o.z, v: 0, dx: 0, dz: 0 });
   }
@@ -487,7 +501,7 @@
     const shot = plainShot(id, contact.ball, target), opps = oppsAt(ral, contact.t), r = rng(77), q = qualityFor(id, contact);
     let value = 0, inPlay = 0; const codes = {};
     for (let i = 0; i < n; i++) {
-      const v = withError(shot, id, q, r), j = judge(P.simulate(contact.ball, v, shot.spin, TRY), opps, ral.back, SHOTS[id].go ? contact.ball.z : undefined);
+      const v = withError(shot, id, q, r), j = outcome(ral, contact, id, P.simulate(contact.ball, v, shot.spin, TRY), opps);
       value += j.value; if (j.value > 0) inPlay++; codes[j.code] = (codes[j.code] || 0) + 1;
     }
     return { value: value / n, inPlay: inPlay / n, codes, id, target };
@@ -529,10 +543,10 @@
   function hitBall(ral, contact, id, target, seed) {
     const shot = plainShot(id, contact.ball, target), v = withError(shot, id, qualityFor(id, contact), rng(seed));
     const tr = P.simulate(contact.ball, v, shot.spin, { maxFloor: 4 }), opps = oppsAt(ral, contact.t);
-    return { tr, result: judge(tr, opps, ral.back, SHOTS[id].go ? contact.ball.z : undefined), opps, id, target };
+    return { tr, result: outcome(ral, contact, id, tr, opps), opps, id, target };
   }
 
-  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, comesBack, isOver, OVER, NEAR, STEP, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
+  const api = { SPINS, replyFrom, shotSteps, spots, worth, SETS, SITUATIONS, setFor, shotsFor, setAhead, qualityFor, isForehand, comesBack, foesBack, isOver, OVER, NEAR, STEP, cover, findBest, AIMS, PARTS, partOf, partAim, rng, makePath, RUN, REACH, contactQuality, bestContact, PHASES, SHOTS, DRILLS, READ_T, OPP, makeRally, fromStand, phaseAt, oppsAt, expected, shotOptions, hitBall, judge, plainShot, clamp };
   root.Drills = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
