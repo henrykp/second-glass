@@ -34,14 +34,14 @@ test('"where to hit": the correct point is also better in the calculation of the
   }
 });
 // Some shots are seldom the best answer. These situations come from the sources in docs/decisions.md. 100 hits for each shot: with the 24 hits of the review, luck can change the result.
-test('a medium lob in front of the service line: the bandeja and the vibora are equal answers, as in the quiz, and behind the line only the bandeja is good', () => {
-  let n = 0, same = 0, deep = 0, gap = 0; for (const [side, hand] of [['right', 'right'], ['right', 'left'], ['left', 'right'], ['left', 'left']]) for (let s = 1; s <= 6; s++) {
-    const r = D.makeRally('over', { seed: s * 7919 + 77, side, hand, variant: 'mid' }); for (const c of Object.values(r.byPhase)) {
-      if (D.setFor(c) !== 'over') continue; const o = D.shotOptions(r, c, 100);
-      if (c.ball.z > 6.95) { deep++; gap += o.bandeja.value - o.vibora.value; } else { n++; if (o.vibora.value >= o.best.value - 0.07) same++; }
+test('a medium lob in front of the service line: the bandeja and the vibora are equal answers, as in the quiz, and behind the line the bandeja is better', () => {
+  let n = 0, same = 0, deep = 0, gap = 0; for (const variant of ['mid', 'deep']) for (const [side, hand] of [['right', 'right'], ['right', 'left'], ['left', 'right'], ['left', 'left']]) for (let s = 1; s <= 6; s++) {
+    const r = D.makeRally('over', { seed: s * 7919 + 77, side, hand, variant }); for (const c of Object.values(r.byPhase)) {
+      if (D.setFor(c) !== 'over') continue; const front = c.ball.z < 6.95; if (front && variant === 'deep') continue; const o = D.shotOptions(r, c, 100);
+      if (front) { n++; if (o.vibora.value >= o.best.value - 0.07) same++; } else { deep++; gap += o.bandeja.value - o.vibora.value; }
     }
   }
-  assert.ok(n > 15 && same / n > 0.85, `${same} of ${n}`); assert.ok(!deep || gap / deep > 0.07, `behind the line the difference is ${gap / deep}`); assert.ok(D.SHOTS.vibora.max > D.SHOTS.bandeja.max && D.SHOTS.vibora.max < D.SHOTS.punch.max, 'faster than a bandeja, but not a power shot');
+  assert.ok(n > 15 && same / n > 0.85, `${same} of ${n}`); assert.ok(deep > 15 && gap / deep > 0.07, `${deep} balls behind the line, the difference is ${gap / deep}`); assert.ok(D.SHOTS.vibora.max > D.SHOTS.bandeja.max && D.SHOTS.vibora.max < D.SHOTS.punch.max, 'faster than a bandeja, but not a power shot');
 });
 test('a hard volley is an equal answer only for a slow ball at a comfortable height, and a fast or low ball goes deep', () => {
   const r = D.makeRally('net', { seed: 3, side: 'right', hand: 'right', variant: 'body' }), p = { x: 1.48, z: 2.5 };
