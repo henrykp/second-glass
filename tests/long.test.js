@@ -67,3 +67,6 @@ test('the map can recommend the long rally, but the tour explains one ball, so i
   globalThis.Drills = D; require('../js/home.js'); const H = globalThis.Home, k = { n: 1, sum: 90, last: [90] }, stats = {}; for (const d in D.DRILLS) if (d !== 'long') stats[d] = k;
   assert.equal(H.advise({ stats }).d, 'long'); assert.notEqual(H.advise({ stats }, true).d, 'long'); assert.notEqual(H.advise({ stats: { ...stats, long: { n: 1, sum: 10, last: [10] } } }, true).d, 'long');
 });
+test('the spin that the user selects for the return drill does not change a long rally', () => {
+  const kinds = new Set(); for (let s = 1; s <= 12; s++) { const a = L.start({ seed: s * 7919, side: 'right', hand: 'right', spin: 'cut' }); kinds.add(a.spinKind); assert.equal(a.spinKind, L.start({ seed: s * 7919, side: 'right', hand: 'right' }).spinKind); } assert.ok(kinds.size > 1);
+});
