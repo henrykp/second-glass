@@ -88,7 +88,7 @@ The owner did not give an opinion on these subjects: the court side, the accurac
 - **The partner** is always right-handed. In fast tempos the partner plays without your input.
 - **The camera** points at the net. It turns only when the ball is near the edge of the frame. During a pause it points at the ball.
 - **The first-person view is 80° wide in portrait and 105° on a wide screen.** Before, it was 115–127° wide, and the owner said that it did not look natural. The wide view also did not help: 69% of the places to stand are beside the player or behind.
-- **The camera goes 1.8 m back while the user selects a place** (`BACK` in `js/lens.js`). It returns to the eyes before the hit, because from behind the arm becomes much too long. In slow motion it returns after the selection, or shortly before the contact. In real time it stays at the eyes: the flight takes approximately 1.4 s, and one more camera movement does not help.
+- **The camera goes 1.8 m back while the user selects a place** (`BACK` in `js/lens.js`). It returns to the eyes before the hit, because from behind the arm becomes much too long. In slow motion it returns after the selection, or before the first moment when the user can hit the ball. In real time it stays at the eyes: the flight takes approximately 1.4 s, and one more camera movement does not help.
 
 ### Interface
 - **A set has 10 rallies.** Thus the practice has a goal, a result and a comparison.

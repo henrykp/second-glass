@@ -168,6 +168,21 @@ const err = [], steps = [];
     for (const [mode, o] of Object.entries(r)) { const t = mode + JSON.stringify(o); assert.ok(mode === 'real' ? o.choose < 0.1 : o.choose > 1.6 && o.choose < 1.9, t); assert.ok(o.hit !== null && o.hit < 0.1, t); assert.ok(o.ear < 0.35 && o.pick < 0.01, t); assert.ok(o.lost < o.n * 0.05, t); }
     return Object.entries(r).map(([k, o]) => `${k} ${o.choose} m`).join(', ');
   });
+  await step('has the camera at the eyes also when you hit very early in slow motion', async () => {
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, old = { mode: A.cfg.mode, drill: A.cfg.drill }, eye = A.cfg.eye, out = { hits: 0, early: 0, far: 0, back: 0, cost: 0 }; A.stop(); A.setView('play'); A.stop(); A.setEye('pano'); W.render = () => {}; A.cfg.mode = 'slow';
+      const far = () => { const m = A.here('me', A.S.t), c = W.cam.position; return Math.hypot(c.x - m.x, c.z - m.z); };
+      for (const [drill, variant, seeds] of [['back', 'glass', [131, 262, 393, 524]], ['serve', undefined, [131, 262, 393]], ['double', undefined, [131, 262, 393]], ['net', undefined, [131, 262, 393]], ['over', undefined, [131, 262, 393]]]) for (const seed of seeds) {
+        A.cfg.drill = drill; const t = performance.now(); A.newRally(seed, variant); out.cost = Math.max(out.cost, performance.now() - t); A.start();
+        // no place is selected, and the swing starts immediately before the first contact that is possible
+        let c = null; for (let i = 0; i < 1500 && A.S.st !== 'out' && A.S.st !== 'review'; i++) { A.step(1 / 60); A.draw(1 / 60); const S = A.S; if (S.st !== 'fly') continue; out.back = Math.max(out.back, far()); if (!c) c = Drills.bestContact(S.r.tr, S.t + 0.04, Math.min(S.miss, S.t + 0.2), { t0: S.r.read, end: 0, at: () => ({ ...S.r.home, v: 0 }) }, S.r.handSide); if (c && !S.committed && S.t > c.t - 0.05) { A.swing(); if (S.committed && S.r.best && S.plan.t < S.r.best.t - 0.3) out.early++; } }
+        if (A.S.st === 'out' && A.S.by === 'me') { out.hits++; const d = far(); if (d > out.far) { out.far = d; out.at = drill + seed; } }
+      }
+      W.render = render; Object.assign(A.cfg, old); A.setEye(eye); return out;
+    });
+    await p.emulateMedia({ reducedMotion: 'reduce' }); const t = JSON.stringify(r); assert.ok(r.hits > 8 && r.early > 0 && r.back > 1.6, t); assert.ok(r.far < 0.15, t); return `${r.hits} hits, ${r.early} of them early, the camera is ${(r.far * 100).toFixed(0)} cm from the player`;
+  });
   await step('moves the camera one time in each frame of a pause', async () => {
     await p.emulateMedia({ reducedMotion: 'no-preference' });
     // The test gives the time to the frames of the app itself, so a slow computer gets the same result.

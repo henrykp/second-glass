@@ -290,8 +290,10 @@
   const over = () => S.st === 'review' || S.st === 'summary', small = () => innerWidth <= 860;
   // The review sheet covers a part of the frame: move the court to the middle of the free space.
   function offset(c) { const [w, h] = world.box || [1, 1], b = $('sheet').getBoundingClientRect(), x = small() ? 0 : b.width / 2, y = small() ? b.height / 2 : 46; c.fov = small() ? 74 : Math.max(59, 59 * Math.min(1.25, 0.94 * h / Math.max(1, w - b.width))); c.setViewOffset(w, h, x, y, w, h); }
-  // Must the camera stand behind the player? The contact is the planned one, or the best one before there is a plan.
-  const stepBack = () => { const c = S.readyC && S.readyC.c || S.r.best; return Lens.wants({ mode: S.mode, st: S.st, chosen: S.spot !== null, swung: !!(S.committed || S.whiffT), left: (c ? c.t : S.miss) - S.t }); };
+  // The first contact that is possible from the start place, also if it is a bad one: you can swing before the best moment.
+  const soonest = () => { if (S.soonest === undefined) { let c = null; for (let t = 0.04; !c && t < S.miss; t += 0.05) c = Drills.bestContact(S.r.tr, t, t + 0.05, livePath(), S.r.handSide); S.soonest = c ? c.t : S.miss; } return S.soonest; };
+  // Must the camera stand behind the player?
+  const stepBack = () => Lens.wants({ mode: S.mode, st: S.st, chosen: S.spot !== null, swung: !!(S.committed || S.whiffT), left: S.mode !== 'slow' || S.spot !== null ? 0 : Math.min(soonest() - Lens.BACK.soon, (S.r.best ? S.r.best.t : S.miss) - Lens.BACK.swing) - S.t });
   function camera(dt) {
     const c = world.cam;
     if (over()) {
