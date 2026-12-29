@@ -415,7 +415,7 @@
   for (const e of ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'click', 'input', 'change', 'wheel', 'resize', 'focus', 'visibilitychange']) addEventListener(e, wake, { capture: true, passive: true });
   function draw(dt) {
     camera(dt); const rev = over(), t = S.t, ball = ballAt(t); people(t, rev); firstPerson();
-    world.drawBall(ballAt, t, allEvents(), rev ? 0.02 : 0.011);
+    world.drawBall(ballAt, t, allEvents(), { review: rev, comet: !rev && aid() !== 'path' });
     const choose = S.st === 'freezeA' || S.mode !== 'pause' && (S.st === 'fly' || S.st === 'pre'), wild = rev ? !!S.shot && !!Drills.SHOTS[S.shot].glass : noAim(), aim = !wild && (S.st === 'freezeB' || choose && S.mode !== 'pause'), tgt = !wild && (aim && (S.mode !== 'pause' || S.aiming) || rev && S.contact) ? S.target : null, hov = hover && hover.z < 0 && aim ? hover : null, me = here('me', t);
     world.put(world.stand, rev ? S.stand : null); world.showSpots(spotsOn() ? S.spots : rev ? S.spots.map((p, i) => i === S.spot ? null : p) : null, S.spot); world.put(world.ideal, rev ? S.rev.ideal : null);
     const part = aim && (S.mode !== 'pause' || S.aiming) ? Drills.partOf(S.target) : null; world.showPart(part === null ? null : Drills.PARTS[part]); world.put(world.target, tgt); world.put(world.reach, rev || S.st === 'out' ? null : me); world.put(world.hover, hov);

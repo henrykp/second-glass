@@ -13,6 +13,15 @@ test('near the camera the ball has its real size, the fuzz is not longer than tw
   const r = Physics.BALL.r, g = B.geometry(r), p = g.attributes.position; for (let i = 0; i < p.count; i += 7) assert.ok(Math.abs(Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) - r) < 1e-6);
   assert.equal(g.parameters.radius, r); assert.equal(g.index.count, g.userData.full); assert.equal(g.userData.full, g.userData.body * (B.LAYERS + 1)); assert.ok(Math.max(...g.attributes.lay.array) === 1);
 });
+test('a ball that flies away becomes smaller, stays visible and is never larger than before', () => {
+  const H = 900 / 0.8, r = Physics.BALL.r, width = (eye, k) => 2 * r / eye * H / 2 * k; let old = Infinity;
+  for (let eye = 0.5; eye < 20; eye += 0.1) { const px = width(eye, 1), k = B.scale(eye, px, true), w = width(eye, k); assert.ok(k >= 1 && k <= B.scale(eye, 0, true), String(eye)); assert.ok(w < old, `at ${eye.toFixed(1)} m the ball does not become smaller`); if (eye > 5) assert.ok(w >= B.SMALL, `${eye.toFixed(1)} m: ${w}`); old = w; }
+  assert.ok(B.scale(9, width(9, 1), true) < 1.6 && B.scale(9, 0, true) > 2); assert.equal(B.scale(1, width(1, 1), true), 1);
+  // Far away, the ball of the basic graphics has the same size on the screen, although its mesh is larger.
+  for (const eye of [9, 12, 16]) assert.ok(Math.abs(B.scale(eye, width(eye, 1), false) * B.PLAIN - B.scale(eye, width(eye, 1), true)) < 1e-9, String(eye)); assert.equal(B.scale(1, width(1, 1), false), 1);
+  // In a small window the lower limit would make the ball larger than before: there the old size stays.
+  assert.equal(B.scale(12, 0.8, true), B.scale(12, 0, true));
+});
 test('the head does not go past its limit and comes back when the player stops', () => {
   const h = new H.Head(); let worst = 0, roll = 0; for (let i = 0; i < 600; i++) { const a = i / 60, m = { ax: 30 * Math.sin(a * 3), az: 25 * Math.cos(a * 5), v: 4, lift: 0.3 * Math.sin(a * 9) }; h.move(1 / 60, m, Math.sin(a * 2) * 2, Math.cos(a), a); worst = Math.max(worst, Math.hypot(h.x, h.z)); roll = Math.max(roll, Math.abs(h.roll)); for (const k of ['lx', 'ly']) assert.ok(Math.abs(h[k]) <= H.MAX.lag); assert.ok(Math.abs(h.step) <= H.MAX.step); }
   assert.ok(worst > 0.02 && worst <= H.MAX.lean, String(worst)); assert.ok(roll > 0.003 && roll <= H.MAX.roll, String(roll)); for (let i = 0; i < 120; i++) h.move(1 / 60, { ax: 0, az: 0, v: 0, lift: 0 }, 1, 0, 10); assert.ok(Math.hypot(h.x, h.z) < 1e-3 && Math.abs(h.lx) < 1e-3 && Math.abs(h.roll) < 1e-3);

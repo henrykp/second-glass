@@ -262,12 +262,12 @@ const err = [], steps = [];
   });
   await step('has a level for each hint and tempo, and changes the hint in the middle of a rally', async () => {
     const r = await p.evaluate(() => {
-      const A = __padel, W = A.world, render = W.render, was = [A.cfg.level, A.cfg.drill], o = {}; W.render = () => {}; A.cfg.drill = 'serve'; const set = k => document.querySelector(`#levels [data-level=${k}]`).click(), see = () => { A.draw(1 / 60); return [W.path1.visible, W.arrow.visible, W.curl.visible, !document.querySelector('#ball').hidden].map(Number).join(''); };
+      const A = __padel, W = A.world, render = W.render, was = [A.cfg.level, A.cfg.drill], o = {}; W.render = () => {}; A.cfg.drill = 'serve'; const set = k => document.querySelector(`#levels [data-level=${k}]`).click(), see = () => { A.draw(1 / 60); return [W.path1.visible, W.arrow.visible, W.curl.visible, !document.querySelector('#ball').hidden, W.comet.visible, W.trail.visible].map(Number).join(''); };
       A.setView('play'); A.stop(); A.newRally(); set('hard'); for (const k of Levels.ORDER) { A.newRally(); set(k); A.newRally(77, 'wall'); A.start(); for (let i = 0; i < 900 && A.S.st !== 'freezeA' && A.S.t < 0.5; i++) A.step(1 / 60); o[k] = [A.S.st, A.S.mode, see()].join(' '); }
       A.newRally(); set('easy'); A.newRally(77, 'wall'); A.start(); for (let i = 0; i < 900 && A.S.st !== 'freezeA'; i++) A.step(1 / 60); const s = A.S; set('real'); o.middle = [A.S === s, A.S.mode, A.cfg.mode, see()].join(' ');
       A.newRally(); set(was[0]); A.cfg.drill = was[1]; A.newRally(); W.render = render; return o;
     });
-    assert.deepEqual(r, { easy: 'freezeA pause 1011', medium: 'freezeA pause 0111', hard: 'freezeA pause 0000', extra: 'fly slow 0000', real: 'fly real 0000', own: 'fly slow 0111', middle: 'true pause real 0000' }); return Object.keys(r).length - 1 + ' levels';
+    assert.deepEqual(r, { easy: 'freezeA pause 101101', medium: 'freezeA pause 011110', hard: 'freezeA pause 000010', extra: 'fly slow 000010', real: 'fly real 000010', own: 'fly slow 011110', middle: 'true pause real 000010' }); return Object.keys(r).length - 1 + ' levels';
   });
   await step('lets the user select the part of the court with keys, and goes one step back', async () => {
     const r = await p.evaluate(() => {
