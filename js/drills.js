@@ -239,13 +239,13 @@
   }
   // The ball bounced on the other half and flew back over the net without a touch of the opponents: the bounce on our half.
   function comesBack(tr) { const f = tr.events.filter(e => e.type === 'floor'); return f[0] && f[0].z < 0 && f[1] && f[1].z > 0 && !tr.events.some(e => e.type === 'net' && e.t > f[0].t) ? f[1] : null; }
-  // ready: the opponents expect the next lob, because this rally already had one. Then they are under it early, and it does not push them from the net so well.
+  // ready: the opponents expect the next lob, because this rally already had one. Then they are under it early, and it does not push them from the net so well. A deeper lob stays better than a short one.
   const READY = 0.15;
   function rate(b, air, slack, glass, come, ready) {
     const far = -b.z, tight = slack < 0.25 ? 0.1 : 0, over = ready ? { code: 'bandeja', value: 0.68 - READY * ready + tight } : { code: 'deepOver', value: 0.68 + tight };
     if (air) {
       if (far > 6.2) return over;   // pushed back from the net
-      if (b.y > 1.85) return far < 4.3 ? { code: 'smash', value: 0.1 + tight } : far < 5.6 ? { code: 'bandeja', value: 0.46 + tight } : over;
+      if (b.y > 1.85) return far < 4.3 ? { code: 'smash', value: 0.1 + tight } : far < 5.6 ? { code: 'bandeja', value: 0.46 - READY * ready + tight } : over;
       if (b.y > 1.15) return { code: 'highVolley', value: (far < 5 ? 0.28 : 0.45) + tight };
       if (b.y > 0.75) return { code: 'volley', value: 0.5 + tight };
       return { code: 'lowVolley', value: 0.76 + tight + FORWARD * come };
@@ -357,8 +357,8 @@
       ral.who = Math.abs(me - pa) < 0.1 ? 'any' : me > pa ? 'me' : 'pa';
       if (V.who && V.who !== ral.who) return false;
     } else if (!ral.best || ral.best.q < (V.late ? 0.3 : V.hold ? HOLDQ : ral.back ? 0.45 : 0.55)) return false;
-    if (V.late && setFor(ral.best) !== 'late') return false;
-    return !(V.best && (!ral.best || ral.best.phase !== V.best) || V.stand && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1]) || V.ball && (ral.best.ball.y < V.ball[0] || ral.best.ball.y > V.ball[1]));
+    if (V.late && (!ral.best || setFor(ral.best) !== 'late')) return false;
+    return !(V.best && (!ral.best || ral.best.phase !== V.best) || V.stand && ral.best && ral.who !== 'pa' && (ral.best.stand.z < V.stand[0] || ral.best.stand.z > V.stand[1]) || V.ball && ral.best && ral.who !== 'pa' && (ral.best.ball.y < V.ball[0] || ral.best.ball.y > V.ball[1]));
   }
   function settle(ral, V) { const g = settling(ral, V); let n = g.next(); while (!n.done) n = g.next(); return n.value; }
 
