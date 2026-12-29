@@ -126,7 +126,7 @@
     }
     load() {
       if (this.wait) return this.wait; const pic = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const go = () => ok(i); i.decode().then(go, go); }; i.onerror = () => no(new Error('a court photo did not open')); i.src = src; });
-      return this.wait = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/court-maps.js'; s.onload = ok; s.onerror = () => no(new Error('court-maps.js did not load')); document.head.append(s); }).then(async () => {
+      return this.wait = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/court-maps.js' + (root.BUILD || ''); s.onload = ok; s.onerror = () => no(new Error('court-maps.js did not load')); document.head.append(s); }).then(async () => {
         const D = root.COURT_MAPS; root.COURT_MAPS = null; const [turf, dirt, tape, felt] = await Promise.all([D.turf, D.dirt, D.tape, D.felt].map(pic));
         // A sheet of gray squares → planes of numbers.
         const planes = i => { const n = i.height, c = document.createElement('canvas'); c.width = i.width; c.height = n; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); return Array.from({ length: Math.round(i.width / n) }, (_, k) => { const d = x.getImageData(k * n, 0, n, n).data, a = new Uint8Array(n * n); for (let j = 0; j < a.length; j++) a[j] = d[j * 4]; return a; }); };

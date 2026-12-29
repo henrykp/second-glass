@@ -20,7 +20,7 @@ Dependabot looks for new versions of the npm packages and the actions each month
 |---|---|
 | Code and documents | ESLint, the document check and `actionlint` for the workflow files |
 | Unit tests | `npm test` |
-| Site files | Puts the app files in one folder. All subsequent jobs use this folder |
+| Site files | Puts the app files in one folder and gives them [one version](#one-version-for-all-files). All subsequent jobs use this folder |
 | Browser (chromium, 1/4 to 4/4) | Opens the app, plays all drills and opens all theory topics in three languages. Each job does a different part of the steps |
 | Browser (chromium, text) | Examines the text on all screens in three languages |
 | Browser (webkit, 1/4 to 4/4) | Does the same four parts in the Safari engine |
@@ -128,7 +128,7 @@ If you change the pipeline, change this file also.
 6. After the approval, it publishes the tag, the zip file, `SHA256SUMS` and the notes at the same time.
 7. `site.yml` gets the zip file from the release and puts its files on the site.
 
-The tag is the only location of the version. `package.json` does not contain it. [CHANGELOG.md](../CHANGELOG.md) shows only the versions until 1.0.2, and the [releases page](https://github.com/henrykp/second-glass/releases) shows all versions.
+The tag is the only location of the release version. `package.json` does not contain it. [CHANGELOG.md](../CHANGELOG.md) shows only the versions until 1.0.2, and the [releases page](https://github.com/henrykp/second-glass/releases) shows all versions.
 
 ### Go back to an earlier release
 This command puts the files of an earlier release on the site again. It does not change the tags or the releases:
@@ -190,6 +190,20 @@ npm run -s release -- notes
 | The release exists, but the site did not change | Click "Re-run failed jobs", or start `site.yml` with the tag |
 
 A tag that a person pushes does not start a workflow.
+
+## One version for all files
+A browser or a server can have files of an earlier version in its cache for some minutes after a deployment. `npm run site` prevents a page with files of different versions:
+
+1. It calculates a version from the contents of all site files. The same files always give the same version. This is not the version of the release.
+2. It adds this version to the address of each script and style in `index.html`, such as `js/main.js?v=60a453f2364e`. The app also adds it to the files that it loads later.
+3. It writes the version into each script and style.
+4. It adds a short script to the page. Each file must have the version of the page. If not, the app does not start. The page gets these files from the server again and loads again, one time.
+
+If the files still have different versions after the second attempt, the app starts, and the console shows a message. If the browser storage is closed, there is no second attempt.
+
+The files in the repository do not change. Thus a double click on `index.html` opens the app without a build. A page that is open during a deployment can get a newer picture or sound file. It does not load again, because a new load stops a rally.
+
+`tools/site.js` does this work. `tests/site.test.js` and one step of the browser test examine it.
 
 ## The playground
 The playground is a group of public addresses on Cloudflare Pages for versions that are not released. All persons with the link can open it, and search engines do not show it.

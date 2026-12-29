@@ -91,6 +91,7 @@ The [GitHub issues](https://github.com/henrykp/second-glass/issues) show the cur
 | `js/sound-mixer.js` | Buses, volume groups, sound modes and limiter |
 | `js/ears.js` | Exercises for the ear: questions (`EarsCore`) and screen (`Ears`) |
 | `tools/panel.html` | Sound panel for developers with the scenarios from `tools/scenarios.js` |
+| `tools/site.js` | Makes the files of the public site with one version. Refer to [ci.md](ci.md#one-version-for-all-files) |
 | `js/sound-assets.js` | Source, license and measurements of the recordings |
 | `js/sound.js` | Synthetic sounds, voices and playback. `hear` in `main.js` calls it in each frame |
 | `js/look.js` | Theme, contrast and saturation. The page loads it in `<head>` |

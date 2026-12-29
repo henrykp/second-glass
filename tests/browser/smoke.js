@@ -50,6 +50,31 @@ const err = [], steps = [];
     await p.click('#set-sound'); assert.ok(!await p.isVisible('#vol-more')); assert.equal(await p.evaluate(() => __padel.cfg.sound), false); await p.click('#set-sound'); await p.click('#settings button.main'); await p.waitForFunction(() => !document.querySelector('#settings').open);
     return p.evaluate(() => 'audio ' + Sound.stats().state);
   });
+  await step('puts the files of one version on the page after a deployment, also if the cache has old ones', async () => {
+    // A small site with two versions. The server permits a cache of ten minutes, as GitHub Pages does. The page tells which versions met in its last script.
+    const Site = require('../../tools/site.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-')), make = v => {
+      const d = path.join(dir, v), put = (f, s) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); };
+      put('index.html', `<!DOCTYPE html><link rel="icon" href="data:,"><link rel="stylesheet" href="css/app.css"><script src="js/a.js"></script><script src="js/main.js"></script>`); put('css/app.css', `:root { --own: ${v}; }`); put('js/a.js', `self.A = '${v}';`);
+      put('js/main.js', `self.ran = [getComputedStyle(document.documentElement).getPropertyValue('--own').trim(), self.A, '${v}'].join(); sessionStorage.runs = (sessionStorage.runs || '') + self.ran + ' ';`); Site.build(d, path.join(dir, v + '-site')); return path.join(dir, v + '-site');
+    }, old = make('old'), now = make('new'); let from = () => old, loads = 0;
+    const s = http.createServer((q, a) => { const f = q.url.split('?')[0].replace(/^\/$/, '/index.html'), p = path.join(from(f), f); if (f === '/index.html') loads++; if (!fs.existsSync(p)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': TYPE[path.extname(p)], 'cache-control': 'max-age=600' }); fs.createReadStream(p).pipe(a); });
+    await new Promise(r => s.listen(0, '127.0.0.1', r)); const at = `http://127.0.0.1:${s.address().port}/`, out = [];
+    // The context has no route, because a route stops the cache of the browser.
+    const visit = async (files, first) => {
+      const c = await b.newContext(), q = await c.newPage(); if (first) { from = () => old; await q.goto(at); assert.equal(await q.evaluate(() => self.ran), 'old,old,old'); await q.evaluate(() => sessionStorage.clear()); }
+      from = files; loads = 0; const t = await c.newPage(); await t.goto(at).catch(() => {}); await t.waitForTimeout(700); await t.waitForFunction(() => self.ran && document.readyState === 'complete'); const r = { ran: await t.evaluate(() => sessionStorage.runs.trim()), loads }; await c.close(); return r;
+    };
+    try {
+      assert.equal((await visit(() => now)).ran, 'new,new,new'); out.push('a new visitor');
+      // The page is still in the cache, but the server has only the new files.
+      const kept = await visit(() => now, true); assert.match(kept.ran, /^(old,old,old|new,new,new)$/, 'an old page in the cache: ' + kept.ran); out.push('a page in the cache');
+      for (const file of ['/js/a.js', '/js/main.js', '/css/app.css']) { let n = 0; const r = await visit(f => f === file && !n++ ? old : now); assert.ok(r.ran === 'new,new,new' && r.loads > 1 && r.loads <= 3, `one old ${file}: ${JSON.stringify(r)}`); out.push(file); }
+      { let n = 0; const r = await visit(f => f === '/index.html' && !n++ ? old : now); assert.ok(r.ran === 'new,new,new' && r.loads > 1 && r.loads <= 3, `an old page with new files: ${JSON.stringify(r)}`); out.push('an old page with new files'); }
+      // The mix does not go away: the page loads again one time only, and then it starts.
+      const r = await visit(f => f === '/js/a.js' ? old : now); assert.equal(r.ran, 'new,old,new'); assert.ok(r.loads <= 3, `${r.loads} loads`);
+    } finally { s.close(); s.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); }
+    return out.join(', ');
+  });
   await step('shapes the rendered sound from the physics', async () => {
     const q = await p.context().newPage(); q.on('pageerror', e => err.push(e.message)); await q.goto(url); await q.waitForFunction(() => window.__padel);
     const r = await q.evaluate(async () => {
