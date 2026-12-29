@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^plays long rallies/, 6], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^plays long rallies/, 6], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // The longest step goes first, always to the part with the least work. Each process calculates the same result, so each step is in exactly one part.
 const divide = (names, n) => { const parts = Array.from({ length: n }, () => ({ sum: 0, names: [] })); for (const name of [...names].sort((a, b) => cost(b) - cost(a))) { const q = parts.reduce((a, b) => b.sum < a.sum ? b : a); q.sum += cost(name); q.names.push(name); } return parts.map(q => q.names); };
@@ -131,6 +131,23 @@ const err = [], steps = [];
       Sound.sync = sync; [A.cfg.drill, A.cfg.mode, A.cfg.foe] = was; A.newRally(); W.render = render; return o;
     });
     assert.ok(r.legs >= 4, 'longest rally ' + r.legs); assert.ok(r.jump <= r.usual * 1.05, `${r.jump} at a border, ${r.usual} in a rally`); assert.deepEqual(r.sound.filter(Boolean), []); assert.equal(r.sets, 2); assert.ok(r.seek.length && r.seek.every(Boolean)); return `${r.hits} hits, at most ${r.legs} for our side, border ${(r.jump * 100).toFixed(1)} cm, usual ${(r.usual * 100).toFixed(1)} cm`;
+  });
+  await step('gives a shared ball of a long rally to the partner if the user covers, and keeps the sets of each strength', async () => {
+    const r = await p.evaluate(() => {
+      const A = __padel, W = A.world, render = W.render, was = [A.cfg.drill, A.cfg.mode, A.cfg.foe], sets = A.cfg.sets, o = { shared: 0, pa: 0, jump: 0 }; A.stop(); A.setView('play'); A.stop(); W.render = () => {}; A.cfg.drill = 'serve'; A.newRally(); A.cfg.drill = 'long'; A.cfg.foe = 'strong'; A.cfg.mode = 'real'; A.cfg.sets = {};
+      for (let seed = 1; seed <= 12; seed++) {
+        A.newRally(seed * 7919); A.start(); let covers = null, last = null;
+        for (let n = 0; n < 9000 && A.S.st !== 'review'; n++) {
+          A.step(1 / 60, performance.now()); const S = A.S, b = S.r.best, c = S.spots.findIndex(q => q.cover), any = S.r.who === 'any' && c >= 0;
+          if (S.st === 'fly' && S.t >= S.r.read && S.r.who !== 'pa') { if (S.spot === null) { A.chooseSpot(any ? c : S.spots.findIndex(q => q.good)); if (any) { covers = S; o.shared++; } } if (!any && !S.committed && !S.whiffT && S.t >= b.t - 0.1) A.swing(); }
+          if (covers && covers.by) { if (covers.by === 'pa') o.pa++; covers = null; }
+          const q = A.here('pa', S.t); if (last && last.S === S) o.jump = Math.max(o.jump, Math.hypot(q.x - last.x, q.z - last.z)); last = { S, x: q.x, z: q.z };
+        }
+        if (seed === 3) o.keys = Object.keys(A.cfg.sets).join();
+      }
+      [A.cfg.drill, A.cfg.mode, A.cfg.foe] = was; A.cfg.sets = sets; A.newRally(); W.render = render; return o;
+    });
+    assert.ok(r.shared >= 2, 'shared balls ' + r.shared); assert.equal(r.pa, r.shared, 'the partner hits a shared ball'); assert.ok(r.jump < 0.12, 'the partner jumps ' + r.jump); assert.match(r.keys, /^long-strong/); return `${r.shared} shared balls`;
   });
   await step('repeats the same ball in every drill, also before the user selects a ball in the list', async () => {
     const bad = await p.evaluate(() => {
