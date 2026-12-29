@@ -50,3 +50,8 @@ test('the rallies for "where to stand" questions are built fast and give exactly
     assert.ok((Date.now() - s) / 3 < 900, `${q.id} ${side} ${hand} ${(Date.now() - s) / 3} ms`);
   }
 });
+test('the map opens an existing topic for each drill, and the long rally opens its own lesson', () => {
+  globalThis.Drills = D; require('../js/home.js'); const { TOPIC } = globalThis.Home;
+  for (const d in D.DRILLS) assert.ok(T.TOPICS.some(t => t.id === TOPIC[d]), `${d}: ${TOPIC[d]}`);
+  assert.equal(TOPIC.long, 'rally');
+});
