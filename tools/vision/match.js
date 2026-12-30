@@ -93,6 +93,10 @@ function between(obs, a, b, who, cam, opt) {
   if (best && a.window && best.far > REACH) return { g: { ok: false, why: 'the flight does not start near the player' } }; return best || { g: first || { ok: false, why: 'fewer than 6 points' } };
 }
 
+/* The app counts the lobs that a pair receives in a rally: each lob adds 1, to a maximum of 2, and each other shot removes 0.5 (js/long.js).
+   If a flight has no solution, we do not know if it was a lob. Thus the count is a range [lowest, highest], and it is known only if the two are equal. */
+const lobCount = ([lo, hi], lob) => { const more = n => Math.min(2, n + 1), less = n => Math.max(0, n - 0.5); return lob === null ? [less(lo), more(hi)] : lob ? [more(lo), more(hi)] : [less(lo), less(hi)]; };
+
 /* The app makes the same ball: the measured velocity and spin immediately before the first bounce. Returns z of its second bounce on the floor, or null if it touches different walls.
    Thus the comparison does not change with the player or the shot. */
 function sameBall(g) {
@@ -118,13 +122,14 @@ function measure(match) {
     const seen = clean(rally.ball.map(([t, u, v]) => ({ t, u, v })).sort((a, b) => a.t - b.t)), obs = recorded ? F.retime(seen, 1 / match.fps, 1).obs : seen, who = people(rally, cam);
     const all = rally.hits ? null : parts(obs, cam, sigma, jitter), hits = rally.hits ? rally.hits.map(h => ({ ...h })) : findHits(obs, who, cam, sigma, jitter, all); if (all) bounces(all.filter(p => hits.every(h => h.g === p.g || Math.min(h.end, p.to) - Math.max(h.t, p.from) < 0.1)).map(p => p.g), who);
     if (rally.hits && rally.complete !== false && hits.length) add('hits', hits.length); for (const id in who) { const v = topSpeed(who[id]); if (v) add('run', v, 0, { id }); }
-    let lobs = 0, before = null;
+    // the lobs that each pair hit, so the other pair received them
+    const lobs = { near: [0, 0], far: [0, 0] }, half = id => id.split('-')[0]; let before = null;
     hits.forEach((h, i) => {
-      const after = hits[i + 1], half = id => id.split('-')[0], found = h.g ? { g: h.g, to: h.end } : after && half(after.player) === half(h.player) ? { g: { ok: false, why: 'a hit is missing between two hits of one pair' } } : between(obs, h, after, who, cam, { sigma, jitter }), g = found.g;
+      const after = hits[i + 1], pair = half(h.player), found = h.g ? { g: h.g, to: h.end } : after && half(after.player) === half(h.player) ? { g: { ok: false, why: 'a hit is missing between two hits of one pair' } } : between(obs, h, after, who, cam, { sigma, jitter }), g = found.g;
       if (found.from !== undefined) h.t = found.from; const end = found.to || (after ? after.t : h.t + 3.2), next = after && Math.abs(after.t - end) < 0.3, part = obs.filter(o => o.t > h.t + 0.02 && o.t < end - 0.02);
       const side = Math.sign((whereAt(who[h.player], h.t) || {}).z || 0);
-      for (const id in who) { const p = whereAt(who[id], h.t); if (p && side) add(Math.sign(p.z) === side ? 'hitters-net' : 'waiters-net', Math.abs(p.z), 0.2, { lobs }); }
-      if (!g.ok) { const w = g.why.replace(/ \(.*/, ''); lost[w] = (lost[w] || 0) + 1; before = null; return; }
+      for (const id in who) { const p = whereAt(who[id], h.t); if (p && side) add(Math.sign(p.z) === side ? 'hitters-net' : 'waiters-net', Math.abs(p.z), 0.2, { t: h.t, ...(rally.hits && lobs[pair][0] === lobs[pair][1] ? { lobs: lobs[pair][0] } : {}) }); }
+      if (!g.ok) { const w = g.why.replace(/ \(.*/, ''); lost[w] = (lost[w] || 0) + 1; before = null; lobs[pair] = lobCount(lobs[pair], null); if (after && half(after.player) === pair) { const other = pair === 'near' ? 'far' : 'near'; lobs[other] = lobCount(lobs[other], null); } return; }
       const tied = !!rally.hits && !!after && !g.hits.length && !!whereAt(who[h.player], h.t) && !!whereAt(who[after.player], end), sure = g.hits.length > 0 || tied, wide = tied ? 2.5 : 1;       // tied: no contact, but the two players give the distance
       const from = g.at(h.t), speed = g.sd(m => Math.hypot(...F.stateAt(m, h.t).slice(3))) * 3.6 * wide, kmh = Math.hypot(from[3], from[4], from[5]) * 3.6, type = h.type || (from[1] > 1.65 ? 'overhead' : 'low'), ts = part.map(o => o.t), high = Math.max(...F.statesAt(g.model, ts).map(s => s[1])), first = g.hits.find(q => q.kind === 'floor');
       const lob = high > LOB && from[4] > 0, back = before && before.wall; flights.push({ t: h.t, player: h.player, type, lob, kmh, sd: speed, hits: g.hits.map(q => q.kind), rms: g.rms });
@@ -139,10 +144,10 @@ function measure(match) {
       if (g.measured && type === 'serve' && g.hits.length === 1 && last.kind === 'floor') add('serve-rise', top(last), g.sd(m => F.stateAt(m, last.t + 0.3)[1]), { kmh });
       const seq = g.hits.map(q => WALLS.includes(q.kind) ? q.kind === 'left' || q.kind === 'right' ? 'side' : 'back' : 'floor').join(), leg = g.model.legs[g.model.legs.length - 1];
       if (g.measured && first && /^floor,(back|side,back|back,side)$/.test(seq)) { if (type === 'overhead' && WALLS.includes(last.kind)) add('high-after-glass', last.v1[1] > 0 ? top(last) : last.p[1], 0.1); const q = nextFloor(leg), same = sameBall(g), off = q && same !== null ? (Math.abs(same) - Math.abs(q[2])) : NaN; if (q) add(`out-${seq.slice(6)}`, COURT.halfL - Math.abs(q[2]), g.sd(m => { const e = nextFloor(m.legs[m.legs.length - 1]); return e ? e[2] : NaN; }), { first: COURT.halfL - Math.abs(first.p[2]), off }); if (q && seq !== 'floor,back' && Number.isFinite(off)) add('out-two', off); }
-      lobs = lob ? Math.min(2, lobs + 1) : Math.max(0, lobs - 0.5); before = { wall: g.hits.some(q => q.kind !== 'floor') };
+      lobs[pair] = lobCount(lobs[pair], lob); before = { wall: g.hits.some(q => q.kind !== 'floor') };
     });
   }
   return { values, flights, lost, camera: cam };
 }
 
-module.exports = { sameBall, whereAt, measure, clean, parts, findHits, people, topSpeed, nextFloor, median, quantile };
+module.exports = { lobCount, sameBall, whereAt, measure, clean, parts, findHits, people, topSpeed, nextFloor, median, quantile };

@@ -77,6 +77,17 @@ test('a video never completes an item for a coach', () => {
 test('the warning about the camera stays in a match file with a camera', () => {
   const m = M.measure({ size: S.SIZE, camera: S.CAMERA, cameraError: { rms: 1.3, flat: true }, rallies: [] }); assert.deepEqual([m.camera.rms, m.camera.flat], [1.3, true]);
 });
+test('the lobs count for the pair that receives them, and an unknown flight makes the count unknown', () => {
+  const count = shots => shots.reduce(M.lobCount, [0, 0]);
+  assert.deepEqual([[true], [true, true, true], [true, false], [false], [true, null], [null, true, true]].map(count), [[1, 1], [2, 2], [0.5, 0.5], [0, 0], [0.5, 2], [2, 2]]);
+  // The far pair waits while the near pair hits. Its count must be the lobs that the near pair hit before, and not the lobs of the two pairs.
+  const x = S.match({ rallies: 25, seed: 5 }); let same = 0, all = 0, lobbed = 0;
+  x.match.rallies.forEach((r, i) => {
+    const v = M.measure({ ...x.match, rallies: [r] }).values['waiters-net'] || []; let shots = [];
+    for (const h of x.truth[i]) { if (h.by !== 'near') continue; const q = v.find(q => q.lobs !== undefined && Math.abs(q.t - h.t) < 0.1); if (q) { all++; const [n] = count(shots); if (n === q.lobs) same++; if (q.lobs >= 1) lobbed++; } shots = [...shots, h.shot === 'lob']; }
+  });
+  assert.ok(lobbed >= 5, `${lobbed} places after a lob`); assert.ok(same >= 0.9 * all, `${same} of ${all}`);
+});
 test('a report compares with the values in the code and closes an item only with sufficient evidence', () => {
   const many = (v, n, more) => Array.from({ length: n }, (_, i) => ({ v: v + 0.01 * (i % 3 - 1), ...more })), get = (values, level, id) => R.compare(values, level).find(r => r.id === id);
   const glass = v => ({ 'glass-e': many(v, 30, { into: 5 }) });

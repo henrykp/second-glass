@@ -30,7 +30,7 @@ const ITEMS = [
   { id: 24, name: 'Speed of a víbora (95%), km/h', kind: 'play', from: 'speed-vibora', of: 'top', app: kmh('vibora'), near: 8 },
   { id: 28, name: 'Distance of a smash from the net, m', kind: 'coach', from: 'distance-smash', app: D.NEAR, near: 0.7 },
   { id: 30, name: 'Distance from the net of the pair that hit a lob, when the opponents hit after the glass, m', kind: 'play', from: 'net-after-lob', app: 3, text: true, near: 0.5 },
-  { id: 33, name: 'Place of the waiting pair after one lob, m from the net', kind: 'play', from: 'waiters-net', pick: q => q.lobs === 1 && q.v < L.HALF, app: -L.waitZ(1), near: 0.5 },
+  { id: 33, name: 'Place of a pair that received one lob, m from the net', kind: 'play', from: 'waiters-net', pick: q => q.lobs === 1 && q.v < L.HALF, app: -L.waitZ(1), near: 0.5 },
   { id: 35, name: 'Place of a pair at the net, m', kind: 'play', from: 'waiters-net', pick: q => q.v < L.NEAR, app: L.NET, near: 0.5 },
   { id: 35, name: 'Place of a pair at the back, m', kind: 'play', from: 'waiters-net', pick: q => q.v >= L.HALF, app: L.BASE, near: 0.5 },
   { id: 37, name: 'Hits in a rally', kind: 'play', from: 'hits', app: 2 * L.MAX, near: 2 },

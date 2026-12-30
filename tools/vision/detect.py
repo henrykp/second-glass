@@ -226,6 +226,8 @@ def main():
     a.add_argument('--cache', help='file for the candidates: a second run with other settings then does not read the video again')
     a.add_argument('--level', default='pro', choices=['pro', 'club'])
     o = a.parse_args()
+    if o.still is None and not o.court:
+        a.error('--court is necessary, because report.js calculates the camera from it. Only --still operates without it')
     if o.recorded and not o.fps:
         a.error('--recorded needs --fps, the frame rate of the match. The rate of the recording is different')
     if o.still is not None:

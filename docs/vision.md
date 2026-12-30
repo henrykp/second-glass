@@ -129,7 +129,7 @@ These values come from the two finals of PadelTracker100 (910 hits with a name, 
 | 10 | Time of a lob in the air | 2.15 s | 2.03 s (1.91 to 2.26) |
 | 10 | Speed of a fast run | 4.4 m/s | 5.6 m/s for professional players |
 | 18 | Height of an overhead | 1.8 m to 2.3 m | 2.08 m (2.03 to 2.15) |
-| 33 | Place of the pair that does not hit, after 0, 1 and 2 lobs | 2.9, 3.6 and 4.3 m | 3.9, 4.2 and 4.5 m |
+| 33 | Place of a pair that received 0, 1 and 2 lobs | 2.9, 3.6 and 4.3 m | 3.9, 4.1 and 4.3 m |
 | 35 | Place of a pair at the back | 7.6 m | 7.8 m (7.7 to 7.9) |
 
 The method has no large error of its own: in synthetic matches, the middle error is 0.01 for the floor and for the glass, and 0.05 m for the second bounce. But no person compared these values with a measurement on a court.
