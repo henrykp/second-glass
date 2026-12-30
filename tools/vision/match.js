@@ -93,9 +93,16 @@ function between(obs, a, b, who, cam, opt) {
   if (best && a.window && best.far > REACH) return { g: { ok: false, why: 'the flight does not start near the player' } }; return best || { g: first || { ok: false, why: 'fewer than 6 points' } };
 }
 
+/* The app makes the same ball: the measured velocity and spin immediately before the first bounce. Returns z of its second bounce on the floor, or null if it touches different walls.
+   Thus the comparison does not change with the player or the shot. */
+function sameBall(g) {
+  const h = g.hits[0], w = g.model.legs[0].w, wall = k => k === 'floor' ? 'floor' : k === 'left' || k === 'right' ? 'side' : 'back', tr = P.simulate({ x: h.p[0], y: BALL.r + 0.001, z: h.p[2] }, { x: h.v0[0], y: h.v0[1], z: h.v0[2] }, { x: w[0], y: w[1], z: w[2] });
+  const n = g.hits.length, seq = tr.events.slice(0, n).map(e => e.type).join(), next = tr.events[n]; return seq === g.hits.map(q => wall(q.kind)).join() && next && next.type === 'floor' ? next.z : null;
+}
+
 /* All values of one match. Returns { values: { name: [{ v, sd, … }] }, flights, lost: { reason: number } }. */
 function measure(match) {
-  const cam = match.camera ? C.make(match.camera, match.size) : C.calibrate(match.court, match.size), sigma = match.sigma || 1.5, recorded = !!(match.recorded && match.fps), jitter = match.jitter !== undefined ? match.jitter : recorded ? 0.002 : 0, values = {}, lost = {}, flights = [];
+  const cam = match.camera ? Object.assign(C.make(match.camera, match.size), match.cameraError) : C.calibrate(match.court, match.size), sigma = match.sigma || 1.5, recorded = !!(match.recorded && match.fps), jitter = match.jitter !== undefined ? match.jitter : recorded ? 0.002 : 0, values = {}, lost = {}, flights = [];
   const add = (name, v, sd, more) => { if (Number.isFinite(v)) (values[name] = values[name] || []).push({ v, sd: sd || 0, ...more }); };
   // The bounces do not need the hits. But a possible flight that lost against a different one is probably incorrect, thus its bounces do not count. The same bounce can be in many possible flights: the most exact one counts. A contact near a player can be a racket.
   const bounces = (list, who) => {
@@ -131,11 +138,11 @@ function measure(match) {
       const last = g.hits[g.hits.length - 1], top = q => { let a = [...q.p, ...q.v1]; const w = g.model.legs[g.model.legs.length - 1].w; for (let k = 0; k < 200 && a[4] > 0; k++) a = F.fly(a, w, 0.01); return a[1]; };
       if (g.measured && type === 'serve' && g.hits.length === 1 && last.kind === 'floor') add('serve-rise', top(last), g.sd(m => F.stateAt(m, last.t + 0.3)[1]), { kmh });
       const seq = g.hits.map(q => WALLS.includes(q.kind) ? q.kind === 'left' || q.kind === 'right' ? 'side' : 'back' : 'floor').join(), leg = g.model.legs[g.model.legs.length - 1];
-      if (g.measured && first && /^floor,(back|side,back|back,side)$/.test(seq)) { if (type === 'overhead' && WALLS.includes(last.kind)) add('high-after-glass', last.v1[1] > 0 ? top(last) : last.p[1], 0.1); const q = nextFloor(leg); if (q) add(`out-${seq.slice(6)}`, COURT.halfL - Math.abs(q[2]), g.sd(m => { const e = nextFloor(m.legs[m.legs.length - 1]); return e ? e[2] : NaN; }), { first: COURT.halfL - Math.abs(first.p[2]) }); }
+      if (g.measured && first && /^floor,(back|side,back|back,side)$/.test(seq)) { if (type === 'overhead' && WALLS.includes(last.kind)) add('high-after-glass', last.v1[1] > 0 ? top(last) : last.p[1], 0.1); const q = nextFloor(leg), same = sameBall(g), off = q && same !== null ? (Math.abs(same) - Math.abs(q[2])) : NaN; if (q) add(`out-${seq.slice(6)}`, COURT.halfL - Math.abs(q[2]), g.sd(m => { const e = nextFloor(m.legs[m.legs.length - 1]); return e ? e[2] : NaN; }), { first: COURT.halfL - Math.abs(first.p[2]), off }); if (q && seq !== 'floor,back' && Number.isFinite(off)) add('out-two', off); }
       lobs = lob ? Math.min(2, lobs + 1) : Math.max(0, lobs - 0.5); before = { wall: g.hits.some(q => q.kind !== 'floor') };
     });
   }
   return { values, flights, lost, camera: cam };
 }
 
-module.exports = { whereAt, measure, clean, parts, findHits, people, topSpeed, nextFloor, median, quantile };
+module.exports = { sameBall, whereAt, measure, clean, parts, findHits, people, topSpeed, nextFloor, median, quantile };

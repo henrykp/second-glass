@@ -70,7 +70,7 @@ function convert(d) {
     for (let f = first; f <= c.to; f++) { if (c.repeated(f)) continue; const t = c.time(f), b = d.ball.get(f); if (g && t - g.ball[g.ball.length - 1][0] > 2) flush(); if (b) (g = g || { ball: [], feet: [] }).ball.push([t, ...b]); if (g) for (const k of d.poses.get(f) || []) { const q = foot(k); if (q) g.feet.push([t, ...q]); } if (g && t - g.ball[0][0] > 12 && !b) flush(); }
     flush();
   }
-  return { source: 'PadelTracker100', level: 'pro', size: SIZE, sigma: 2, jitter: BLUR, fps: FPS, court: d.marks, camera: d.cam.p, rallies };
+  return { source: 'PadelTracker100', level: 'pro', size: SIZE, sigma: 2, jitter: BLUR, fps: FPS, court: d.marks, camera: d.cam.p, ...(d.cam.rms === undefined ? {} : { cameraError: { rms: d.cam.rms, flat: d.cam.flat } }), rallies };
 }
 
 if (require.main === module) {

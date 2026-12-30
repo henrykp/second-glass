@@ -63,6 +63,20 @@ test('a flight without a contact gives no speed if the places of the players are
   const get = players => M.measure({ size: S.SIZE, camera: S.CAMERA, sigma: 1.5, rallies: [{ ball: obs.filter(o => o.t < 0.7).map(o => [o.t, o.u, o.v]), players, hits: [{ t: 0, player: 'near-1' }, { t: 0.7, player: 'far-1' }] }] });
   const known = get(feet), unknown = get([]); assert.equal(known.flights.length, 1); assert.ok(known.values['speed-low']); assert.equal(unknown.values['speed-low'], undefined);
 });
+test('the app makes the same ball: a flight of the app has no difference', () => {
+  const r = D.rng(4), { obs, tr } = shoot(r, { x: 0.5, y: 1.6, z: -3 }, { x: 1, y: 0.03, z: 7.6 }, 0.9, 0, { fps: 50, sigma: 0.7 }), floor = tr.events.filter(e => e.type === 'floor'), g = F.reconstruct(cam, obs.filter(o => o.t < floor[1].t - 0.05), { sigma: 0.7 });
+  assert.ok(g.ok, g.why); assert.deepEqual(g.hits.map(h => h.kind), ['floor', 'near']); near(M.sameBall(g), floor[1].z, 0.35);
+});
+test('one professional match in the list removes the level club, in each sequence', () => {
+  const club = { level: 'club' }, pro = { level: 'pro' }; assert.deepEqual([[club, pro], [pro, club], [club, club], []].map(R.levelOf), ['pro', 'pro', 'club', 'unknown']);
+});
+test('a video never completes an item for a coach', () => {
+  const many = v => Array.from({ length: 30 }, () => ({ v })), rows = R.compare({ 'lob-after-glass': many(1), 'distance-smash': many(4.5) }, 'club').filter(r => [11, 28].includes(r.id));
+  assert.equal(rows.length, 2); assert.ok(rows.every(r => r.n === 30 && !r.closes)); assert.match(R.text(rows, 'club'), /ask a coach/);
+});
+test('the warning about the camera stays in a match file with a camera', () => {
+  const m = M.measure({ size: S.SIZE, camera: S.CAMERA, cameraError: { rms: 1.3, flat: true }, rallies: [] }); assert.deepEqual([m.camera.rms, m.camera.flat], [1.3, true]);
+});
 test('a report compares with the values in the code and closes an item only with sufficient evidence', () => {
   const many = (v, n, more) => Array.from({ length: n }, (_, i) => ({ v: v + 0.01 * (i % 3 - 1), ...more })), get = (values, level, id) => R.compare(values, level).find(r => r.id === id);
   const glass = v => ({ 'glass-e': many(v, 30, { into: 5 }) });

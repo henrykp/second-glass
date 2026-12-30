@@ -87,7 +87,15 @@ node tools/vision/padeltracker.js folder out
 node tools/vision/report.js out-F.json out-M.json
 ```
 
-The video of the dataset has 30 frames each second, but the match has 25. Each sixth frame repeats, and `padeltracker.js` removes it. The dataset uses the word "Smash" for all overheads, also for a bandeja and a víbora.
+The video of the dataset has 30 frames each second, but the match has 25. Each sixth frame repeats, and `padeltracker.js` removes it. The dataset gives only points on the floor. Thus the report tells you that the focal length is not reliable. For these two finals, the flights gave the best result with the same focal length.
+
+If you have a better camera, give its file as the third argument. The file has the list `p` from `camera.js`:
+
+```json
+[-0.01, 8.35, 28.49, 0, -0.289, -0.001, 0.439, 0.003]
+```
+
+The dataset uses the word "Smash" for all overheads, also for a bandeja and a víbora.
 
 ## The match file
 All times are in seconds. All pixels are pixels of the video.
@@ -112,6 +120,7 @@ These values come from the two finals of PadelTracker100 (910 hits with a name, 
 | Item of #48 | Measurement | App | Video |
 |---|---|---|---|
 | 1 | Bounce of the glass, difference from the app | 0 | −0.08 (−0.12 to −0.03), 29 bounces with large errors |
+| 2 | Second bounce after the back glass, compared with the same ball in the app | 0 m | 1.0 m shorter (0.8 to 1.4), 41 balls |
 | 4 | Height of a serve after the bounce | 0.53 m for a heavy slice | 0.53 m (0.49 to 0.57) |
 | 6 | Bounce of the floor, difference from the app | 0 | −0.02 (−0.03 to −0.01), 125 bounces |
 | 6 | Friction of the floor, all low angles | 0.55 | 0.61 (0.56 to 0.69), 21 bounces |
@@ -123,12 +132,13 @@ These values come from the two finals of PadelTracker100 (910 hits with a name, 
 | 33 | Place of the pair that does not hit, after 0, 1 and 2 lobs | 2.9, 3.6 and 4.3 m | 3.9, 4.2 and 4.5 m |
 | 35 | Place of a pair at the back | 7.6 m | 7.8 m (7.7 to 7.9) |
 
-The method has no large error of its own: in synthetic matches, the middle error is 0.01 for the floor and for the glass. But no person compared these values with a measurement on a court.
+The method has no large error of its own: in synthetic matches, the middle error is 0.01 for the floor and for the glass, and 0.05 m for the second bounce. But no person compared these values with a measurement on a court.
 
 ## What a result shows
 - **Physics items** are the same for all players. A professional match can complete them. Examples are the bounce of the glass and of the floor.
 - **Play items** depend on the player. The app is for a beginner. Thus a professional match shows only a limit or a sequence, and it does not complete the item. For a club match, use `--level club`.
-- **Coach items** ask for the best choice for a beginner. A video does not answer them.
+- **Coach items** ask for the best choice for a beginner. The report can show what the players do, but it never completes these items.
+- **The second bounce** is a physics item only as a difference: the report simulates the same ball with the physics of the app and compares the two places. The distance itself depends on the shot, thus it is a play item.
 
 A result needs at least 20 values. "Agrees" and "differs" use the 95% range, and not only the middle value.
 
