@@ -19,8 +19,16 @@ One camera does not show the distance of the ball. But the floor and the glass a
 The tools reject a doubtful flight and give the reason. It is better to have no value than an incorrect value.
 
 ## The video
-- The camera must not move. The usual television camera behind the glass is good.
-- All of these points must be in the picture: the service lines, the net, and the posts of the near back glass.
+- The camera must not move. The best place depends on the purpose:
+
+| Purpose | Place of the camera | In simulated balls |
+|---|---|---|
+| Bounce of the floor and the glass, and the second bounce | Outside the court, 4 m from the side wall, at the level of the service line, 1.5 m high | 37 of 40 balls with a solution. Middle error 0.005 for the glass, and 1 to 3 cm for the second bounce |
+| Match | Behind the back glass, 4 m high or more | 23 to 36 of 40 balls. Middle error 0.03 to 0.05 for the glass |
+
+- A second camera helps for a match, because the two pictures show the distance of the ball without a bounce. In a simulation with one camera behind each glass, the middle error of the place was 4 cm. It was 10 cm if the clocks had a difference of 16 ms. The tools do not use two videos yet. For the bounces, one camera at the side is sufficient.
+- Nobody used the place at the side with a real video. Issue #48 has the instructions for players.
+- For a match, all of these points must be in the picture: the service lines, the net, and the posts of the near back glass. At the side, show the full back glass, its two corners and the service line.
 - A frame rate of 50 or 60 frames each second is better than 25.
 - The original video file is much better than a recording of a screen. A recording repeats and loses frames, and it shows each frame up to 35 ms late.
 - For a recording of a screen, use `--recorded` and give the frame rate of the match with `--fps`. The tools then calculate the times again from the movement of the ball.
