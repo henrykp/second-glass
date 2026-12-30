@@ -236,8 +236,14 @@ def main():
         return
     cap = cv2.VideoCapture(o.video)
     total = min(o.last, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
-    _, _, im = next(frames(o.video, o.first))
+    # an intro can be black or have a small title, thus the frame of the main camera gives the size of the picture
+    main_view = next((im for _, t, im in frames(o.video) if t >= o.view), None) if o.view is not None else None
+    if o.view is not None and main_view is None:
+        a.error('--view is after the end of the video')
+    im = main_view if main_view is not None else next(frames(o.video, o.first))[2]
     lit = np.where(im.max(axis=(0, 2)) > 40)[0], np.where(im.max(axis=(1, 2)) > 40)[0]
+    if not len(lit[0]) or not len(lit[1]):
+        a.error('the first frame is black. Give a time of the main camera with --view, or a different first frame with --from')
     crop = [int(lit[0][0]), int(lit[1][0]), int(lit[0][-1]) + 1, int(lit[1][-1]) + 1]      # without black borders
     scale = (crop[2] - crop[0]) / 1920
     # the ball must move by more than its size between the frames of the difference, thus about 0.04 s
@@ -250,7 +256,7 @@ def main():
         mask = np.zeros(im.shape[:2], np.uint8)
         cv2.fillPoly(mask, [np.array(cam['region'], np.int32)], 255)
         mask = mask[crop[1]:crop[3], crop[0]:crop[2]]
-    ref = view(next(im for _, t, im in frames(o.video) if t >= o.view)) if o.view is not None else None
+    ref = view(main_view) if main_view is not None else None
     cut = np.linspace(o.first, total, o.jobs + 1).astype(int)
     if o.cache and os.path.exists(o.cache):
         done = json.load(open(o.cache))
