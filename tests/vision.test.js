@@ -58,6 +58,11 @@ test('the places of the two players give the speed of a flight without a contact
   const flight = obs.filter(o => o.t < 0.7), g = F.reconstruct(cam, flight, { sigma: 1.5, anchors: [{ t: 0, x: from.x + 0.4, z: from.z + 0.3 }, { t: 0.7, x: end.x - 0.3, z: end.z - 0.4 }] });
   assert.ok(g.ok, g.why); near(Math.hypot(...g.at(0).slice(3)), speed, 0.06 * speed); near(g.at(0)[2], from.z, 0.8);
 });
+test('a flight without a contact gives no speed if the places of the players are not known', () => {
+  const r = D.rng(5), { obs } = shoot(r, { x: 1.5, y: 0.8, z: 8 }, { x: -2, y: 1.6, z: -3 }, 0.75, 0), feet = [[0, 'near-1', 1.9, 8.3], [0.7, 'far-1', -2, -3.4]];
+  const get = players => M.measure({ size: S.SIZE, camera: S.CAMERA, sigma: 1.5, rallies: [{ ball: obs.filter(o => o.t < 0.7).map(o => [o.t, o.u, o.v]), players, hits: [{ t: 0, player: 'near-1' }, { t: 0.7, player: 'far-1' }] }] });
+  const known = get(feet), unknown = get([]); assert.equal(known.flights.length, 1); assert.ok(known.values['speed-low']); assert.equal(unknown.values['speed-low'], undefined);
+});
 test('a report compares with the values in the code and closes an item only with sufficient evidence', () => {
   const many = (v, n, more) => Array.from({ length: n }, (_, i) => ({ v: v + 0.01 * (i % 3 - 1), ...more })), get = (values, level, id) => R.compare(values, level).find(r => r.id === id);
   const glass = v => ({ 'glass-e': many(v, 30, { into: 5 }) });

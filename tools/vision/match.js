@@ -118,7 +118,7 @@ function measure(match) {
       const side = Math.sign((whereAt(who[h.player], h.t) || {}).z || 0);
       for (const id in who) { const p = whereAt(who[id], h.t); if (p && side) add(Math.sign(p.z) === side ? 'hitters-net' : 'waiters-net', Math.abs(p.z), 0.2, { lobs }); }
       if (!g.ok) { const w = g.why.replace(/ \(.*/, ''); lost[w] = (lost[w] || 0) + 1; before = null; return; }
-      const tied = !!rally.hits && !!after && !g.hits.length, sure = g.hits.length > 0 || tied, wide = tied ? 2.5 : 1;       // tied: no contact, but the two players give the distance
+      const tied = !!rally.hits && !!after && !g.hits.length && !!whereAt(who[h.player], h.t) && !!whereAt(who[after.player], end), sure = g.hits.length > 0 || tied, wide = tied ? 2.5 : 1;       // tied: no contact, but the two players give the distance
       const from = g.at(h.t), speed = g.sd(m => Math.hypot(...F.stateAt(m, h.t).slice(3))) * 3.6 * wide, kmh = Math.hypot(from[3], from[4], from[5]) * 3.6, type = h.type || (from[1] > 1.65 ? 'overhead' : 'low'), ts = part.map(o => o.t), high = Math.max(...F.statesAt(g.model, ts).map(s => s[1])), first = g.hits.find(q => q.kind === 'floor');
       const lob = high > LOB && from[4] > 0, back = before && before.wall; flights.push({ t: h.t, player: h.player, type, lob, kmh, sd: speed, hits: g.hits.map(q => q.kind), rms: g.rms });
       // Without a contact, the depth comes only from the gravity. On synthetic matches the real error was then two times the calculated one, thus these flights give no speed. With the places of the two players, the error is small (1.5 km/h), but the calculated one is 2.5 times too small.
