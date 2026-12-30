@@ -112,6 +112,7 @@ All times are in seconds. All pixels are pixels of the video.
 | `rallies[].feet` | `[time, u, v]`, the lowest point of each player |
 | `rallies[].players` | `[time, name, x, z]` in metres, if the source has them. It replaces `feet` |
 | `rallies[].hits` | `{ t, player, type }`, if a person or a dataset gives them. Without it, the tools find the hits. `window` gives the first and the last possible time of a hit |
+| `rallies[].hits[].type` | A shot of the app: `lob`, `low`, `chiquita`, `drive`, `bajada`, `contra`, `deep`, `short`, `punch`, `bandeja`, `vibora`, `smash` or `topspin`. Also `serve`, `forehand`, `backhand`, and `overhead` for an overhead without an exact name. The last four shots of the app also count as `overhead` |
 | `rallies[].complete` | `false` if a part of the rally is not in the file |
 
 ## First results

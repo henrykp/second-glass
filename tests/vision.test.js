@@ -88,6 +88,11 @@ test('the lobs count for the pair that receives them, and an unknown flight make
   });
   assert.ok(lobbed >= 5, `${lobbed} places after a lob`); assert.ok(same >= 0.9 * all, `${same} of ${all}`);
 });
+test('an overhead with an exact name also counts for all overheads', () => {
+  const x = S.match({ rallies: 1, seed: 1 }), r = x.match.rallies[0], get = type => M.measure({ ...x.match, rallies: [{ ...r, hits: r.hits.map(h => ({ ...h, type })) }] }).values;
+  for (const type of ['smash', 'topspin', 'bandeja', 'vibora']) { const v = get(type); assert.ok(v[`height-${type}`].length); assert.equal(v['height-overhead'].length, v[`height-${type}`].length); }
+  assert.equal(get('deep')['height-overhead'], undefined);
+});
 test('a report compares with the values in the code and closes an item only with sufficient evidence', () => {
   const many = (v, n, more) => Array.from({ length: n }, (_, i) => ({ v: v + 0.01 * (i % 3 - 1), ...more })), get = (values, level, id) => R.compare(values, level).find(r => r.id === id);
   const glass = v => ({ 'glass-e': many(v, 30, { into: 5 }) });

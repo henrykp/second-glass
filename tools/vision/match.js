@@ -2,7 +2,7 @@
    Every value keeps its uncertainty, and a doubtful flight gives no value. */
 'use strict';
 const P = require('../../js/physics.js'), C = require('./camera.js'), F = require('./flight.js');
-const { COURT, BALL } = P, LOB = 3.6, WALLS = ['near', 'far', 'left', 'right'];
+const { COURT, BALL } = P, LOB = 3.6, WALLS = ['near', 'far', 'left', 'right'], OVERHEADS = ['smash', 'topspin', 'bandeja', 'vibora'];
 
 const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : NaN; };
 const quantile = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : NaN; };
@@ -134,7 +134,8 @@ function measure(match) {
       const from = g.at(h.t), speed = g.sd(m => Math.hypot(...F.stateAt(m, h.t).slice(3))) * 3.6 * wide, kmh = Math.hypot(from[3], from[4], from[5]) * 3.6, type = h.type || (from[1] > 1.65 ? 'overhead' : 'low'), ts = part.map(o => o.t), high = Math.max(...F.statesAt(g.model, ts).map(s => s[1])), first = g.hits.find(q => q.kind === 'floor');
       const lob = high > LOB && from[4] > 0, back = before && before.wall; flights.push({ t: h.t, player: h.player, type, lob, kmh, sd: speed, hits: g.hits.map(q => q.kind), rms: g.rms });
       // Without a contact, the depth comes only from the gravity. On synthetic matches the real error was then two times the calculated one, thus these flights give no speed. With the places of the two players, the error is small (1.5 km/h), but the calculated one is 2.5 times too small.
-      if (sure && speed < 0.15 * kmh + 3) add(`speed-${type}`, kmh, speed); if (sure) add(`height-${type}`, from[1], g.sd(m => F.stateAt(m, h.t)[1]) * wide); if (sure) add(`distance-${type}`, Math.abs(from[2]), g.sd(m => F.stateAt(m, h.t)[2]));
+      // an exact name of an overhead also counts for all overheads
+      for (const name of OVERHEADS.includes(type) ? [type, 'overhead'] : [type]) { if (sure && speed < 0.15 * kmh + 3) add(`speed-${name}`, kmh, speed); if (sure) add(`height-${name}`, from[1], g.sd(m => F.stateAt(m, h.t)[1]) * wide); if (sure) add(`distance-${name}`, Math.abs(from[2]), g.sd(m => F.stateAt(m, h.t)[2])); }
       add('lob', +lob); if (back && rally.hits) add('lob-after-glass', +lob);
       if (lob && first) add('lob-time', first.t - h.t, g.sd(m => m.hits[g.hits.indexOf(first)].t));
       if (lob && next && side) for (const id in who) { const p = whereAt(who[id], end); if (p && Math.sign(p.z) === side) add(g.hits.some(q => WALLS.includes(q.kind)) ? 'net-after-lob' : 'net-before-overhead', Math.abs(p.z), 0.2); }
@@ -143,7 +144,7 @@ function measure(match) {
       const last = g.hits[g.hits.length - 1], top = q => { let a = [...q.p, ...q.v1]; const w = g.model.legs[g.model.legs.length - 1].w; for (let k = 0; k < 200 && a[4] > 0; k++) a = F.fly(a, w, 0.01); return a[1]; };
       if (g.measured && type === 'serve' && g.hits.length === 1 && last.kind === 'floor') add('serve-rise', top(last), g.sd(m => F.stateAt(m, last.t + 0.3)[1]), { kmh });
       const seq = g.hits.map(q => WALLS.includes(q.kind) ? q.kind === 'left' || q.kind === 'right' ? 'side' : 'back' : 'floor').join(), leg = g.model.legs[g.model.legs.length - 1];
-      if (g.measured && first && /^floor,(back|side,back|back,side)$/.test(seq)) { if (type === 'overhead' && WALLS.includes(last.kind)) add('high-after-glass', last.v1[1] > 0 ? top(last) : last.p[1], 0.1); const q = nextFloor(leg), same = sameBall(g), off = q && same !== null ? (Math.abs(same) - Math.abs(q[2])) : NaN; if (q) add(`out-${seq.slice(6)}`, COURT.halfL - Math.abs(q[2]), g.sd(m => { const e = nextFloor(m.legs[m.legs.length - 1]); return e ? e[2] : NaN; }), { first: COURT.halfL - Math.abs(first.p[2]), off }); if (q && seq !== 'floor,back' && Number.isFinite(off)) add('out-two', off); }
+      if (g.measured && first && /^floor,(back|side,back|back,side)$/.test(seq)) { if ((type === 'overhead' || OVERHEADS.includes(type)) && WALLS.includes(last.kind)) add('high-after-glass', last.v1[1] > 0 ? top(last) : last.p[1], 0.1); const q = nextFloor(leg), same = sameBall(g), off = q && same !== null ? (Math.abs(same) - Math.abs(q[2])) : NaN; if (q) add(`out-${seq.slice(6)}`, COURT.halfL - Math.abs(q[2]), g.sd(m => { const e = nextFloor(m.legs[m.legs.length - 1]); return e ? e[2] : NaN; }), { first: COURT.halfL - Math.abs(first.p[2]), off }); if (q && seq !== 'floor,back' && Number.isFinite(off)) add('out-two', off); }
       lobs[pair] = lobCount(lobs[pair], lob); before = { wall: g.hits.some(q => q.kind !== 'floor') };
     });
   }
