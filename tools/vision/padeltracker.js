@@ -61,7 +61,7 @@ function convert(d) {
         if (player && !(hits.length && h.t - hits[hits.length - 1].t < 0.2)) hits.push({ t: h.t, player, type: s.type, window: [c.time(s.from), c.time(s.to)] });
       }
       const complete = g[0].type === 'serve' && !!groups[i + 1] && hits.length === g.length;
-      rallies.push({ ball: ball.map(q => q.map(v => +v.toFixed(3))), players: Object.entries(who).flatMap(([id, a]) => a.map(p => [+p.t.toFixed(3), id, +p.x.toFixed(2), +p.z.toFixed(2)])), hits, complete });
+      rallies.push({ ball: ball.map(q => q.map(v => +v.toFixed(3))), players: Object.entries(who).flatMap(([id, a]) => a.map(p => [+p.t.toFixed(3), id, +p.x.toFixed(2), +p.z.toFixed(2)])), hits, complete, fromServe: g[0].type === 'serve' });
     });
   }
   // The labels of the shots stop before the labels of the ball. The other rallies have no hits, and match.js finds them.

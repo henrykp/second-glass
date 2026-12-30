@@ -114,6 +114,7 @@ All times are in seconds. All pixels are pixels of the video.
 | `rallies[].hits` | `{ t, player, type }`, if a person or a dataset gives them. Without it, the tools find the hits. `window` gives the first and the last possible time of a hit |
 | `rallies[].hits[].type` | A shot of the app: `lob`, `low`, `chiquita`, `drive`, `bajada`, `contra`, `deep`, `short`, `punch`, `bandeja`, `vibora`, `smash` or `topspin`. Also `serve`, `forehand`, `backhand`, and `overhead` for an overhead without an exact name. The last four shots of the app also count as `overhead` |
 | `rallies[].complete` | `false` if a part of the rally is not in the file |
+| `rallies[].fromServe` | `false` if the rally starts in the middle of a point. Then the number of the lobs before it is unknown |
 
 ## First results
 These values come from the two finals of PadelTracker100 (910 hits with a name, 963 flights with a solution). Four other cameras that also agree with the points of the court gave almost the same values.

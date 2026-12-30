@@ -86,6 +86,7 @@ test('the lobs count for the pair that receives them, and an unknown flight make
     const v = M.measure({ ...x.match, rallies: [r] }).values['waiters-net'] || []; let shots = [];
     for (const h of x.truth[i]) { if (h.by !== 'near') continue; const q = v.find(q => q.lobs !== undefined && Math.abs(q.t - h.t) < 0.1); if (q) { all++; const [n] = count(shots); if (n === q.lobs) same++; if (q.lobs >= 1) lobbed++; } shots = [...shots, h.shot === 'lob']; }
   });
+  const first = fromServe => M.measure({ ...x.match, rallies: [{ ...x.match.rallies[0], fromServe }] }).values['waiters-net'][0].lobs; assert.equal(first(true), 0); assert.equal(first(false), undefined, 'the lobs before the start of the file are unknown');
   assert.ok(lobbed >= 5, `${lobbed} places after a lob`); assert.ok(same >= 0.9 * all, `${same} of ${all}`);
 });
 test('an overhead with an exact name also counts for all overheads', () => {

@@ -122,8 +122,8 @@ function measure(match) {
     const seen = clean(rally.ball.map(([t, u, v]) => ({ t, u, v })).sort((a, b) => a.t - b.t)), obs = recorded ? F.retime(seen, 1 / match.fps, 1).obs : seen, who = people(rally, cam);
     const all = rally.hits ? null : parts(obs, cam, sigma, jitter), hits = rally.hits ? rally.hits.map(h => ({ ...h })) : findHits(obs, who, cam, sigma, jitter, all); if (all) bounces(all.filter(p => hits.every(h => h.g === p.g || Math.min(h.end, p.to) - Math.max(h.t, p.from) < 0.1)).map(p => p.g), who);
     if (rally.hits && rally.complete !== false && hits.length) add('hits', hits.length); for (const id in who) { const v = topSpeed(who[id]); if (v) add('run', v, 0, { id }); }
-    // the lobs that each pair hit, so the other pair received them
-    const lobs = { near: [0, 0], far: [0, 0] }, half = id => id.split('-')[0]; let before = null;
+    // the lobs that each pair hit, so the other pair received them. If the file does not have the start of the rally, the first count is unknown
+    const none = rally.fromServe === false ? [0, 2] : [0, 0], lobs = { near: none, far: none }, half = id => id.split('-')[0]; let before = null;
     hits.forEach((h, i) => {
       const after = hits[i + 1], pair = half(h.player), found = h.g ? { g: h.g, to: h.end } : after && half(after.player) === half(h.player) ? { g: { ok: false, why: 'a hit is missing between two hits of one pair' } } : between(obs, h, after, who, cam, { sigma, jitter }), g = found.g;
       if (found.from !== undefined) h.t = found.from; const end = found.to || (after ? after.t : h.t + 3.2), next = after && Math.abs(after.t - end) < 0.3, part = obs.filter(o => o.t > h.t + 0.02 && o.t < end - 0.02);
