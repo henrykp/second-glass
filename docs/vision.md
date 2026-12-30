@@ -138,7 +138,7 @@ The method has no large error of its own: in synthetic matches, the middle error
 
 ## What a result shows
 - **Physics items** are the same for all players. A professional match can complete them. Examples are the bounce of the glass and of the floor.
-- **Play items** depend on the player. The app is for a beginner. Thus a professional match shows only a limit or a sequence, and it does not complete the item. For a club match, use `--level club`.
+- **Play items** depend on the player. The app is for a beginner. Thus a professional match shows only a limit or a sequence, and it does not complete the item. For a club match, use `--level club` with `detect.py`.
 - **Coach items** ask for the best choice for a beginner. The report can show what the players do, but it never completes these items.
 - **The second bounce** is a physics item only as a difference: the report simulates the same ball with the physics of the app and compares the two places. The distance itself depends on the shot, thus it is a play item.
 
