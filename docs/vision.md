@@ -89,11 +89,13 @@ node tools/vision/report.js out-F.json out-M.json
 
 The video of the dataset has 30 frames each second, but the match has 25. Each sixth frame repeats, and `padeltracker.js` removes it. The dataset gives only points on the floor. Thus the report tells you that the focal length is not reliable. For these two finals, the flights gave the best result with the same focal length.
 
-If you have a better camera, give its file as the third argument. The file has the list `p` from `camera.js`:
+If you have a picture of the match, you can make a better camera. Write points of the court in `court.json`, as in step 4 above. This command shows the camera, and its list `p` is the camera:
 
-```json
-[-0.01, 8.35, 28.49, 0, -0.289, -0.001, 0.439, 0.003]
+```bash
+node tools/vision/camera.js court.json 1920 1080
 ```
+
+Write only the list `p` in `camera.json`, and give this file as the third argument of `padeltracker.js`.
 
 The dataset uses the word "Smash" for all overheads, also for a bandeja and a víbora.
 
@@ -139,6 +141,7 @@ The method has no large error of its own: in synthetic matches, the middle error
 ## What a result shows
 - **Physics items** are the same for all players. A professional match can complete them. Examples are the bounce of the glass and of the floor.
 - **Play items** depend on the player. The app is for a beginner. Thus a professional match shows only a limit or a sequence, and it does not complete the item. For a club match, use `--level club` with `detect.py`.
+- **Mixed rows** put different shots together, such as all serves or all overheads. They show the size of a value, and they never complete an item. For an exact answer, give the `type` of each hit.
 - **Coach items** ask for the best choice for a beginner. The report can show what the players do, but it never completes these items.
 - **The second bounce** is a physics item only as a difference: the report simulates the same ball with the physics of the app and compares the two places. The distance itself depends on the shot, thus it is a play item.
 

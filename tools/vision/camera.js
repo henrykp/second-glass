@@ -68,7 +68,7 @@ function region(cam) {
   return [...half(p), ...half([...p].reverse())];
 }
 
-// node camera.js court.json width height: the error of the camera and the region, for detect.py
-if (require.main === module) { const [f, w, h] = process.argv.slice(2), cam = calibrate(JSON.parse(require('fs').readFileSync(f, 'utf8')), [+w, +h]); console.log(JSON.stringify({ rms: cam.rms, worst: cam.worst, region: region(cam) })); }
+// node camera.js court.json width height: the error of the camera, its list p and the region, for detect.py and padeltracker.js
+if (require.main === module) { const [f, w, h] = process.argv.slice(2), cam = calibrate(JSON.parse(require('fs').readFileSync(f, 'utf8')), [+w, +h]); console.log(JSON.stringify({ rms: cam.rms, worst: cam.worst, flat: cam.flat, p: cam.p, region: region(cam) })); }
 
 module.exports = { region, POINTS, make, project, ray, onPlane, calibrate };

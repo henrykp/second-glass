@@ -74,6 +74,10 @@ test('a video never completes an item for a coach', () => {
   const many = v => Array.from({ length: 30 }, () => ({ v })), rows = R.compare({ 'lob-after-glass': many(1), 'distance-smash': many(4.5) }, 'club').filter(r => [11, 28].includes(r.id));
   assert.equal(rows.length, 2); assert.ok(rows.every(r => r.n === 30 && !r.closes)); assert.match(R.text(rows, 'club'), /ask a coach/);
 });
+test('a row with different shots together never completes an item', () => {
+  const many = v => Array.from({ length: 30 }, () => ({ v })), rows = R.compare({ 'serve-rise': many(0.7), 'high-after-glass': many(1), 'height-overhead': many(2.05), 'speed-overhead': many(112) }, 'club').filter(r => r.n);
+  assert.deepEqual(rows.map(r => r.id), [4, 7, 18, 24]); assert.ok(rows.every(r => !r.closes)); assert.match(R.text(rows, 'club'), /different shots together/);
+});
 test('the warning about the camera stays in a match file with a camera', () => {
   const m = M.measure({ size: S.SIZE, camera: S.CAMERA, cameraError: { rms: 1.3, flat: true }, rallies: [] }); assert.deepEqual([m.camera.rms, m.camera.flat], [1.3, true]);
 });

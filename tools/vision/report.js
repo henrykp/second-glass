@@ -5,6 +5,7 @@ const fs = require('fs'), D = require('../../js/drills.js'), L = require('../../
 
 /* kind: 'physics' is the same for all players, so a professional match can answer the item.
    'play' depends on the player. A professional match then shows only a limit or a direction, and it does not complete an item about club players.
+   'mixed' puts shots together that have different values in the app, such as a flat serve and a serve with slice. It shows the size of the value, and it never completes the item.
    'coach' asks which choice is best. The video shows only what the players do, thus it never completes the item.
    app: the value of the app. It comes from the code where the code has it. A fixed number comes from the text of the item in #48 and has "text: true": if the item changes, change it here also. near: the difference that a user of the app does not see. pick: selects the values. of: 'median' or 'top' (95%). */
 const kmh = id => D.SHOTS[id].max * 3.6, glass = v => SURF.glass.e - SURF.glass.fade * Math.max(0, v - 6), floor = v => SURF.floor.e - SURF.floor.fade * Math.max(0, v - 6);
@@ -16,15 +17,15 @@ const ITEMS = [
   { id: 3, name: 'Second bounce after two walls, m farther than the app for the same ball', kind: 'physics', from: 'out-two', app: 0, near: 0.3 },
   { id: 3, name: 'Second bounce after "side, then back", m', kind: 'play', from: 'out-side,back', app: 3, text: true, near: 0.6 },
   { id: 3, name: 'Second bounce after "back, then side", m', kind: 'play', from: 'out-back,side', app: 5, text: true, near: 0.6 },
-  { id: 4, name: 'Height of a serve after the bounce, m (app: heavy slice)', kind: 'play', from: 'serve-rise', app: 0.53, text: true, near: 0.08 },
+  { id: 4, name: 'Height of a serve after the bounce, m (app: heavy slice)', kind: 'mixed', from: 'serve-rise', app: 0.53, text: true, near: 0.08 },
   { id: 6, name: 'Floor: restitution, difference from the app at the same speed', kind: 'physics', from: 'floor-e', map: q => q.v - floor(q.into), app: 0, near: 0.03 },
   { id: 6, name: 'Floor: friction of a ball that comes in at a low angle', kind: 'physics', from: 'floor-mu', app: SURF.floor.mu, near: 0.05 },
-  { id: 7, name: 'Highest point after the back glass, after an overhead, m', kind: 'play', from: 'high-after-glass', app: 1.55, text: true, near: 0.15 },
+  { id: 7, name: 'Highest point after the back glass, after an overhead, m', kind: 'mixed', from: 'high-after-glass', app: 1.55, text: true, near: 0.15 },
   { id: 10, name: 'Speed of a fast run (95%), m/s', kind: 'play', from: 'run', of: 'top', app: D.RUN.v, near: 0.4 },
   { id: 10, name: 'Time of a lob in the air, s', kind: 'play', from: 'lob-time', app: 2.15, text: true, near: 0.2 },
   { id: 11, name: 'Part of lobs in the hits after the glass', kind: 'coach', from: 'lob-after-glass', of: 'mean', app: 58 / 60, text: true, near: 0.1 },
-  { id: 18, name: 'Height of all overheads, m (app: bandeja 1.8, smash 2.3)', kind: 'play', from: 'height-overhead', app: 2.05, text: true, near: 0.25 },
-  { id: 24, name: 'Speed of all overheads (95%), km/h (app: smash)', kind: 'play', from: 'speed-overhead', of: 'top', app: kmh('smash'), near: 10 },
+  { id: 18, name: 'Height of all overheads, m (app: bandeja 1.8, smash 2.3)', kind: 'mixed', from: 'height-overhead', app: 2.05, text: true, near: 0.25 },
+  { id: 24, name: 'Speed of all overheads (95%), km/h (app: smash)', kind: 'mixed', from: 'speed-overhead', of: 'top', app: kmh('smash'), near: 10 },
   { id: 24, name: 'Speed of a smash (95%), km/h', kind: 'play', from: 'speed-smash', of: 'top', app: kmh('smash'), near: 10 },
   { id: 24, name: 'Speed of a bandeja (95%), km/h', kind: 'play', from: 'speed-bandeja', of: 'top', app: kmh('bandeja'), near: 8 },
   { id: 24, name: 'Speed of a víbora (95%), km/h', kind: 'play', from: 'speed-vibora', of: 'top', app: kmh('vibora'), near: 8 },
@@ -62,7 +63,7 @@ const levelOf = matches => (matches.find(m => m.level !== 'club') || { level: ma
 const num = v => v === undefined ? '' : Math.abs(v) >= 20 ? v.toFixed(0) : v.toFixed(2);
 function text(rows, level) {
   const o = [`| Item | Measurement | App | Video (95% range) | Number | Result | Can complete the item |`, `|---|---|---|---|---|---|---|`];
-  for (const r of rows) o.push(`| ${r.id} | ${r.name} | ${num(r.app)} | ${r.v === undefined ? '' : `${num(r.v)} (${num(r.lo)} to ${num(r.hi)})`} | ${r.n} | ${r.result} | ${r.closes ? 'yes' : r.kind === 'coach' ? 'no, ask a coach' : r.kind === 'play' && level !== 'club' ? 'no, the players are not club players' : 'no'} |`);
+  for (const r of rows) o.push(`| ${r.id} | ${r.name} | ${num(r.app)} | ${r.v === undefined ? '' : `${num(r.v)} (${num(r.lo)} to ${num(r.hi)})`} | ${r.n} | ${r.result} | ${r.closes ? 'yes' : r.kind === 'coach' ? 'no, ask a coach' : r.kind === 'mixed' ? 'no, different shots together' : r.kind === 'play' && level !== 'club' ? 'no, the players are not club players' : 'no'} |`);
   o.push('', 'A video does not answer these items:', '', ...NOT.map(([a, b]) => `- ${a}: ${b}`)); return o.join('\n');
 }
 
