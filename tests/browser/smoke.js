@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^shows all choices in the panel/, 10], [/^keeps the edge of the picture/, 7], [/^keeps the card of the tour/, 3], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^shows all choices in the panel/, 13], [/^keeps the edge of the picture/, 7], [/^keeps the card of the tour/, 3], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // A step that never ends must show its name, not use the full time of the job (10 minutes). The slowest computers need three times the time in COST, so the limit has a margin.
 const limit = name => 120 + 4 * cost(name);
@@ -177,8 +177,8 @@ const err = [], steps = [];
   });
   await step('shows all choices in the panel and their text in the buttons in a narrow window', async () => {
     const old = p.viewportSize(), bad = []; let n = 0; await p.evaluate(() => { __padel.setView('play'); __padel.stop(); }); const fits = h => p.waitForFunction(h => innerHeight === h && __padel.world.box && Math.abs(__padel.world.box[1] - document.querySelector('#stage').getBoundingClientRect().height) < 1, h);
-    // The first two sizes are the limits of the layout for narrow windows. At the third one, only the five moments of the drill for pairs are too wide.
-    for (const [width, height] of [[861, 501], [1180, 760], [1200, 700]]) {
+    // The first two sizes are the limits of the layout for narrow windows. In the other two, only the question and the five moments of the drill for pairs are too wide.
+    for (const [width, height] of [[861, 501], [1180, 760], [1200, 700], [1280, 720]]) {
       await p.setViewportSize({ width, height }); await fits(height);
       const r = await p.evaluate(() => {
         const A = __padel, W = A.world, render = W.render, lang = I18n.lang, was = { mode: A.cfg.mode, drill: A.cfg.drill, side: A.cfg.side }, o = { n: 0, bad: [] }, $ = q => document.querySelector(q), box = e => e.getBoundingClientRect(); $('#dock').style.animation = 'none'; A.stop(); W.render = () => {};
