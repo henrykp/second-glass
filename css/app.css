@@ -274,6 +274,17 @@ dialog summary{justify-content:space-between;list-style:none}dialog summary::-we
   .score b{font-size:92px}.rows summary{min-height:46px}#b-text{font-size:16.500px}.pick.tall svg{height:40px}#board{padding:14px;gap:8px}.sheet>div{padding-top:20px}.log>*{padding-top:14px;padding-bottom:14px}.week i{height:30px}
 }
 @media(max-height:700px) and (min-width:861px){.next{gap:12px;padding-top:16px;padding-bottom:14px}.next h1{font-size:clamp(50px,5.600vw,76px)}.next h1 small{margin-bottom:8px}.next p{font-size:16px}.level .what{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+/* a window slightly wider than a phone: the panel uses all the space beside the map, because in the middle its choices do not have sufficient width */
+@media(max-width:1180px) and (min-width:861px) and (min-height:501px){
+  #dock{left:176px;right:24px;transform:none;width:auto;max-width:none}#dock.in{animation-name:rise}[data-side=left] #dock{left:24px;right:176px}
+  #dock .row2 .main{min-width:120px;padding-inline:14px}
+  .pick button{padding:10px;gap:8px;font-size:15px}.pick .disc{width:32px;height:32px;font-size:22px}.pick .arrow{width:22px;height:22px}
+  .pick.tall button{min-width:0;padding:10px 9px;font-size:14px}.pick.tall .t{gap:6px}#dock .row2:has(.live) .pick .arrow{display:none}
+  @media(max-width:1000px){#dock .main kbd{display:none}.pick button{gap:6px;font-size:14px}}
+}
+@media(max-width:1240px) and (min-width:861px) and (min-height:501px){#dock .ask{flex-wrap:wrap;gap:4px 18px}.pick.tall:has(>:nth-child(5)) button{min-width:0;padding-inline:9px}.pick.tall:has(>:nth-child(5)) .t{flex-direction:column;align-items:flex-start;gap:5px}}
+/* seven buttons of the menu in a low window */
+@media(min-width:861px) and (max-height:540px) and (min-height:501px){#rail #views button,#rail #tools button{padding-block:4px 3px}}
 @media(max-width:860px){
   #stage #mapbox{left:auto;right:12px}
   body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}

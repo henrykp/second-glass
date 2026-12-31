@@ -12,7 +12,7 @@ const server = http.createServer((q, a) => {
 });
 
 // The slow steps and their time in seconds on a computer of GitHub. The other steps take approximately 1 second. The numbers only divide the work, so they do not have to be exact.
-const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^keeps the edge of the picture/, 7], [/^keeps the card of the tour/, 3], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
+const COST = [[/^shows the tour/, 45], [/^changes the surroundings/, 35], [/^turns the physical light/, 25], [/^shows the detailed court/, 25], [/^keeps the ground/, 25], [/^shows the felt/, 16], [/^prepares another time/, 16], [/^(draws every location|plays every drill)/, 14], [/^(shapes|puts) the/, 9], [/^without pauses/, 6], [/^steps back for the balls/, 6], [/^plays long rallies/, 6], [/^shows the court beside/, 14], [/^shows all choices in the panel/, 10], [/^keeps the edge of the picture/, 7], [/^keeps the card of the tour/, 3], [/^gives a shared ball/, 3], [/^(shows real players|keeps the last of two)/, 5], [/^adds the echo/, 4], [/^(holds the racket|shows all theory)/, 3]];
 const cost = name => (COST.find(([r]) => r.test(name)) || [0, 1])[1];
 // A step that never ends must show its name, not use the full time of the job (10 minutes). The slowest computers need three times the time in COST, so the limit has a margin.
 const limit = name => 120 + 4 * cost(name);
@@ -174,6 +174,33 @@ const err = [], steps = [];
     await p.setViewportSize(old); await fits(old.height); if (process.env.SHOW) console.log(JSON.stringify(tracks)); assert.deepEqual(bad, []); assert.ok(sum.labels > 1000, 'the label was visible: ' + sum.labels);
     assert.ok(sum.seen > sum.spots * 0.25, `${sum.seen} of ${sum.spots} places are in the free part of the picture`);      // the other places are beside the player or behind, and the map shows them
     return `${sum.n} panels, ${sum.seen} of ${sum.spots} places`;
+  });
+  await step('shows all choices in the panel and their text in the buttons in a narrow window', async () => {
+    const old = p.viewportSize(), bad = []; let n = 0; await p.evaluate(() => { __padel.setView('play'); __padel.stop(); }); const fits = h => p.waitForFunction(h => innerHeight === h && __padel.world.box && Math.abs(__padel.world.box[1] - document.querySelector('#stage').getBoundingClientRect().height) < 1, h);
+    // The first two sizes are the limits of the layout for narrow windows. At the third one, only the five moments of the drill for pairs are too wide.
+    for (const [width, height] of [[861, 501], [1180, 760], [1200, 700]]) {
+      await p.setViewportSize({ width, height }); await fits(height);
+      const r = await p.evaluate(() => {
+        const A = __padel, W = A.world, render = W.render, lang = I18n.lang, was = { mode: A.cfg.mode, drill: A.cfg.drill, side: A.cfg.side }, o = { n: 0, bad: [] }, $ = q => document.querySelector(q), box = e => e.getBoundingClientRect(); $('#dock').style.animation = 'none'; A.stop(); W.render = () => {};
+        const hit = (a, b) => a.width && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const look = name => {
+          A.draw(1 / 60); const dock = $('#dock'), d = box(dock), say = t => o.bad.push(`${innerWidth} ${I18n.lang} ${A.cfg.side} ${name}: ${t}`), all = [...dock.querySelectorAll('button')], at = all.map(box); o.n++;
+          if (!d.width) return say('no panel'); if (d.top < 0 || d.bottom > innerHeight) say('the panel is not fully in the window'); for (const q of ['#mapbox', '#hud', '#rail']) if (hit(d, box($(q)))) say('the panel covers ' + q);
+          at.forEach((r, i) => { if (r.left < d.left || r.right > d.right) say(`button "${all[i].textContent.trim()}" is outside the panel`); if (at.some((q, j) => j < i && hit(r, q))) say(`button "${all[i].textContent.trim()}" covers a different one`); });
+          for (const e of [...all, ...dock.querySelectorAll('.ask')]) { const R = box(e), g = document.createRange(); g.selectNodeContents(e); if ([...g.getClientRects()].some(q => q.width > 1.5 && (q.right > R.right + 1 || q.left < R.left - 1 || (e.tagName === 'BUTTON' && (q.bottom > R.bottom + 1 || q.top < R.top - 1))))) say(`the text "${e.textContent.trim()}" is over the edge`); }
+        };
+        const run = end => { for (let i = 0; i < 4000 && !end.test(A.S.st); i++) A.step(1 / 60); };
+        for (const l of ['ru', 'en', 'es']) { document.querySelector(`#langs [lang=${l}]`).click();
+          for (const d of Object.keys(Drills.DRILLS)) {
+            A.cfg.side = l === 'ru' ? 'left' : 'right'; A.cfg.drill = d; A.cfg.mode = 'pause'; A.newRally(7919); A.start(); run(/freeze|review/); if (A.S.st !== 'freezeA') { o.bad.push(d + ': no pause'); continue; } look(d + ' place');
+            A.chooseSpot(0); look(d + ' moment'); A.choosePhase(A.S.r.best ? A.S.r.best.phase : 'pa'); run(/freezeB|review/); if (A.S.st === 'freezeB') { look(d + ' shot'); A.toAim(); if (A.S.aiming) look(d + ' target'); }
+            A.cfg.mode = 'slow'; A.newRally(7919); A.start(); run(/fly|review/); look(d + ' live');
+          } }
+        A.stop(); document.querySelector(`#langs [lang=${lang}]`).click(); $('#dock').style.animation = ''; Object.assign(A.cfg, was); A.newRally(7); A.stop(); W.render = render; return o;
+      });
+      n += r.n; bad.push(...r.bad);
+    }
+    await p.setViewportSize(old); await fits(old.height); assert.deepEqual(bad, []); return `${n} panels`;
   });
   await step('keeps the card of the tour off the decision on a phone in landscape', async () => {
     const old = p.viewportSize(), bad = [], fits = h => p.waitForFunction(h => __padel.world.box && __padel.world.box[1] === h, h); let n = 0; await p.evaluate(() => { __padel.setView('play'); __padel.stop(); });
